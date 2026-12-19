@@ -4,6 +4,7 @@
 - Import a group again after adding brushes to it, and only the new or changed ones are added, with no duplicates.
 - Importing several brush files shows how far it is, and can be stopped part way.
 - Blending brushes and round brushes with a paper texture used to fail to import, and now come in. When a brush cannot be imported, the message names it.
+- Brushes with a fine, sparse tip and Anti-aliasing set to None or Weak broke up or drew nothing at small sizes. They now paint at small sizes too.
 
 ## 1.3.1
 - Hold a button on the pen to erase, and let go to return to the tool you had. The third button of three-button pens, such as the Wacom Pro Pen 3D, did nothing before; it now works and erases by default. Change it in Settings > Shortcuts.

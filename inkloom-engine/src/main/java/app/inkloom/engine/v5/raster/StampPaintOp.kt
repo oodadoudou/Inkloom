@@ -481,6 +481,7 @@ class StampPaintOp(
                 colorArgb = if (definition.jittersColor) dabColor(definition, stream.strokeColor, dabSequence * 31 + particle, sample.channels)
                     else definition.colorArgb,
                 subColorArgb = definition.subColorArgb,
+                antiAlias = definition.antiAlias,
                 flipX = flips(definition.flipHorizontal, dabSequence, particle * 17 + 13, definition.renderSeed,
                     returning(definition.tipOrder, dabSequence, definition.tips.size)),
                 flipY = flips(definition.flipVertical, dabSequence, particle * 17 + 14, definition.renderSeed,
@@ -748,7 +749,7 @@ class StampPaintOp(
             val shape = definition.edgePattern?.let { edged(dab, it, definition, x, y) }
                 ?: dab.coverageAt(x + .5f, y + .5f)
             var coverage = (if (definition.antiAlias == app.inkloom.document.BrushAntiAlias.MEDIUM) shape
-                else app.inkloom.document.BrushAntiAlias.shapeCoverage(shape, definition.antiAlias)) * dab.depositedAlpha
+                else app.inkloom.document.BrushAntiAlias.tipCoverage(shape, definition.antiAlias)) * dab.depositedAlpha
             if (coverage <= 0f) return 0f
             definition.paperGrain?.let { paper ->
                 coverage *= paper.coverageAt(x + .5f, y + .5f, dab.paperAttenuation)
@@ -897,10 +898,11 @@ class StampPaintOp(
         val subColorArgb: Int = 0,
         /** Texture density for this dab, after Texture density's dynamics. */
         val grainDensity: Float = 0f,
+        val antiAlias: Int = app.inkloom.document.BrushAntiAlias.MEDIUM,
     ) {
         val cosine = cos(angleRadians)
         val sine = sin(angleRadians)
-        private val tipLevel = tip.levelForOutput(radiusX * 2f, radiusY * 2f)
+        private val tipLevel = tip.levelForOutput(radiusX * 2f, radiusY * 2f, antiAlias)
         val nativeTip = tip.nativeLevel(tipLevel)
 
         fun bounds(width: Int, height: Int): PixelRect {
@@ -919,7 +921,7 @@ class StampPaintOp(
             val dy = y - centerY
             val localX = (cosine * dx + sine * dy).let { if (flipX) -it else it }
             val localY = (-sine * dx + cosine * dy).let { if (flipY) -it else it }
-            return tip.coverageAtPixel(localX, localY, radiusX, radiusY, cosine, sine, tipLevel)
+            return tip.coverageAtPixel(localX, localY, radiusX, radiusY, cosine, sine, tipLevel, antiAlias)
         }
 
         /** The colour at (x, y): a grey tip mixes toward the sub colour as its grey lightens. */

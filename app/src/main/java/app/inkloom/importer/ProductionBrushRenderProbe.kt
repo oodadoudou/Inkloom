@@ -16,6 +16,7 @@ import app.inkloom.model.EditorTool
 import app.inkloom.model.ImportedBrush
 import app.inkloom.settings.AppSettings
 import app.inkloom.settings.EraserPreset
+import app.inkloom.ui.CanvasRasterResolution
 import app.inkloom.ui.InkCanvasView
 import app.inkloom.ui.applyBrushConfiguration
 import java.util.concurrent.CountDownLatch
@@ -57,16 +58,13 @@ internal class ProductionBrushRenderProbe(context: Context) {
                         EditorTool.PEN,
                         AppSettings(),
                         brush,
-                        brush.defaultSize.coerceIn(8f, 64f),
+                        brush.defaultSize.coerceIn(MINIMUM_SIZE, MAXIMUM_SIZE) * PAGE_SCALE,
                         1f,
                         Color.BLACK,
                         EraserPreset.NORMAL_FREE,
                     )
                     view.prepareBrushAssetsNow()
-                    val now = SystemClock.uptimeMillis()
-                    dispatch(view, MotionEvent.ACTION_DOWN, 48f, 128f, now)
-                    dispatch(view, MotionEvent.ACTION_MOVE, 128f, 112f, now + 8)
-                    dispatch(view, MotionEvent.ACTION_UP, 208f, 128f, now + 16)
+                    drawStroke(view)
                 }
             }.onFailure(setupFailure::set)
             setup.countDown()
@@ -111,7 +109,21 @@ internal class ProductionBrushRenderProbe(context: Context) {
         transaction.commit().close()
     }
 
-    private fun dispatch(view: InkCanvasView, action: Int, x: Float, y: Float, eventTime: Long) {
+    /**
+     * A stroke as a hand draws it, pressing to full force with the pen leaning. A brush may leave
+     * nothing under a light touch or an upright pen, and that is how it was made, not a fault.
+     */
+    private fun drawStroke(view: InkCanvasView) {
+        val start = SystemClock.uptimeMillis()
+        for (step in 0..STROKE_STEPS) {
+            val way = step / STROKE_STEPS.toFloat()
+            val action = when (step) { 0 -> MotionEvent.ACTION_DOWN; STROKE_STEPS -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
+            dispatch(view, action, 48f + 160f * way, 128f - 16f * kotlin.math.sin(Math.PI.toFloat() * way),
+                (.4f + way).coerceAtMost(1f), start, start + step * STEP_MILLIS)
+        }
+    }
+
+    private fun dispatch(view: InkCanvasView, action: Int, x: Float, y: Float, force: Float, downTime: Long, eventTime: Long) {
         val properties = arrayOf(MotionEvent.PointerProperties().apply {
             id = 0
             toolType = MotionEvent.TOOL_TYPE_STYLUS
@@ -119,11 +131,12 @@ internal class ProductionBrushRenderProbe(context: Context) {
         val coordinates = arrayOf(MotionEvent.PointerCoords().apply {
             this.x = x
             this.y = y
-            pressure = .75f
+            pressure = force
             size = .1f
+            setAxisValue(MotionEvent.AXIS_TILT, PEN_TILT)
         })
         MotionEvent.obtain(
-            eventTime - 16,
+            downTime,
             eventTime,
             action,
             1,
@@ -149,6 +162,13 @@ internal class ProductionBrushRenderProbe(context: Context) {
     private companion object {
         const val PROBE_SIZE = 256
         const val PROBE_STRIPE = 32
+        const val MINIMUM_SIZE = 8f
+        const val MAXIMUM_SIZE = 96f
+        /** Brush sizes count pixels of a full page: the probe's small page draws them at that size, not shrunk to it. */
+        const val PAGE_SCALE = CanvasRasterResolution.BASELINE_DRAWING_WIDTH / PROBE_SIZE.toFloat()
+        const val STROKE_STEPS = 12
+        const val STEP_MILLIS = 8L
+        const val PEN_TILT = .6f
         const val PROBE_LAYER = "import-render-probe"
         const val PROBE_TIMEOUT_SECONDS = 5L
     }

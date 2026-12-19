@@ -55,4 +55,18 @@ object BrushAntiAlias {
             else -> coverage
         }
     }
+
+    /** How much of a pixel a tip image is averaged over under [mode]: None looks at the pixel's centre only. */
+    fun tipFootprint(mode: Int): Float = when (normalize(mode)) {
+        NONE -> 0f
+        WEAK -> .5f
+        else -> 1f
+    }
+
+    /**
+     * [shapeCoverage] for a tip image sampled at its mode's own footprint (BrushTipMask.levelForOutput):
+     * Weak's narrower pixel already is its ramp, and cutting it again would erase a fine, sparse tip.
+     */
+    fun tipCoverage(value: Float, mode: Int): Float =
+        shapeCoverage(value, if (normalize(mode) == WEAK) MEDIUM else mode)
 }

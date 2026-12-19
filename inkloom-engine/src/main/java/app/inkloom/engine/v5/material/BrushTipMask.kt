@@ -1,5 +1,7 @@
 package app.inkloom.engine.v5.material
 
+import app.inkloom.document.BrushAntiAlias
+
 /** Immutable renderer-owned alpha coverage for one resolved brush shape. */
 class BrushTipMask(
     val width: Int,
@@ -56,18 +58,32 @@ class BrushTipMask(
         return levelIndex
     }
 
+    /**
+     * The level a dab samples under an anti-aliasing mode: None looks at the image under the pixel's
+     * centre and Weak averages half a pixel, the others a whole one. A whole-pixel average of a
+     * small textured tip is a pale grey, which None's cut would turn into no paint at all.
+     */
+    fun levelForOutput(outputWidthPixels: Float, outputHeightPixels: Float, antiAlias: Int): Int =
+        when (BrushAntiAlias.normalize(antiAlias)) {
+            BrushAntiAlias.NONE -> 0
+            BrushAntiAlias.WEAK -> (levelForOutput(outputWidthPixels, outputHeightPixels) - 1).coerceAtLeast(0)
+            else -> levelForOutput(outputWidthPixels, outputHeightPixels)
+        }
+
     fun coverageAtLevel(u: Float, v: Float, levelIndex: Int): Float =
         sample(mipLevels[levelIndex.coerceIn(0, mipLevels.lastIndex)], u, v)
 
     fun coverageAtPixel(localX: Float, localY: Float, radiusX: Float, radiusY: Float,
-                                 cosine: Float, sine: Float, level: Int): Float {
+                                 cosine: Float, sine: Float, level: Int,
+                                 antiAlias: Int = BrushAntiAlias.MEDIUM): Float {
         val u = (localX / radiusX + 1f) * .5f
         val v = (localY / radiusY + 1f) * .5f
-        val footprint = kotlin.math.abs(cosine) + kotlin.math.abs(sine)
+        val footprint = (kotlin.math.abs(cosine) + kotlin.math.abs(sine)) * BrushAntiAlias.tipFootprint(antiAlias)
         // Interior samples retain the authored texture. Only the source rectangle's edge
         // needs pixel footprint coverage, even when the stamp is larger than two pixels.
         if (kotlin.math.abs(localX) <= radiusX - footprint * .5f &&
             kotlin.math.abs(localY) <= radiusY - footprint * .5f) return coverageAtLevel(u, v, level)
+        if (footprint <= 0f) return 0f
         fun overlap(position: Float, radius: Float): Float =
             (minOf(position + footprint * .5f, radius) - maxOf(position - footprint * .5f, -radius))
                 .coerceAtLeast(0f) / footprint

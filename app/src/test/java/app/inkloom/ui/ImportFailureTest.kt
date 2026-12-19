@@ -12,4 +12,9 @@ class ImportFailureTest {
         assertEquals("The file could not be saved.", ImportFailure.saving(java.io.IOException(), UiLanguage.ENGLISH))
         assertEquals("Bad layer", ImportFailure.opening(IllegalStateException("Bad layer"), UiLanguage.ENGLISH))
     }
+
+    @Test fun aBrushThatPaintsNothingIsExplainedInWords() {
+        assertEquals("按它的设置画不出颜色", ImportFailure.brush(setOf("UNSUPPORTED_WITH_EXPLICIT_REASON: EMPTY_RENDER_RESULT"), UiLanguage.SIMPLIFIED_CHINESE))
+        assertEquals("MISSING_TIP", ImportFailure.brush(setOf("MISSING_TIP"), UiLanguage.ENGLISH))
+    }
 }

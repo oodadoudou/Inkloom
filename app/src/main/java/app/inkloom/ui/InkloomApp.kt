@@ -368,7 +368,8 @@ fun InkloomApp(initialIntent: Intent?) {
     // The canvases open in the editor's tab row; a deleted or trashed document leaves it.
     val canvasTabs = remember { mutableStateOf(OpenCanvasTabs()) }
     val librarySavedState = rememberSaveableStateHolder()
-    var importError by remember { mutableStateOf<String?>(null) }
+    // Saveable: turning the screen while a long import runs must not lose what went wrong.
+    var importError by rememberSaveable { mutableStateOf<String?>(null) }
     // Saveable: changing the interface size recreates the activity with Settings still open.
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsSection by rememberSaveable { mutableStateOf(SettingsSection.GENERAL) }
@@ -584,7 +585,7 @@ fun InkloomApp(initialIntent: Intent?) {
                 )
                 if (importSummary.rejectedUnsupported > 0 || importSummary.failed > 0 || fileFailures > 0) {
                     val reasons = (importLedger.records.filter { it.rejectionReasons.isNotEmpty() }
-                        .map { record -> "${record.sourceBrushName}: ${record.rejectionReasons.joinToString()}" } +
+                        .map { record -> "${record.sourceBrushName}: ${ImportFailure.brush(record.rejectionReasons, settings.language)}" } +
                         batchResults.mapNotNull { it.exceptionOrNull()?.message })
                         .distinct().take(12)
                     importError = listOf(summary, reasons.joinToString("\n")).filter(String::isNotBlank).joinToString("\n\n")

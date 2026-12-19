@@ -1,5 +1,6 @@
 package app.inkloom.engine.v5.raster
 
+import app.inkloom.document.BrushAntiAlias
 import app.inkloom.brushpresetv5.DabTransferMode
 import app.inkloom.engine.v5.coordinates.DocumentPoint
 import app.inkloom.engine.v5.material.BrushTipMask
@@ -283,6 +284,26 @@ class StampPaintOpTest {
         assertTrue("ribbon height $column", column in 6..11)
         assertEquals(24f, StampPaintOp.ribbonLength(24f, 1f / 3f), .001f)
         assertEquals(8f, StampPaintOp.ribbonLength(24f, 3f), .001f)
+    }
+
+    @Test fun aSparseTipDrawnSmallStillPaintsUnderEveryAntiAliasingMode() {
+        // One dot in eight each way: averaged over a pixel of a small dab it is a pale grey, which None used
+        // to cut to nothing and Weak nearly so.
+        val dots = BrushTipMask(240, 240, ByteArray(240 * 240) { i -> if (i % 240 % 8 < 3 && i / 240 % 8 < 3) 255.toByte() else 0 })
+        val points = listOf((1..60).map { sample(it.toLong(), 12f + it * 1.7f, 30f + it * .13f) })
+        val ink = (BrushAntiAlias.NONE..BrushAntiAlias.STRONG).associateWith { mode ->
+            draw(points, definition().copy(diameterPixels = 12f, spacingRatio = .2f, tips = listOf(dots), antiAlias = mode))
+        }
+        ink.forEach { (mode, pixels) -> assertTrue("mode $mode paints", pixels.count { it ushr 24 > 0 } > 40) }
+        assertTrue("None keeps hard pixels", ink.getValue(BrushAntiAlias.NONE).all { it ushr 24 == 0 || it ushr 24 == 255 })
+    }
+
+    @Test fun aTipThinnerThanAPixelWithoutAntiAliasingIsNotLost() {
+        val bar = BrushTipMask(16, 160, ByteArray(16 * 160) { 255.toByte() })
+        val points = listOf((1..60).map { sample(it.toLong(), 12f + it * 1.7f, 30f + it * .13f) })
+        // 4 px long and .4 px wide.
+        val pixels = draw(points, definition().copy(diameterPixels = 4f, spacingRatio = .1f, tips = listOf(bar), antiAlias = BrushAntiAlias.NONE))
+        assertTrue(pixels.any { it ushr 24 == 255 })
     }
 
     private fun draw(

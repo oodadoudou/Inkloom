@@ -378,7 +378,7 @@ class WetPaintOp(
                 sample.opacityScale
             val selectionScaleX = selection?.let { it.logicalWidth.toFloat() / document.logicalWidth } ?: 1f
             val selectionScaleY = selection?.let { it.logicalHeight.toFloat() / document.logicalHeight } ?: 1f
-            val tipLevel = tip?.levelForOutput(radiusX * 2f, radiusY * 2f) ?: 0
+            val tipLevel = tip?.levelForOutput(radiusX * 2f, radiusY * 2f, definition.antiAlias) ?: 0
             val fineTip = radiusX < 1f || radiusY < 1f
             val settles = definition.mixSettings?.mixMode == ColorMixMode.PAINT_BLEND
             if (!fineTip) finePixelColors.clear()
@@ -471,7 +471,7 @@ class WetPaintOp(
                         var coverage = if (tip != null) {
                             val localX = cosine * dx + sine * dy
                             val localY = -sine * dx + cosine * dy
-                            tip.coverageAtPixel(localX, localY, radiusX, radiusY, cosine, sine, tipLevel)
+                            tip.coverageAtPixel(localX, localY, radiusX, radiusY, cosine, sine, tipLevel, definition.antiAlias)
                         } else {
                             val distanceSquared = dx * dx + dy * dy
                             if (distanceSquared >= outerRadiusSquared) continue
@@ -483,7 +483,8 @@ class WetPaintOp(
                             }
                         }
                         if (!measuredEdge && definition.antiAlias != app.inkloom.document.BrushAntiAlias.MEDIUM)
-                            coverage = app.inkloom.document.BrushAntiAlias.shapeCoverage(coverage, definition.antiAlias)
+                            coverage = if (tip != null) app.inkloom.document.BrushAntiAlias.tipCoverage(coverage, definition.antiAlias)
+                                else app.inkloom.document.BrushAntiAlias.shapeCoverage(coverage, definition.antiAlias)
                         if (coverage <= 0f) continue
                         definition.grain?.let { grain ->
                             fun repeat(value: Float): Float = value - floor(value)
