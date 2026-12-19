@@ -9,7 +9,6 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import app.inkloom.brushpresetv5.BrushOutput
 import app.inkloom.brushpresetv5.BrushPresetV5Import
-import app.inkloom.engine.v5.surface.PixelRect
 import app.inkloom.engine.v5.surface.PixelTileKey
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.tools.RasterLayerPatch
@@ -36,7 +35,9 @@ internal class ProductionBrushRenderProbe(context: Context) {
             return BrushRenderProbeResult.Failed(it.message ?: "INVALID_V5_PRESET")
         }
         val surface = PixelTileSurface(PROBE_SIZE, PROBE_SIZE)
-        if (preset.output == BrushOutput.ERASE) prefill(surface)
+        // An eraser takes paint away and a blending brush only moves it: on an empty page neither leaves a mark.
+        if (preset.output == BrushOutput.ERASE) prefill(surface) { Color.BLACK }
+        else if (preset.wetMix != null) prefill(surface) { x -> if (x / PROBE_STRIPE % 2 == 0) Color.RED else Color.TRANSPARENT }
         val baselineRevision = surface.revision
         val viewRef = AtomicReference<InkCanvasView?>()
         val patchRef = AtomicReference<RasterLayerPatch?>()
@@ -98,10 +99,14 @@ internal class ProductionBrushRenderProbe(context: Context) {
         }
     }
 
-    private fun prefill(surface: PixelTileSurface) {
-        val transaction = surface.beginWrite("Imported eraser render probe backdrop")
-        transaction.editTile(PixelTileKey(0, 0), PixelRect(0, 0, PROBE_SIZE, PROBE_SIZE)) { pixels, _ ->
-            pixels.fill(Color.BLACK)
+    /** Paints the probe page in columns of [colorAt] its x. */
+    private fun prefill(surface: PixelTileSurface, colorAt: (Int) -> Int) {
+        val transaction = surface.beginWrite("Import render probe backdrop")
+        val size = surface.tileSize
+        for (row in 0..(PROBE_SIZE - 1) / size) for (column in 0..(PROBE_SIZE - 1) / size) {
+            transaction.editTile(PixelTileKey(column, row)) { pixels, rowStride ->
+                for (index in pixels.indices) pixels[index] = colorAt(column * size + index % rowStride)
+            }
         }
         transaction.commit().close()
     }
@@ -143,6 +148,7 @@ internal class ProductionBrushRenderProbe(context: Context) {
 
     private companion object {
         const val PROBE_SIZE = 256
+        const val PROBE_STRIPE = 32
         const val PROBE_LAYER = "import-render-probe"
         const val PROBE_TIMEOUT_SECONDS = 5L
     }

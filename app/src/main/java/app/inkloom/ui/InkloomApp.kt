@@ -583,9 +583,10 @@ fun InkloomApp(initialIntent: Intent?) {
                         "创建分组：${importSummary.groupsCreated}；文件错误：$fileFailures。",
                 )
                 if (importSummary.rejectedUnsupported > 0 || importSummary.failed > 0 || fileFailures > 0) {
-                    val reasons = (importLedger.records.flatMap { record -> record.rejectionReasons } +
+                    val reasons = (importLedger.records.filter { it.rejectionReasons.isNotEmpty() }
+                        .map { record -> "${record.sourceBrushName}: ${record.rejectionReasons.joinToString()}" } +
                         batchResults.mapNotNull { it.exceptionOrNull()?.message })
-                        .distinct().take(5)
+                        .distinct().take(12)
                     importError = listOf(summary, reasons.joinToString("\n")).filter(String::isNotBlank).joinToString("\n\n")
                 } else {
                     Toast.makeText(context, summary, Toast.LENGTH_LONG).show()

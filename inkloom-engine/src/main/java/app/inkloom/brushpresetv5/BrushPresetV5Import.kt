@@ -294,7 +294,26 @@ object BrushPresetV5Import {
         )
     }
 
-    private fun fromDecodedSource(source: ImportedBrush): BrushPresetV5 {
+    private fun fromDecodedSource(source: ImportedBrush): BrushPresetV5 = withStampedRoundTip(decodedPreset(source))
+
+    /**
+     * A round pen with no tip image runs as a ribbon, which has no dabs to texture, turn or
+     * scatter. One whose source asks for those is stamped with a round tip of its own hardness.
+     */
+    private fun withStampedRoundTip(preset: BrushPresetV5): BrushPresetV5 {
+        if (preset.tipTexture != null) return preset
+        val program = runCatching { CompiledBrushProgramV5.compile(preset) }.getOrNull() ?: return preset
+        val unsupported = BrushExecutionCapabilityResolver.resolve(program) as? BrushExecutionCapabilityResolution.Unsupported ?: return preset
+        if (!ROUND_TIP_REASONS.containsAll(unsupported.reasons)) return preset
+        return preset.copy(tipTexture = TipTextureSettings(procedural = true, proceduralKind = ProceduralTipKind.ROUND, toothStrength = preset.tip.hardness))
+    }
+
+    private val ROUND_TIP_REASONS = setOf(
+        BrushExecutionCapabilityReason.TEXTURE_GRAIN_REQUIRES_STAMP_BACKEND,
+        BrushExecutionCapabilityReason.STAMP_DYNAMICS_REQUIRE_STAMP_BACKEND,
+    )
+
+    private fun decodedPreset(source: ImportedBrush): BrushPresetV5 {
         val family = family(source)
         return BrushPresetV5(
             identity = PresetIdentity(

@@ -375,6 +375,19 @@ class BrushPresetV5FoundationTest {
         )
     }
 
+    @Test fun aTexturedOrTurningRoundPenIsStampedWithARoundTip() {
+        val plain = ImportedBrush(id = "round", name = "Round", format = BrushFormat.SUT, compatibility = Compatibility.BASIC, sizeBytes = 1, report = emptyList(), hardness = .7f)
+        fun backend(brush: ImportedBrush) = BrushPresetV5Import.convertOrReject(brush).let { converted ->
+            assertTrue(converted.report.toString(), converted.compatibility != Compatibility.FAILED)
+            CompiledBrushProgramV5.compile(BrushPresetV5Import.requirePreset(converted)).backend
+        }
+        assertEquals("a plain round pen stays a ribbon", RenderBackend.CONTINUOUS_RIBBON, backend(plain))
+        assertEquals(RenderBackend.PROCEDURAL_STAMP, backend(plain.copy(grainPreviewPath = "/grain.png", grainDensity = .3f)))
+        assertEquals(RenderBackend.PROCEDURAL_STAMP, backend(plain.copy(continuousPlot = true, followStrokeDirection = true)))
+        assertEquals("an image tip keeps being stamped itself", RenderBackend.ASSET_STAMP,
+            backend(plain.copy(grainPreviewPath = "/grain.png", grainDensity = .3f, tipPreviewPath = "/tip.png", tipPreviewPaths = listOf("/tip.png"))))
+    }
+
     @Test fun importBoundaryRejectsAnEncodedPresetThatProductionCannotExecute() {
         val unsupported = referencePencil().let { it.copy(identity = it.identity.copy(family = BrushFamily.WET_PAINT)) }
         val rejected = BrushPresetV5Import.convertOrReject(
