@@ -23,9 +23,12 @@ class BrushInitialStateStore(context: Context) : BrushInitialStates {
     }
 
     @Synchronized
-    override fun forget(brushId: String) {
+    override fun forget(brushId: String) = forget(setOf(brushId))
+
+    @Synchronized
+    fun forget(brushIds: Set<String>) {
         val all = store.load()
-        if (all.any { it.id == brushId }) store.save(all.filterNot { it.id == brushId })
+        if (all.any { it.id in brushIds }) store.save(all.filterNot { it.id in brushIds })
     }
 
     private companion object {

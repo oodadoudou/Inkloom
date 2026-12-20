@@ -59,8 +59,9 @@ class BrushVersionHistoryStore(
     }
 
     @Synchronized
-    fun clear(brushId: String) {
-        store.save(store.load().filterNot { ownerOf(it.id) == brushId })
+    fun clear(brushIds: Set<String>) {
+        val all = store.load()
+        if (all.any { ownerOf(it.id) in brushIds }) store.save(all.filterNot { ownerOf(it.id) in brushIds })
     }
 
     private fun decode(snapshot: ImportedBrush): BrushVersion? {

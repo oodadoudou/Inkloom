@@ -1,6 +1,7 @@
 # What's new
 ## 1.4.1
 - When you delete a brush category, tick a box to delete the brushes in it too. Leave it unticked and only the category goes, as before. Brushes that are also in another category, and Inkloom's own, are never deleted.
+- The files and images of deleted brushes are now removed when you return to the Library, which frees their space. Files left by brushes deleted in earlier versions go too. Anything another brush or a line in your files still uses stays.
 
 ## 1.4.0
 - Import .sutg sub tool groups: the whole group goes into a category of the same name, in its own order and with its own names.

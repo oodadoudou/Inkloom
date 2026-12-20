@@ -154,7 +154,7 @@ internal class BrushTreeHost(
     val onSelect: (ImportedBrush) -> Unit,
     val onOpenSettings: (ImportedBrush) -> Unit,
     val onReplaceStored: (List<ImportedBrush>) -> Unit,
-    val onDeleteBrush: (String) -> Unit,
+    val onDeleteBrushes: (Set<String>) -> Unit,
     val onExport: (ImportedBrush) -> Unit,
     /** Writes a pack (brushes by id) to a file the user picks, named after it. */
     val onExportPack: (BrushPackNode) -> Unit,
@@ -428,7 +428,7 @@ internal fun BrushTreePane(host: BrushTreeHost, modifier: Modifier = Modifier) {
             val own = host.stored.mapTo(mutableSetOf()) { app.inkloom.brushpresetv5.BrushInPlaceEdit.visibleId(it.id) }
             val doomed = if (withBrushes) deletable else emptySet()
             update(latestTree.delete(category.id) { it in own && it !in doomed })
-            if (doomed.isNotEmpty()) host.onReplaceStored(host.stored.filterNot { it.id in doomed })
+            if (doomed.isNotEmpty()) host.onDeleteBrushes(doomed)
             confirmDeleteCategory = null; leaveSelection()
         }
     }
@@ -444,7 +444,7 @@ internal fun BrushTreePane(host: BrushTreeHost, modifier: Modifier = Modifier) {
             title = { Text(tr("Delete \"${brush.name}\"?", "删除「${brush.name}」？")) },
             text = { Text(tr("The brush is removed from the library and from every category.", "笔刷会从笔刷库和所有分类中删除。")) },
             confirmButton = { TextButton(onClick = {
-                update(latestTree.forget(brush.id)); host.onDeleteBrush(brush.id); deleteBrush = null; leaveSelection()
+                update(latestTree.forget(brush.id)); host.onDeleteBrushes(setOf(brush.id)); deleteBrush = null; leaveSelection()
             }) { Text(tr("Delete", "删除")) } },
             dismissButton = { TextButton(onClick = { deleteBrush = null }) { Text(tr("Cancel", "取消")) } })
     }

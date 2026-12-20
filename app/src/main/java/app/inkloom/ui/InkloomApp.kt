@@ -135,6 +135,7 @@ import app.inkloom.settings.text
 import app.inkloom.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -427,6 +428,8 @@ fun InkloomApp(initialIntent: Intent?) {
         if (result.isSuccess && failedRecords.isEmpty()) {
             brushImportFailureStore.removeSource(uri.toString(), targetGroup)
         } else {
+            // What the brushes left out brought along is of no use.
+            app.inkloom.importer.BrushCleanupFlag(context).pending = true
             brushImportFailureStore.record(
                 sourceUri = uri.toString(),
                 displayName = displayName,
@@ -455,8 +458,48 @@ fun InkloomApp(initialIntent: Intent?) {
         saveBrushTree(currentBrushTree())
     }
 
+    /** Work under way that uses brush files the library does not name yet; none are cleaned up meanwhile. Main thread only. */
+    val brushFilesInUse = remember { java.util.concurrent.atomic.AtomicInteger() }
+    fun launchBrushImport(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) {
+        brushFilesInUse.incrementAndGet()
+        importScope.launch(block = block).invokeOnCompletion { brushFilesInUse.decrementAndGet() }
+    }
+    val brushCleanup = remember { app.inkloom.importer.BrushCleanupFlag(context) }
+    /** Deletes the user's brushes [ids] for good. Their files go once the editor is closed, when no undo can bring back a line that uses one. */
+    fun deleteBrushes(ids: Set<String>) {
+        importedBrushes = importedBrushes.filterNot { it.id in ids }
+        brushStore.save(importedBrushes)
+        brushGroups = BrushGroupOperations.reconcileRegisteredGroups(brushGroups, importedBrushes)
+        brushGroupStore.save(brushGroups)
+        brushCleanup.pending = true
+        // Set again once the histories are gone: a cleanup before that still found the files in use.
+        importScope.launch(Dispatchers.IO) { app.inkloom.importer.forgetBrushHistories(context, ids); brushCleanup.pending = true }
+    }
+    /** Frees the space of brush files nothing uses any more, a few at a time, as long as the Library shows and no brush comes in. */
+    LaunchedEffect(destination) {
+        if (destination != AppDestination.LIBRARY) return@LaunchedEffect
+        delay(BRUSH_CLEANUP_DELAY_MILLIS)
+        repeat(3) {
+            if (!brushCleanup.pending) return@LaunchedEffect
+            val library = importedBrushes
+            fun quiet() = brushFilesInUse.get() == 0 && importedBrushes === library
+            if (!quiet()) { delay(BRUSH_CLEANUP_DELAY_MILLIS); return@repeat }
+            val unused = withContext(Dispatchers.IO) { runCatching { app.inkloom.importer.BrushFileCleanup.of(context).unused() } }.getOrNull() ?: return@LaunchedEffect
+            var freed = 0L
+            for (some in unused.chunked(16)) {
+                if (!quiet()) return@repeat
+                some.forEach { file -> val size = file.length(); if (file.delete()) { freed += size; file.parentFile?.takeIf { it.list()?.isEmpty() == true && it.parentFile != context.filesDir }?.delete() } }
+                kotlinx.coroutines.yield()
+            }
+            brushCleanup.pending = false
+            val megabytes = freed / (1024 * 1024)
+            if (megabytes > 0) Toast.makeText(context, settings.language.text("Freed $megabytes MB of brush files no longer used.",
+                "已清理不再使用的笔刷文件，释放 $megabytes MB。"), Toast.LENGTH_LONG).show()
+        }
+    }
+
     /** Brush packs: each recreates its categories inside the category open in the brushes panel. */
-    fun importBrushPacks(uris: List<Uri>) = importScope.launch {
+    fun importBrushPacks(uris: List<Uri>) = launchBrushImport {
         for (uri in uris) {
             val work = java.io.File(context.cacheDir, "brush-pack-${System.nanoTime()}")
             try {
@@ -504,12 +547,12 @@ fun InkloomApp(initialIntent: Intent?) {
     val brushPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked ->
         val targetGroup = pendingBrushImportGroup
         pendingBrushImportGroup = null
-        if (picked.isNotEmpty()) importScope.launch {
+        if (picked.isNotEmpty()) launchBrushImport {
             // Packs by name, or a zip by the contents list inside (a picker may have saved a pack as ".zip").
             val (packUris, uris) = withContext(Dispatchers.IO) { picked.partition { uri ->
                 app.inkloom.importer.BrushPackCodec.isPack(brushSourceName(uri)) { runCatching { context.contentResolver.openInputStream(uri) }.getOrNull() } } }
             if (packUris.isNotEmpty()) importBrushPacks(packUris)
-            if (uris.isEmpty()) return@launch
+            if (uris.isEmpty()) return@launchBrushImport
             // Many files, or a group of many sub tools, take a while: show how far it is, and let it stop between files.
             val names = uris.map(::brushSourceName)
             val showProgress = uris.size > 3 || names.any { it.endsWith(".${app.inkloom.importer.SutGroupReader.EXTENSION}", ignoreCase = true) }
@@ -600,7 +643,7 @@ fun InkloomApp(initialIntent: Intent?) {
         if (uri != null && folderImportProgress == null) {
             stopFolderImport.set(false)
             folderImportProgress = settings.language.text("Scanning brush folders…", "正在扫描笔刷文件夹…")
-            importScope.launch {
+            launchBrushImport {
                 val issues=mutableListOf<String>()
                 var imported=0; var duplicates=0; var rejected=0; var processed=0; var skipped=0; var total=0
                 // The folder stands for the category open in the brushes panel; its sub-folders become sub-categories.
@@ -659,7 +702,7 @@ fun InkloomApp(initialIntent: Intent?) {
     folderImportReport?.let { report -> StudioDialog(onDismissRequest={folderImportReport=null},title={Text(settings.language.text("Folder import result", "文件夹导入结果"))},
         text={Column(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState())) {Text(report)}},confirmButton={TextButton(onClick={folderImportReport=null}) {Text(settings.language.text("Done", "完成"))}}) }
     fun retryBrushImport(failure: BrushImportFailure) {
-        importScope.launch {
+        launchBrushImport {
             val uri = Uri.parse(failure.sourceUri)
             val result = withContext(Dispatchers.IO) { repository.importDetailed(uri) }
             withContext(Dispatchers.Main.immediate) {
@@ -902,10 +945,15 @@ fun InkloomApp(initialIntent: Intent?) {
                 }
             }
     }
-    val libraryBackupImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) viewModel.restoreLibraryBackup(uri) { result ->
-            handleBackupRestore(uri, result, offerRecovery = true)
+    fun restoreBackup(uri: Uri, recoverIntactItems: Boolean = false) {
+        brushFilesInUse.incrementAndGet()
+        viewModel.restoreLibraryBackup(uri, recoverIntactItems) { result ->
+            handleBackupRestore(uri, result, offerRecovery = !recoverIntactItems)
+            brushFilesInUse.decrementAndGet()
         }
+    }
+    val libraryBackupImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) restoreBackup(uri)
     }
     val shortcutProfileExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ShortcutProfileCodec.MIME_TYPE)) { uri ->
         if (uri != null) runCatching {
@@ -1117,7 +1165,7 @@ fun InkloomApp(initialIntent: Intent?) {
             onDismiss = { damagedBackupUri = null },
             onRecover = {
                 damagedBackupUri = null
-                viewModel.restoreLibraryBackup(uri, recoverIntactItems = true) { result -> handleBackupRestore(uri, result, offerRecovery = false) }
+                restoreBackup(uri, recoverIntactItems = true)
             })
     }
     pdfImportProgress?.let { progress -> StudioDialog(
@@ -1278,7 +1326,7 @@ fun InkloomApp(initialIntent: Intent?) {
                 brushGroupStore.save(brushGroups)
             },
             onReplaceBrushGroups = { updated -> brushGroups = updated; brushGroupStore.save(updated) },
-            onDeleteBrush = { brushId -> importedBrushes = importedBrushes.filterNot { it.id == brushId }; brushStore.save(importedBrushes) },
+            onDeleteBrushes = ::deleteBrushes,
             onReorderBrush = { brushId, delta -> importedBrushes = BrushGroupOperations.move(importedBrushes, brushId, delta); brushStore.save(importedBrushes) },
             onSelectPage = viewModel::selectPage,
             pageTemplates = pageTemplates,
@@ -1440,7 +1488,7 @@ private fun EditorScreen(
     onUpdateBrush: (ImportedBrush) -> Unit,
     onReplaceBrushes: (List<ImportedBrush>) -> Unit,
     onReplaceBrushGroups: (List<String>) -> Unit,
-    onDeleteBrush: (String) -> Unit,
+    onDeleteBrushes: (Set<String>) -> Unit,
     onReorderBrush: (String, Int) -> Unit,
     onSelectPage: (String) -> Unit,
     pageTemplates: PageTemplateLibrary,
@@ -3543,7 +3591,7 @@ private fun EditorScreen(
                 activeBrush = activeBrush?.let { current -> updated.firstOrNull { it.id == current.id } ?: current.takeIf { c -> brushes.none { it.id == c.id } } }
                 if (activeBrush == null) selectedBrushId = null
             },
-            onDeleteBrush = { brushId -> onDeleteBrush(brushId); if (activeBrush?.id == brushId) { activeBrush = null; selectedBrushId = null } },
+            onDeleteBrushes = { ids -> onDeleteBrushes(ids); if (activeBrush?.id in ids) { activeBrush = null; selectedBrushId = null } },
             onExport = onExportBrush, onExportPack = onExportBrushPack,
             onImportFiles = { onImportBrushes(null) }, onImportFolder = onImportBrushFolder,
             importFailureCount = brushImportFailureCount, onOpenImportFailures = onOpenBrushImportFailures,
@@ -5204,7 +5252,7 @@ private fun EditorScreen(
                         canvasSize = BrushStudioSize(brushSize, pixelSizes, ::changeCurrentBrushSize),
                         actions = BrushStudioLibraryActions(onResult = ::showBrushInPlace, onDuplicate = ::duplicateBrush,
                             onRestored = ::updateLibraryBrush,
-                            onDelete = { id -> onDeleteBrush(id); if (activeBrush?.id == id) { activeBrush = null; selectedBrushId = null } }),
+                            onDelete = { id -> onDeleteBrushes(setOf(id)); if (activeBrush?.id == id) { activeBrush = null; selectedBrushId = null } }),
                         modifier = Modifier.fillMaxSize())
                     else -> Column(Modifier.fillMaxSize()) {
                     // A compact column stacks the colour palettes under the wheel; the strip turns each on or off.
@@ -5712,5 +5760,7 @@ private fun layeredArtworkName(name: String, type: String): String = when {
 
 /** How much darker than the paper the area outside a capped infinite page is. */
 private const val OUTSIDE_PAGE_SHADE = .08f
+/** How long the Library shows before unused brush files are looked for: the last strokes are saved by then. */
+private const val BRUSH_CLEANUP_DELAY_MILLIS = 2_000L
 /** A selection layer's paint and layer opacity: its painted area is the selection, shown see-through. */
 private const val SELECTION_LAYER_COLOR = 0xFF4CAF7D.toInt()
