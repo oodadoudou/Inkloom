@@ -60,6 +60,7 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
             grainScalePercent = program.textureGrain?.scale ?: 100f,
             grainMovement = program.textureGrain?.movement ?: 0f,
             grainZoom = program.textureGrain?.zoom ?: 0f,
+            grainPixelsPerTexel = request.grainPixelsPerTexel(program.textureGrain),
             grainRotationRadians = Math.toRadians((program.textureGrain?.rotationDegrees ?: 0f).toDouble()).toFloat(),
             grainPhaseX = grainOffset.x,
             grainPhaseY = grainOffset.y,
@@ -76,12 +77,8 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
             sizePressure = responses.size,
             sizeTilt = responses.sizeTilt,
             atLeastOnePixel = program.preset.stroke?.atLeastOnePixel == true,
-            particleSizePressure = sprayProgram?.takeIf { it.particleSizePressureEnabled }
-                ?.let { app.inkloom.engine.v5.material.PressureResponse(true, it.particleSizePressureMinimum.coerceIn(0f, 1f)) }
-                ?: app.inkloom.engine.v5.material.PressureResponse.CONSTANT,
-            particleDensityPressure = sprayProgram?.takeIf { it.densityPressureEnabled }
-                ?.let { app.inkloom.engine.v5.material.PressureResponse(true, it.densityPressureMinimum.coerceIn(0f, 1f)) }
-                ?: app.inkloom.engine.v5.material.PressureResponse.CONSTANT,
+            particleSizePressure = responses.particleSize,
+            particleDensityPressure = responses.particleDensity,
             opacityPressure = responses.opacity,
             flowPressure = responses.flow,
             roundness = program.tip.aspect.coerceIn(.01f, 1f),
@@ -92,7 +89,7 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
             particlesShareRotation = sprayProgram?.particlesShareDirection == true,
             followStylusOrientation = stampProgram?.followStylusOrientation == true || sprayProgram?.followStylusOrientation == true,
             renderSeed = program.renderSeed,
-            particlesPerPlot = sprayProgram?.let { SprayGeometry.particlesPerPlot(it.density) } ?: stampProgram?.particlesPerPlot ?: 1,
+            particlesPerPlot = sprayProgram?.let { SprayGeometry.particlesPerPlot(it.density, it.densityIsCount) } ?: stampProgram?.particlesPerPlot ?: 1,
             scatterRadiusPixels = ops.scatterRadius(diameter, sprayProgram),
             scatterBias = (sprayProgram?.bias?.div(100f) ?: 0f).coerceIn(-1f, 1f),
             randomRotationRadians = Math.toRadians(
@@ -109,7 +106,9 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
             particlesPerPlotJitter = stampProgram?.particlesPerPlotJitter ?: 0f,
             blend = request.blend,
             tipOrder = stampProgram?.tipOrder ?: TipOrder.RANDOM,
-            ribbon = stampProgram?.ribbon == true,
+            // A spray and a round tip have nothing to lay end to end.
+            ribbon = stampProgram?.ribbon == true && sprayProgram == null &&
+                program.tip.tipTexture?.let { it.procedural && it.proceduralKind == ProceduralTipKind.ROUND } != true,
             hueJitterDegrees = stampProgram?.colorJitter?.hueDegrees ?: 0f,
             saturationJitter = stampProgram?.colorJitter?.saturation ?: 0f,
             valueJitter = stampProgram?.colorJitter?.value ?: 0f,
@@ -146,6 +145,7 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
             grainScalePercent = dual.textureGrain?.scale ?: 100f,
             grainMovement = dual.textureGrain?.movement ?: 0f,
             grainZoom = dual.textureGrain?.zoom ?: 0f,
+            grainPixelsPerTexel = request.grainPixelsPerTexel(dual.textureGrain),
             grainRotationRadians = Math.toRadians((dual.textureGrain?.rotationDegrees ?: 0f).toDouble()).toFloat(),
             grainPhaseX = grainOffset.x,
             grainPhaseY = grainOffset.y,
@@ -159,7 +159,7 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
             followStrokeDirection = dual.followStrokeDirection || dualSpray?.followStrokeDirection == true,
             followStylusOrientation = dual.followStylusOrientation || dualSpray?.followStylusOrientation == true,
             renderSeed = program.renderSeed xor 0x35A71C9E,
-            particlesPerPlot = dualSpray?.let { SprayGeometry.particlesPerPlot(it.density) } ?: 1,
+            particlesPerPlot = dualSpray?.let { SprayGeometry.particlesPerPlot(it.density, it.densityIsCount) } ?: 1,
             scatterRadiusPixels = ops.scatterRadius(dualDiameter, dualSpray),
             scatterBias = (dualSpray?.bias?.div(100f) ?: 0f).coerceIn(-1f, 1f),
             randomRotationRadians = Math.toRadians((dual.randomRotationDegrees + (dualSpray?.randomRotationDegrees ?: 0f)).toDouble()).toFloat(),

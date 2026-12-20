@@ -49,6 +49,8 @@ data class WetPaintDefinition(
     val grainScalePercent: Float = 100f,
     val grainMovement: Float = 0f,
     val grainZoom: Float = 0f,
+    /** Page pixels per pixel of the texture image at scale 100%; 0 measures the texture by the brush size (GrainTile). */
+    val grainPixelsPerTexel: Float = 0f,
     val grainRotationRadians: Float = 0f,
     val grainPhaseX: Float = 0f,
     val grainPhaseY: Float = 0f,
@@ -79,6 +81,14 @@ data class WetPaintDefinition(
     val antiAlias: Int = app.inkloom.document.BrushAntiAlias.MEDIUM,
     /** Direction of thickness: true thins the tip's height, false its width. */
     val thicknessVertical: Boolean = true,
+    /** Spraying effect: a particle's size as a share of the brush, how far from the centre particles land, and which way they point. */
+    val particleScale: Float = 1f,
+    val scatterRadiusPixels: Float = 0f,
+    val scatterBias: Float = 0f,
+    val particlesTowardCenter: Boolean = false,
+    val particlesShareRotation: Boolean = false,
+    val particleSizePressure: PressureResponse = PressureResponse.CONSTANT,
+    val particleDensityPressure: PressureResponse = PressureResponse.CONSTANT,
 ) {
     init {
         require(diameterPixels.isFinite() && diameterPixels in .1f..app.inkloom.document.BrushSizeLimits.MAX_DAB_PIXELS)
@@ -100,6 +110,8 @@ data class WetPaintDefinition(
         require(rotationRadians.isFinite())
         require(randomRotationRadians.isFinite() && randomRotationRadians >= 0f)
         require(particlesPerPlot in 1..32)
+        require(particleScale.isFinite() && particleScale > 0f)
+        require(scatterRadiusPixels.isFinite() && scatterRadiusPixels >= 0f && scatterBias in -1f..1f)
         require(particlesPerPlotJitter.isFinite() && particlesPerPlotJitter in 0f..1f)
         require(horizontalRoundnessJitter.isFinite() && horizontalRoundnessJitter in 0f..1f)
         require(verticalRoundnessJitter.isFinite() && verticalRoundnessJitter in 0f..1f)
@@ -124,10 +136,8 @@ class WetPaintOp(
     private val grainCosine = cos(definition.grainRotationRadians)
     private val edgeRamp = app.inkloom.document.BrushAntiAlias.rampWidth(definition.antiAlias)
     private val grainSine = sin(definition.grainRotationRadians)
-    private val grainWavelength = (
-        definition.diameterPixels * definition.grainScalePercent / 100f *
-            (100f / definition.diameterPixels.coerceAtLeast(.1f)).pow(definition.grainZoom)
-        ).coerceAtLeast(1f)
+    private val grainTile = app.inkloom.engine.v5.material.GrainTile(definition.grain, definition.diameterPixels,
+        definition.grainScalePercent, definition.grainZoom, definition.grainPixelsPerTexel)
     init {
         require(sampleTransforms.isNotEmpty())
     }
@@ -266,9 +276,18 @@ class WetPaintOp(
             }
             var dirty: PixelRect? = null
             val count = jitteredStampCount(definition.particlesPerPlot, definition.particlesPerPlotJitter,
-                randomUnit(track.dabSequence, 71, definition.renderSeed))
+                randomUnit(track.dabSequence, 71, definition.renderSeed)).let { authored ->
+                val density = definition.particleDensityPressure.evaluate(sample.pressure) * sample.channels.particleDensity
+                if (density == 1f) authored else kotlin.math.round(authored * density).toInt().coerceIn(1, 32)
+            }
+            val particleDiameter = diameter * definition.particleScale * definition.particleSizePressure.evaluate(sample.pressure) * sample.channels.particleSize
             repeat(count) { particle ->
-                rasterizeDeposit(sample, track, directionRadians, diameter, particle)?.let { bounds ->
+                val angle = randomUnit(track.dabSequence, particle * 19 + 201, definition.renderSeed)
+                val place = if (definition.scatterRadiusPixels <= 0f) sample else app.inkloom.document.SprayGeometry.offset(definition.scatterRadiusPixels, angle,
+                    randomUnit(track.dabSequence, particle * 19 + 202, definition.renderSeed), definition.scatterBias * 100f)
+                    .let { sample.copy(point = app.inkloom.engine.v5.coordinates.DocumentPoint(sample.point.x + it.x, sample.point.y + it.y)) }
+                val pointing = if (definition.particlesTowardCenter) (angle * 2.0 * Math.PI + Math.PI).toFloat() else null
+                rasterizeDeposit(place, track, directionRadians, particleDiameter, particle, pointing)?.let { bounds ->
                     dirty = dirty?.union(bounds) ?: bounds
                 }
             }
@@ -312,8 +331,8 @@ class WetPaintOp(
             track.reservoirInitialized = true
             track.carried = canvas
             val canvasWeight = ColorMixing.stretchCanvasWeight(track.travelled, diameter, mix.colorStretch)
-            val amount = 1f - (1f - mix.amountOfPaint * ColorMixing.pressureScale(mix.amountPressureMinimum, sample.pressure)) * canvasWeight
-            val density = 1f - (1f - mix.densityOfPaint * ColorMixing.pressureScale(mix.densityPressureMinimum, sample.pressure)) * canvasWeight
+            val amount = ColorMixing.stretched(mix.amountOfPaint, ColorMixing.pressureScale(mix.amountPressureMinimum, app.inkloom.document.BrushDynamics.curve(mix.amountPressureCurve, sample.pressure)), canvasWeight)
+            val density = ColorMixing.stretched(mix.densityOfPaint, ColorMixing.pressureScale(mix.densityPressureMinimum, app.inkloom.document.BrushDynamics.curve(mix.densityPressureCurve, sample.pressure)), canvasWeight)
             val paint = MixColor.fromArgb(definition.colorArgb).copy(a = 1f)
             val rgb = ColorMixing.mixRgb(canvas, paint, amount, mix.perceptual, mix.brightnessCorrection)
             val alpha = if (mix.mixMode == ColorMixMode.SMEAR) ColorMixing.smearAlpha(canvas.a, amount)
@@ -327,23 +346,25 @@ class WetPaintOp(
             directionRadians: Float,
             diameter: Float,
             particle: Int,
+            pointing: Float?,
         ): PixelRect? {
             val tip = definition.tips.takeIf { it.isNotEmpty() }?.let { tips ->
-                tips[deterministicTipIndex(track.dabSequence, definition.renderSeed, tips.size)]
+                tips[deterministicTipIndex(track.dabSequence + particle * 7919, definition.renderSeed, tips.size)]
             }
             val tipAspect = tip?.let { it.width.toFloat() / it.height } ?: 1f
             val horizontal = 1f - randomUnit(track.dabSequence, particle * 13 + 7, definition.renderSeed) * definition.horizontalRoundnessJitter
             val vertical = 1f - randomUnit(track.dabSequence, particle * 13 + 8, definition.renderSeed) * definition.verticalRoundnessJitter
-            val thickness = definition.roundness * sample.thicknessScale
+            val thickness = app.inkloom.engine.v5.material.dabThickness(definition.roundness, diameter) * sample.thicknessScale
             val radiusX = ((if (tipAspect >= 1f) diameter * .5f else diameter * tipAspect * .5f) * horizontal *
                 (if (definition.thicknessVertical) 1f else thickness)).coerceAtLeast(.05f)
             val radiusY = (if (tipAspect <= 1f) diameter * .5f else diameter / tipAspect * .5f)
                 .times(vertical * (if (definition.thicknessVertical) thickness else 1f)).coerceAtLeast(.05f)
             val grainDensity = app.inkloom.brushpresetv5.BrushMaterials.pressedDensity(
                 (definition.grainDensity * sample.channels.textureDensity).coerceIn(0f, 1f), definition.grainLightPressure, sample.pressure)
-            val randomRotation = (randomUnit(track.dabSequence, particle, definition.renderSeed) * 2f - 1f) *
+            val randomRotation = (randomUnit(track.dabSequence, if (definition.particlesShareRotation) 0 else particle, definition.renderSeed) * 2f - 1f) *
                 definition.randomRotationRadians
             val angle = definition.rotationRadians + randomRotation + when {
+                pointing != null -> pointing
                 definition.followStylusOrientation -> sample.orientationRadians
                 definition.followStrokeDirection -> directionRadians
                 else -> directionRadians * definition.directionRotationFactor
@@ -381,6 +402,9 @@ class WetPaintOp(
             val tipLevel = tip?.levelForOutput(radiusX * 2f, radiusY * 2f, definition.antiAlias) ?: 0
             val fineTip = radiusX < 1f || radiusY < 1f
             val settles = definition.mixSettings?.mixMode == ColorMixMode.PAINT_BLEND
+            // A brush that holds no paint of its own only moves what is there.
+            val movesOnly = !settles && definition.mixSettings?.let { it.mixMode != null && it.amountOfPaint <= 0f && it.densityOfPaint <= 0f } == true
+            val moved = track.reservoir.straight()
             if (!fineTip) finePixelColors.clear()
             var wrotePixel = false
             for (row in firstRow..lastRow) for (column in firstColumn..lastColumn) {
@@ -395,11 +419,13 @@ class WetPaintOp(
                 if (overlap.isEmpty) continue
                 val local = PixelRect(overlap.left - tileLeft, overlap.top - tileTop, overlap.right - tileLeft, overlap.bottom - tileTop)
                 delta.editTile(PixelTileKey(column, row), local) { pixels, stride ->
-                    if (!settles && selection == null && clip == null && !fineTip && !measuredEdge && definition.antiAlias == app.inkloom.document.BrushAntiAlias.MEDIUM &&
+                    if (!settles && !movesOnly && selection == null && clip == null && !fineTip && !measuredEdge &&
+                        (definition.antiAlias == app.inkloom.document.BrushAntiAlias.MEDIUM ||
+                            tip != null && app.inkloom.document.BrushAntiAlias.readsTipByWholePixels(definition.antiAlias)) &&
                         (definition.grain == null ||
                             definition.grainMode == app.inkloom.document.TextureComposite.MULTIPLY)) {
                         val tipLevelData = tip?.nativeLevel(tipLevel)
-                        val grainLevelData = definition.grain?.nativeLevel(0)
+                        val grainLevelData = definition.grain?.nativeLevel(grainTile.level)
                         val nativeResult = if (tipLevelData == null && grainLevelData == null) NativeRasterOps.depositRoundWet(
                             destination = pixels,
                             stride = stride,
@@ -448,7 +474,8 @@ class WetPaintOp(
                             grainDensity = grainDensity,
                             grainCosine = grainCosine,
                             grainSine = grainSine,
-                            grainWavelength = grainWavelength,
+                            grainWavelength = grainTile.width,
+                            grainWavelengthY = grainTile.height,
                             grainMovement = definition.grainMovement,
                             grainPhaseX = grainPhaseX,
                             grainPhaseY = grainPhaseY,
@@ -493,9 +520,9 @@ class WetPaintOp(
                                 val grainY = py - sample.point.y * (1f - definition.grainMovement)
                                 val rotatedX = grainCosine * grainX + grainSine * grainY
                                 val rotatedY = -grainSine * grainX + grainCosine * grainY
-                                return grain.coverageAt(
-                                    repeat(rotatedX / grainWavelength + grainPhaseX),
-                                    repeat(rotatedY / grainWavelength + grainPhaseY),
+                                return grain.coverageAtLevel(
+                                    repeat(rotatedX / grainTile.width + grainPhaseX),
+                                    repeat(rotatedY / grainTile.height + grainPhaseY), grainTile.level,
                                 )
                             }
                             val sampled = textureAt(x + .5f, y + .5f)
@@ -503,8 +530,7 @@ class WetPaintOp(
                                 coverage * (1f - grainDensity + sampled * grainDensity)
                             else app.inkloom.document.TextureComposite.density(coverage, sampled, grainDensity, definition.grainMode,
                                 if (definition.grainMode != app.inkloom.document.TextureComposite.OUTLINE) 0f
-                                else app.inkloom.document.TextureComposite.edge(x + .5f, y + .5f,
-                                    (grainWavelength / grain.width.coerceAtLeast(1)).coerceAtLeast(1f), ::textureAt))
+                                else app.inkloom.document.TextureComposite.edge(x + .5f, y + .5f, grainTile.edgeStep, ::textureAt))
                         }
                         if (coverage <= 0f) continue
                         selection?.let { mask ->
@@ -520,6 +546,8 @@ class WetPaintOp(
                         )
                         val index = (y - tileTop) * stride + x - tileLeft
                         val before = pixels[index]
+                        val ceiling = if (!movesOnly) definition.opacity
+                            else minOf(definition.opacity, ColorMixing.movedCeiling(moved, PremultipliedColor.fromPacked(document.pixelAt(x, y)).straight()))
                         val after = if (settles) {
                             // Paint blend keeps its fine-tip remainders the same way, so a hairline stays whole.
                             val key = y.toLong() * document.logicalWidth + x
@@ -531,10 +559,10 @@ class WetPaintOp(
                             // Do not round each tiny deposit back to zero before the next dab.
                             val key = y.toLong() * document.logicalWidth + x
                             val previous = finePixelColors[key] ?: PremultipliedColor.fromPacked(before)
-                            val accumulated = track.reservoir.over(previous, deposition).limitAlpha(definition.opacity)
+                            val accumulated = track.reservoir.over(previous, deposition).limitAlpha(ceiling)
                             finePixelColors[key] = accumulated
                             accumulated.packedVisible()
-                        } else track.reservoir.sourceOver(before, deposition, definition.opacity)
+                        } else track.reservoir.sourceOver(before, deposition, ceiling)
                         if (after != before) {
                             pixels[index] = after
                             wrotePixel = true

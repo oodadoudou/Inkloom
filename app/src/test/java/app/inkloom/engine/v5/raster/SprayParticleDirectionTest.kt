@@ -46,4 +46,24 @@ class SprayParticleDirectionTest {
         val none = radialness(spray(false))
         assertTrue("toward centre $toward vs none $none", toward > .75f && toward > none + .2f)
     }
+
+    /** Spraying effect and Color mixing together: the particles keep their own size and spread over the brush. */
+    @Test fun `a mixing brush sprays its particles too`() {
+        val surface = PixelTileSurface(160, 160)
+        val op = WetPaintOp(surface, WetPaintDefinition(diameterPixels = 120f, colorArgb = 0xff000000.toInt(), hardness = 1f, attack = 1f, charge = 1f,
+            mixSettings = app.inkloom.brushpresetv5.WetMixSettings(mixMode = app.inkloom.document.ColorMixMode.BLEND),
+            particleScale = .05f, scatterRadiusPixels = 60f, particlesPerPlot = 16, renderSeed = 5))
+        val session = op.begin(PaintOpContext(1L, surface.revision, "wet spray")) as PublishablePaintOpSession
+        session.apply(PaintBatch(1L, 0L, listOf(StrokeSample(0L, DocumentPoint(80f, 80f), 0L, 1f, 0f, 0f)), null, false))
+        session.finish(PaintBatch.empty(1L, 1L, true))
+        session.publish().record.close()
+        val painted = (0 until 160).flatMap { y -> (0 until 160).map { x -> x to y } }.filter { (x, y) -> surface.pixelAt(x, y) ushr 24 > 128 }
+        assertTrue("sixteen dots of 6 px, not a disc of 120: ${painted.size}", painted.size in 200..460)
+        assertTrue("spread over the brush", painted.maxOf { it.first } - painted.minOf { it.first } > 50)
+    }
+
+    @Test fun `a sut density counts particles`() {
+        assertTrue(app.inkloom.document.SprayGeometry.particlesPerPlot(16f, true) == 16 && app.inkloom.document.SprayGeometry.particlesPerPlot(1f, true) == 1)
+        assertTrue(app.inkloom.document.SprayGeometry.particlesPerPlot(16f, false) == 1)
+    }
 }

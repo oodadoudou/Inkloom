@@ -7,11 +7,12 @@ import kotlin.math.sqrt
  * Texture > Texture mode, coded as .sut stores Variant.TextureCompositeMode and
  * DualTextureCompositeMode: the position in the list, from 0 (measured on sample .sut files).
  *
- * The manual gives the nine mode names and the qualitative edge behavior of Outline
- * and Height, but not its private raster equations. Inkloom applies the corresponding
- * standard scalar blend equation to normalized paint density; Normal uses the
- * neutral-midpoint soft-light transfer so a 50% texture does not change authored
- * density. Outline receives local texture-edge strength from the shared decoder.
+ * The manual names the modes and shows a stroke in each, but not its private raster equations.
+ * Inkloom applies the corresponding standard scalar blend equation to normalized paint density,
+ * where the texture's dark parts are its paint; Normal uses the neutral-midpoint soft-light
+ * transfer so a 50% texture does not change authored density. Subtract and Height take paint
+ * away where the texture is light, so a texture of white spots leaves white spots. Outline
+ * receives local texture-edge strength from the shared decoder.
  * Unknown source values keep Multiply.
  */
 object TextureComposite {
@@ -78,7 +79,7 @@ object TextureComposite {
         val target = when (mode) {
             NORMAL -> normal(base, texture)
             MULTIPLY -> base * texture
-            SUBTRACT -> (base - texture).coerceAtLeast(0f)
+            SUBTRACT -> return (base - amount * (1f - texture)).coerceAtLeast(0f)
             // Darken keeps the lower density.
             DARKEN -> min(base, texture)
             OUTLINE -> edgeOnly(base, textureEdge.coerceIn(0f, 1f))
@@ -86,11 +87,15 @@ object TextureComposite {
             COLOR_DODGE -> colorDodge(base, texture)
             COLOR_BURN -> colorBurn(base, texture)
             HARD_MIX -> if (vividLight(base, texture) < .5f) 0f else 1f
-            HEIGHT -> edgeOnly(base, texture)
+            // The paint as a height the texture stands in: its low parts fill first, and strength
+            // sets how soon. A few percent show the pattern, 100% only roughens the rim.
+            HEIGHT -> return (HEIGHT_RANGE * amount * base - (1f - texture)).coerceIn(0f, 1f)
             else -> base * texture
         }
         return (base + (target - base) * amount).coerceIn(0f, 1f)
     }
+
+    private const val HEIGHT_RANGE = 10f
 
     /** Normal is intentionally less destructive than Multiply: transparent/opaque
      * plateaus stay fixed and a balanced grain preserves authored mid-density. */

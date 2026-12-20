@@ -40,6 +40,11 @@ data class StrokeShapingProgram(
     /** Tilt for opacity and density: the value while upright; null is off. */
     val tiltOpacityMinimum: Float? = null,
     val tiltFlowMinimum: Float? = null,
+    /** Tilt's graphs for opacity and density, x from upright (0) to flat (1); empty is the increasing line. */
+    val tiltOpacityCurve: List<app.inkloom.document.BrushCurvePoint> = emptyList(),
+    val tiltFlowCurve: List<app.inkloom.document.BrushCurvePoint> = emptyList(),
+    /** What tilt changes stays as set while the pen has reported no tilt. */
+    val neutralWithoutTilt: Boolean = false,
     /** Speed for density. */
     val speedFlow: PressureResponse = PressureResponse.CONSTANT,
     /** Starting and ending targets: brush size, and the minimum of each other target (null is off). */
@@ -70,7 +75,7 @@ data class StrokeShapingProgram(
     val hasTaper: Boolean get() = taperStartLength > 0f || taperEndLength > 0f
     val hasMotion: Boolean get() = speedSize.enabled || speedOpacity.enabled || directionSize.enabled || directionOpacity.enabled ||
         speedFlow.enabled || randomSizeMinimum != null || randomOpacityMinimum != null || randomFlowMinimum != null ||
-        tiltOpacityMinimum != null || tiltFlowMinimum != null || channels.active
+        tiltOpacityMinimum != null || tiltFlowMinimum != null || neutralWithoutTilt || channels.active
 
     /** Post correction and stroke-share tapers can only be drawn once the whole stroke is known. */
     val replaysWholeStroke: Boolean get() =
@@ -178,6 +183,9 @@ data class StrokeShapingProgram(
                 randomSeed = program.renderSeed,
                 tiltOpacityMinimum = program.preset.dynamics.tilt.takeIf { it.opacityEnabled }?.opacityMinimum?.coerceIn(0f, 1f),
                 tiltFlowMinimum = program.preset.dynamics.tilt.takeIf { it.flowEnabled }?.flowMinimum?.coerceIn(0f, 1f),
+                tiltOpacityCurve = program.preset.dynamics.tilt.opacityCurve,
+                tiltFlowCurve = program.preset.dynamics.tilt.flowCurve,
+                neutralWithoutTilt = program.preset.dynamics.tilt.let { it.neutralWithoutTilt && (it.widthEnabled || it.opacityEnabled || it.flowEnabled) },
                 taperSize = targets.size,
                 taperOpacityMinimum = targets.opacityMinimum.coerceIn(0f, 1f).takeIf { targets.opacity },
                 taperDensityMinimum = targets.densityMinimum.coerceIn(0f, 1f).takeIf { targets.density },
@@ -190,7 +198,7 @@ data class StrokeShapingProgram(
                 taperBySpeed = program.preset.stroke?.taperBySpeed == true,
                 channels = ChannelInputs.from(program.preset),
                 speedFlow = program.preset.dynamics.velocity?.takeIf { it.flowEnabled }
-                    ?.let { PressureResponse(true, it.flowMinimum.coerceIn(0f, 1f), emptyList()) } ?: PressureResponse.CONSTANT,
+                    ?.let { PressureResponse(true, it.flowMinimum.coerceIn(0f, 1f), it.flowCurve.map { point -> point.x to point.y }) } ?: PressureResponse.CONSTANT,
             ).let { if (fingerTaper) withFingerTaper(it, program.pressure, documentPixelsPerReferencePixel) else it }
                 .takeIf(StrokeShapingProgram::isActive)
         }

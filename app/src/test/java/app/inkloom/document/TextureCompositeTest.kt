@@ -12,8 +12,9 @@ class TextureCompositeTest {
 
     @Test fun `multiply subtract and compare use deterministic normalized density equations`() {
         assertEquals(.24f, TextureComposite.density(.6f, .4f, 1f, TextureComposite.MULTIPLY), .0001f)
-        assertEquals(.2f, TextureComposite.density(.6f, .4f, 1f, TextureComposite.SUBTRACT), .0001f)
-        assertEquals(0f, TextureComposite.density(.4f, .6f, 1f, TextureComposite.SUBTRACT), .0001f)
+        assertEquals("light parts take paint away", 0f, TextureComposite.density(.6f, .4f, 1f, TextureComposite.SUBTRACT), .0001f)
+        assertEquals(.4f, TextureComposite.density(.6f, .8f, 1f, TextureComposite.SUBTRACT), .0001f)
+        assertEquals(.5f, TextureComposite.density(.6f, .8f, .5f, TextureComposite.SUBTRACT), .0001f)
         assertEquals(.4f, TextureComposite.density(.6f, .4f, 1f, TextureComposite.DARKEN), .0001f)
     }
 
@@ -22,10 +23,11 @@ class TextureCompositeTest {
         assertEquals(.6f, TextureComposite.density(.6f, .8f, 1f, TextureComposite.DARKEN), .0001f)
     }
 
-    @Test fun `height textures the antialiased edge but preserves the solid center`() {
+    @Test fun `height shows the pattern at a few percent and roughens only the rim at full strength`() {
         assertEquals(1f, TextureComposite.density(1f, 0f, 1f, TextureComposite.HEIGHT), .0001f)
-        assertEquals(0f, TextureComposite.density(.5f, 0f, 1f, TextureComposite.HEIGHT), .0001f)
-        assertEquals(.25f, TextureComposite.density(.5f, .5f, 1f, TextureComposite.HEIGHT), .0001f)
+        assertEquals(0f, TextureComposite.density(.05f, .5f, 1f, TextureComposite.HEIGHT), .0001f)
+        assertEquals(0f, TextureComposite.density(1f, .2f, .05f, TextureComposite.HEIGHT), .0001f)
+        assertEquals(.4f, TextureComposite.density(1f, .9f, .05f, TextureComposite.HEIGHT), .0001f)
     }
 
     @Test fun `outline responds to texture edges only on the soft brush edge`() {
@@ -50,7 +52,7 @@ class TextureCompositeTest {
     @Test fun `codes read as sut stores them`() {
         assertEquals(listOf("Normal", "Multiply", "Subtract", "Darken", "Outline", "Overlay", "Color dodge", "Color burn", "Hard mix", "Height"),
             (0..9).map(TextureComposite::displayName))
-        assertEquals(.2f, TextureComposite.density(.6f, .4f, 1f, 2), .0001f)
+        assertEquals(.4f, TextureComposite.density(.6f, .8f, 1f, 2), .0001f)
         assertEquals(0f, TextureComposite.density(.5f, .25f, 1f, TextureComposite.COLOR_BURN), .0001f)
     }
 

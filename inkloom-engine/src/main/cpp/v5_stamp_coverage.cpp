@@ -51,7 +51,7 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeAccumulateStampCoverage(
     jbyteArray tip_array, jint tip_width, jint tip_height,
     jbyteArray grain_array, jint grain_width, jint grain_height,
     jfloat grain_density, jfloat grain_cosine, jfloat grain_sine,
-    jfloat grain_wavelength, jfloat grain_movement, jfloat grain_phase_x, jfloat grain_phase_y) {
+    jfloat grain_wavelength, jfloat grain_wavelength_y, jfloat grain_movement, jfloat grain_phase_x, jfloat grain_phase_y) {
     if (destination_array == nullptr || stride <= 0 ||
         static_cast<std::int64_t>(stride) * stride > env->GetArrayLength(destination_array) ||
         left < tile_left || top < tile_top || right <= left || bottom <= top ||
@@ -60,9 +60,9 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeAccumulateStampCoverage(
         !(radius_x > 0.0f && radius_y > 0.0f) ||
         !valid_mask(env, tip_array, tip_width, tip_height) ||
         (grain_array != nullptr && (!valid_mask(env, grain_array, grain_width, grain_height) ||
-            !(grain_wavelength > 0.0f)))) return JNI_FALSE;
+            !(grain_wavelength > 0.0f && grain_wavelength_y > 0.0f)))) return JNI_FALSE;
     for (float value : {center_x, center_y, radius_x, radius_y, cosine, sine, deposited_alpha,
-        grain_density, grain_cosine, grain_sine, grain_wavelength, grain_movement, grain_phase_x, grain_phase_y}) {
+        grain_density, grain_cosine, grain_sine, grain_wavelength, grain_wavelength_y, grain_movement, grain_phase_x, grain_phase_y}) {
         if (!std::isfinite(value)) return JNI_FALSE;
     }
     // One bounded tile ROI only. Validation is complete before pinning; inside the critical
@@ -95,7 +95,7 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeAccumulateStampCoverage(
             const float rx = grain_cosine * gx + grain_sine * gy;
             const float ry = -grain_sine * gx + grain_cosine * gy;
             const float u = rx / grain_wavelength + grain_phase_x;
-            const float v = ry / grain_wavelength + grain_phase_y;
+            const float v = ry / grain_wavelength_y + grain_phase_y;
             const float sampled = sample(grain, grain_width, grain_height,
                 u - std::floor(u), v - std::floor(v));
             coverage *= 1.0f - grain_density + sampled * grain_density;
@@ -190,7 +190,7 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeDepositUniformStamp(
     jbyteArray tip_array, jint tip_width, jint tip_height,
     jbyteArray grain_array, jint grain_width, jint grain_height,
     jfloat grain_density, jfloat grain_cosine, jfloat grain_sine,
-    jfloat grain_wavelength, jfloat grain_movement, jfloat grain_phase_x, jfloat grain_phase_y, jint color) {
+    jfloat grain_wavelength, jfloat grain_wavelength_y, jfloat grain_movement, jfloat grain_phase_x, jfloat grain_phase_y, jint color) {
     if (destination_array == nullptr || stride <= 0 ||
         static_cast<std::int64_t>(stride) * stride > env->GetArrayLength(destination_array) ||
         left < tile_left || top < tile_top || right <= left || bottom <= top ||
@@ -199,9 +199,9 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeDepositUniformStamp(
         !(radius_x > 0.0f && radius_y > 0.0f) ||
         !valid_mask(env, tip_array, tip_width, tip_height) ||
         (grain_array != nullptr && (!valid_mask(env, grain_array, grain_width, grain_height) ||
-            !(grain_wavelength > 0.0f)))) return JNI_FALSE;
+            !(grain_wavelength > 0.0f && grain_wavelength_y > 0.0f)))) return JNI_FALSE;
     for (float value : {center_x, center_y, radius_x, radius_y, cosine, sine, deposited_alpha,
-        grain_density, grain_cosine, grain_sine, grain_wavelength, grain_movement, grain_phase_x, grain_phase_y}) {
+        grain_density, grain_cosine, grain_sine, grain_wavelength, grain_wavelength_y, grain_movement, grain_phase_x, grain_phase_y}) {
         if (!std::isfinite(value)) return JNI_FALSE;
     }
     jbyte* tip = static_cast<jbyte*>(env->GetPrimitiveArrayCritical(tip_array, nullptr));
@@ -231,7 +231,7 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeDepositUniformStamp(
             const float rx = grain_cosine * gx + grain_sine * gy;
             const float ry = -grain_sine * gx + grain_cosine * gy;
             const float u = rx / grain_wavelength + grain_phase_x;
-            const float v = ry / grain_wavelength + grain_phase_y;
+            const float v = ry / grain_wavelength_y + grain_phase_y;
             const float sampled = sample(grain, grain_width, grain_height,
                 u - std::floor(u), v - std::floor(v));
             coverage *= 1.0f - grain_density + sampled * grain_density;

@@ -341,7 +341,7 @@ internal fun BrushTreePane(host: BrushTreeHost, modifier: Modifier = Modifier) {
                 if (depth > 0) item(key = "h:${category.id}", span = { GridItemSpan(maxLineSpan) }) {
                     Box {
                         androidx.compose.runtime.DisposableEffect(category.id) { onDispose { headerBounds.remove(category.id) } }
-                        CategoryHeader(category, depth, open = category.id == openId,
+                        CategoryHeader(category, tree.brushes(category.id, library).size, depth, open = category.id == openId,
                             hovered = dragPoint != null && headerBounds[category.id]?.contains(dragPoint) == true,
                             modifier = Modifier.onGloballyPositioned { headerBounds[category.id] = it.boundsInWindow() },
                             onOpen = { update(latestTree.select(category.id)) },
@@ -525,7 +525,7 @@ private fun BarIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label
 
 /** A sub-category's header: it folds, opens (imports and new brushes go to the open one) and holds its menu. */
 @Composable
-private fun CategoryHeader(category: BrushCategory, depth: Int, open: Boolean, hovered: Boolean, modifier: Modifier,
+private fun CategoryHeader(category: BrushCategory, count: Int, depth: Int, open: Boolean, hovered: Boolean, modifier: Modifier,
                            onOpen: () -> Unit, onFold: () -> Unit, onMenu: () -> Unit) {
     val label = "${tr("Brush category", "笔刷类别")} ${category.name}"
     val fold = if (category.collapsed) tr("Expand", "展开") else tr("Collapse", "折叠")
@@ -541,7 +541,6 @@ private fun CategoryHeader(category: BrushCategory, depth: Int, open: Boolean, h
         }
         Text(category.name, Modifier.weight(1f), color = if (open) Ink else MutedInk, fontSize = 12.sp,
             fontWeight = if (open) FontWeight.Medium else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        val count = category.brushIds.size
         if (count > 0) Text("$count", color = MutedInk, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 4.dp))
         BarIcon(InkloomIcons.More, "${category.name} menu", onMenu)
     }

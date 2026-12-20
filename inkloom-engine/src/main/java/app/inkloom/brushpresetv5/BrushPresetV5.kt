@@ -253,6 +253,10 @@ data class InputDynamics(
     val speedMinimum: Float = 0f,
     val randomEnabled: Boolean = false,
     val randomMinimum: Float = 0f,
+    /** The pen pressure and tilt (upright to flat) graphs, and speed's from slow (0) to fast (1); empty is the increasing line. */
+    val pressureCurve: List<BrushCurvePoint> = emptyList(),
+    val tiltCurve: List<BrushCurvePoint> = emptyList(),
+    val speedCurve: List<BrushCurvePoint> = emptyList(),
 ) {
     val active: Boolean get() = pressureEnabled || tiltEnabled || speedEnabled || randomEnabled
 }
@@ -304,6 +308,10 @@ data class TiltMappings(
     val flowMinimum: Float = 0f,
     /** Tilt Maximum for size: the size when the tilt curve's output is full (1 keeps full size; G pen 1.5). */
     val sizeMaximum: Float = 1f,
+    val opacityCurve: List<BrushCurvePoint> = emptyList(),
+    val flowCurve: List<BrushCurvePoint> = emptyList(),
+    /** A stroke whose pen reports no tilt (a finger, a mouse) keeps the values tilt would change, instead of reading as upright. */
+    val neutralWithoutTilt: Boolean = false,
 )
 
 /** Pen speed -> size ([enabled], [minimum], [curve]) and -> opacity. [scale] multiplies the normalized speed. */
@@ -319,6 +327,7 @@ data class VelocityMappings(
     /** Speed for density (flow). */
     val flowEnabled: Boolean = false,
     val flowMinimum: Float = 0f,
+    val flowCurve: List<BrushCurvePoint> = emptyList(),
 )
 
 /** Stroke direction (0 = left to right, 1 = half a turn) -> size and -> opacity. */
@@ -359,6 +368,11 @@ data class TextureGrainSettings(
     val mode: Int = app.inkloom.document.TextureComposite.MULTIPLY,
     /** Apply by each plot: on, every dab is textured; off, the texture lies on the stroke once. */
     val perPlot: Boolean = true,
+    /**
+     * The texture has a size of its own, as in .sut: [scale] is a share of its image's pixels, not of
+     * the brush size, and [brightness] counts in 255 levels. Off for every other source.
+     */
+    val ownSize: Boolean = false,
     /** The mode as saved before the .sut codes; [BrushPresetV5Codec] reads it into [mode] and drops it on save. */
     @SerialName("mode")
     val legacyMode: Int? = null,
@@ -630,6 +644,10 @@ data class SpraySettings(
     val particleSizePressureMinimum: Float = 0f,
     val densityPressureEnabled: Boolean = false,
     val densityPressureMinimum: Float = 0f,
+    /** Density is the number of particles a plot lays, as .sut keeps it, not a share of 100. */
+    val densityIsCount: Boolean = false,
+    val particleSizePressureCurve: List<BrushCurvePoint> = emptyList(),
+    val densityPressureCurve: List<BrushCurvePoint> = emptyList(),
 )
 
 @Serializable
@@ -652,6 +670,8 @@ data class WetMixSettings(
     /** Pen pressure's minimum for Amount and Density of paint; null when pressure doesn't drive them. */
     val amountPressureMinimum: Float? = null,
     val densityPressureMinimum: Float? = null,
+    val amountPressureCurve: List<BrushCurvePoint> = emptyList(),
+    val densityPressureCurve: List<BrushCurvePoint> = emptyList(),
     /** Paint blend (ColorMixMode.PAINT_BLEND): Blending, Water and Persistence, 0..1 (PaintBlending). */
     val blending: Float = 0f,
     val water: Float = 0f,

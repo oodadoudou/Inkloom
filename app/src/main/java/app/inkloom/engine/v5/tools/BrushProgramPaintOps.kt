@@ -56,6 +56,14 @@ data class BrushPaintRequest(
 ) {
     val erase: Boolean get() = blend == DryBlend.DESTINATION_OUT
     val inkColor: Int get() = if (erase) Color.TRANSPARENT else colorArgb
+
+    /** How many pixels one pixel of [grain]'s image covers at scale 100%, as brush sizes are scaled; 0 when the brush size sets it. */
+    fun grainPixelsPerTexel(grain: TextureGrainSettings?): Float = if (grain?.ownSize == true) pageWidth / REFERENCE_PAGE_WIDTH else 0f
+
+    private companion object {
+        /** Brush sizes are in pixels of a page this wide. */
+        const val REFERENCE_PAGE_WIDTH = 1600f
+    }
 }
 
 /** A brush's paint operation, how far its dabs reach from the centre line, and its backend name. */
@@ -72,7 +80,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
     /** The paint operation; null when a tip or texture cannot be resolved or the brush cannot erase. */
     fun build(request: BrushPaintRequest): BrushPaint? {
         val program = request.program
-        if (program.backend in STAMP_BACKENDS || program.dual != null) return stamps.build(request)
+        if (stamps(program)) return stamps.build(request)
         return when (program.backend) {
             RenderBackend.AIRBRUSH -> airbrush(request)
             RenderBackend.WET_PAINT -> wet(request)
@@ -81,11 +89,15 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
         }
     }
 
+    /** Whether the brush is stamped with its own tips; an airbrush is as soon as it has a tip image to spray. */
+    private fun stamps(program: CompiledBrushProgramV5): Boolean = program.backend in STAMP_BACKENDS || program.dual != null ||
+        program.backend == RenderBackend.AIRBRUSH && program.tip.tipTexture?.assetPaths?.isNotEmpty() == true
+
     /** How far, in pixels, the brush paints from the centre line at [diameterPixels]; needs no tip. */
     fun maximumRadius(program: CompiledBrushProgramV5, authoredDiameter: Float, surfaceWidth: Float): Float {
         // Tilt Maximum can make a laid-flat stroke larger than the brush size.
         val diameterPixels = authoredDiameter * if (program.tilt.widthEnabled) program.tilt.sizeMaximum.coerceIn(1f, 10f) else 1f
-        if (program.backend in STAMP_BACKENDS || program.dual != null) {
+        if (stamps(program)) {
             val stamp = program.stamp
             val dual = program.dual
             val particle = particleDiameter(diameterPixels, stamp?.spray, surfaceWidth)
@@ -99,11 +111,8 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             val maximumScatter = (dualReach?.second?.coerceAtLeast(scatter) ?: scatter) + pathJitter
             return maximumDiameter * .5f + maximumScatter + 2f
         }
-        if (program.backend == RenderBackend.AIRBRUSH) {
-            val spray = program.stamp?.spray
-            return particleDiameter(diameterPixels, spray, surfaceWidth) * .5f + scatterRadius(diameterPixels, spray) + 2f
-        }
-        return diameterPixels * .5f + 2f
+        val spray = program.stamp?.spray?.takeIf { program.backend == RenderBackend.AIRBRUSH || program.backend == RenderBackend.WET_PAINT } ?: return diameterPixels * .5f + 2f
+        return particleDiameter(diameterPixels, spray, surfaceWidth) * .5f + scatterRadius(diameterPixels, spray) + 2f
     }
 
     internal fun particleDiameter(diameterPixels: Float, spray: SpraySettings?, surfaceWidth: Float): Float = spray?.let {
@@ -152,7 +161,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
     internal fun textureGrain(settings: TextureGrainSettings?, seed: Int): Pair<BrushTipMask?, GrainOffset> {
         if (settings == null) return null to GrainOffset(0f, 0f)
         val mask = app.inkloom.brushpresetv5.BrushMaterialCatalog.mask(settings.assetPath) ?: masks.resolveGrain(
-            GrainMaskRequest(settings.assetPath, settings.brightness, settings.contrast, settings.reversed, settings.emphasized),
+            GrainMaskRequest.of(settings),
         ) ?: return null to GrainOffset(0f, 0f)
         return mask to GrainBehavior.offset(seed, settings.offsetJitter)
     }
@@ -164,8 +173,8 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
         val stampProgram = program.stamp
         val sprayProgram = stampProgram?.spray
         val particleDiameter = particleDiameter(diameter, sprayProgram, request.pageWidth)
-        // The texture picked in the brush settings; an airbrush had none before.
-        val airbrushGrain = if (program.preset.texture != null) textureGrain(program.textureGrain, program.renderSeed) else null to GrainOffset(0f, 0f)
+        // The texture picked in the brush settings or brought by a .sut; other airbrushes had none before.
+        val airbrushGrain = if (program.preset.texture != null || program.textureGrain?.ownSize == true) textureGrain(program.textureGrain, program.renderSeed) else null to GrainOffset(0f, 0f)
         val shapePattern = edgePattern(program)
         val stamp = StampBrushDefinition(
             kind = PaintOpKind.AIRBRUSH,
@@ -185,6 +194,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             grainScalePercent = program.textureGrain?.scale ?: 100f,
             grainMovement = program.textureGrain?.movement ?: 0f,
             grainZoom = program.textureGrain?.zoom ?: 0f,
+            grainPixelsPerTexel = request.grainPixelsPerTexel(program.textureGrain),
             grainRotationRadians = Math.toRadians((program.textureGrain?.rotationDegrees ?: 0f).toDouble()).toFloat(),
             grainPhaseX = airbrushGrain.second.x,
             grainPhaseY = airbrushGrain.second.y,
@@ -201,7 +211,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             particlesTowardCenter = sprayProgram?.particlesTowardCenter == true,
             particlesShareRotation = sprayProgram?.particlesShareDirection == true,
             renderSeed = program.renderSeed,
-            particlesPerPlot = sprayProgram?.let { SprayGeometry.particlesPerPlot(it.density) } ?: stampProgram?.particlesPerPlot ?: 1,
+            particlesPerPlot = sprayProgram?.let { SprayGeometry.particlesPerPlot(it.density, it.densityIsCount) } ?: stampProgram?.particlesPerPlot ?: 1,
             scatterRadiusPixels = scatterRadius(diameter, sprayProgram),
             scatterBias = (sprayProgram?.bias?.div(100f) ?: 0f).coerceIn(-1f, 1f),
             randomRotationRadians = Math.toRadians(
@@ -232,6 +242,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             else shapedWetTips(program, tips.ifEmpty { listOf(BrushTipMask.solidCircle(SHAPED_TIP_PIXELS, program.tip.hardness.coerceIn(0f, 1f))) })
         }
         val (grain, grainOffset) = textureGrain(program.textureGrain, program.renderSeed)
+        val spray = stampProgram?.spray
         val wet = WetPaintDefinition(
             diameterPixels = request.diameterPixels,
             colorArgb = request.colorArgb,
@@ -252,6 +263,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             grainScalePercent = program.textureGrain?.scale ?: 100f,
             grainMovement = program.textureGrain?.movement ?: 0f,
             grainZoom = program.textureGrain?.zoom ?: 0f,
+            grainPixelsPerTexel = request.grainPixelsPerTexel(program.textureGrain),
             grainRotationRadians = Math.toRadians((program.textureGrain?.rotationDegrees ?: 0f).toDouble()).toFloat(),
             grainPhaseX = grainOffset.x,
             grainPhaseY = grainOffset.y,
@@ -260,14 +272,21 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             atLeastOnePixel = program.preset.stroke?.atLeastOnePixel == true,
             spacingRatio = program.spacingPolicy?.value?.coerceIn(.005f, 4f) ?: .16f,
             roundness = program.tip.aspect.coerceIn(.01f, 1f),
-            rotationRadians = Math.toRadians(program.tip.rotationDegrees.toDouble()).toFloat(),
-            followStrokeDirection = stampProgram?.followStrokeDirection == true,
-            followStylusOrientation = stampProgram?.followStylusOrientation == true,
+            rotationRadians = Math.toRadians((program.tip.rotationDegrees + (spray?.particleRotationDegrees ?: 0f)).toDouble()).toFloat(),
+            followStrokeDirection = stampProgram?.followStrokeDirection == true || spray?.followStrokeDirection == true,
+            followStylusOrientation = stampProgram?.followStylusOrientation == true || spray?.followStylusOrientation == true,
+            particleScale = particleDiameter(request.diameterPixels, spray, request.pageWidth) / request.diameterPixels,
+            scatterRadiusPixels = scatterRadius(request.diameterPixels, spray),
+            scatterBias = (spray?.bias?.div(100f) ?: 0f).coerceIn(-1f, 1f),
+            particlesTowardCenter = spray?.particlesTowardCenter == true,
+            particlesShareRotation = spray?.particlesShareDirection == true,
+            particleSizePressure = responses.particleSize,
+            particleDensityPressure = responses.particleDensity,
             // A shaped wet tip turns from dab to dab, so its image roughens the rim instead of drawing lines along it.
-            randomRotationRadians = Math.toRadians((stampProgram?.randomRotationDegrees ?: 0f).toDouble()).toFloat()
+            randomRotationRadians = Math.toRadians(((stampProgram?.randomRotationDegrees ?: 0f) + (spray?.randomRotationDegrees ?: 0f)).toDouble()).toFloat()
                 .let { if ((program.preset.shape?.strength ?: 0f) > 0f) maxOf(it, (2.0 * Math.PI).toFloat()) else it },
             renderSeed = program.renderSeed,
-            particlesPerPlot = stampProgram?.particlesPerPlot ?: 1,
+            particlesPerPlot = spray?.let { SprayGeometry.particlesPerPlot(it.density, it.densityIsCount) } ?: stampProgram?.particlesPerPlot ?: 1,
             particlesPerPlotJitter = stampProgram?.particlesPerPlotJitter ?: 0f,
             horizontalRoundnessJitter = stampProgram?.horizontalRoundnessJitter ?: 0f,
             verticalRoundnessJitter = stampProgram?.verticalRoundnessJitter ?: 0f,
@@ -369,4 +388,12 @@ internal class BrushResponses(program: CompiledBrushProgramV5, widthFromSamples:
     val opacity = PressureResponse(program.pressure.depositionEnabled, program.pressure.depositionMinimum,
         program.pressure.depositionCurve.map { it.x to it.y })
     val flow = PressureResponse(program.pressure.flowEnabled, program.pressure.flowMinimum, program.pressure.flowCurve.map { it.x to it.y })
+
+    /** A spray's particle size and how many particles a plot lays, by pen pressure. */
+    val particleSize = program.stamp?.spray?.takeIf { it.particleSizePressureEnabled }?.let { spray ->
+        PressureResponse(true, spray.particleSizePressureMinimum.coerceIn(0f, 1f), spray.particleSizePressureCurve.map { it.x to it.y }) }
+        ?: PressureResponse.CONSTANT
+    val particleDensity = program.stamp?.spray?.takeIf { it.densityPressureEnabled }?.let { spray ->
+        PressureResponse(true, spray.densityPressureMinimum.coerceIn(0f, 1f), spray.densityPressureCurve.map { it.x to it.y }) }
+        ?: PressureResponse.CONSTANT
 }

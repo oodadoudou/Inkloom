@@ -31,7 +31,8 @@ class SutEffectorDecoderTest {
         assertEquals(1.5f, decoded.tiltMaximum, .0001f)
         assertEquals(.45f, decoded.velocityMinimum, .0001f)
         assertEquals(.55f, decoded.randomMinimum, .0001f)
-        assertEquals(.3f, decoded.pressureCurve[1].y, .0001f)
+        assertEquals(SutEffector.drawn(listOf(app.inkloom.document.BrushCurvePoint(0f, 0f), app.inkloom.document.BrushCurvePoint(.55f, .3f),
+            app.inkloom.document.BrushCurvePoint(1f, 1f))), decoded.pressureCurve)
         // Read upright to flat: no output upright, full laid flat.
         assertEquals(0f, decoded.tiltCurve.first().y, .0001f)
         assertEquals(1f, decoded.tiltCurve.last().y, .0001f)
@@ -48,6 +49,40 @@ class SutEffectorDecoderTest {
         assertEquals(0, decoded.pressureCurve.size)
         assertEquals(.2f, decoded.tiltCurve.first().y, .0001f)
         assertEquals(5f, decoded.tiltMaximum, .0001f)
+    }
+
+    /** The middle point pulls the line: in the corner, the line passes a quarter at three quarters. */
+    @Test fun aGraphIsTheLineItsPointsPull() {
+        fun point(x: Float, y: Float) = app.inkloom.document.BrushCurvePoint(x, y)
+        fun at(line: List<app.inkloom.document.BrushCurvePoint>, x: Float) = app.inkloom.document.BrushDynamics.curve(line, x)
+        val corner = SutEffector.drawn(listOf(point(0f, 0f), point(1f, 0f), point(1f, 1f)))
+        assertEquals(.25f, at(corner, .75f), .001f)
+        val straight = listOf(point(0f, 0f), point(1f, 1f))
+        assertEquals(straight, SutEffector.drawn(straight))
+        // Exported again, the graph has its points back; any other line keeps its run.
+        val controls = listOf(point(0f, .1f), point(.3f, .9f), point(.6f, .2f), point(1f, 1f))
+        SutEffector.controls(SutEffector.drawn(controls)).zip(controls).forEach { (a, b) -> assertEquals(a.x, b.x, .001f); assertEquals(a.y, b.y, .001f) }
+        val own = listOf(point(0f, 0f), point(.5f, .2f), point(1f, 1f))
+        val back = SutEffector.drawn(SutEffector.controls(own))
+        for (x in 1..9) assertEquals(at(own, x / 10f), at(back, x / 10f), .02f)
+    }
+
+    /** Old files end the header before the tilt maximum, new ones add the speed graph. */
+    @Test fun readsTheShorterAndTheLongerHeader() {
+        val old = ByteBuffer.allocate(40 + 44).order(ByteOrder.BIG_ENDIAN)
+        listOf(40, 0xf0, SutEffector.PRESSURE or SutEffector.VELOCITY, 20, 0, 30, 0, 0, 44, 0).forEach(old::putInt)
+        putCurve(old, listOf(0.0 to 0.0, 1.0 to 1.0))
+        val first = SutEffectorDecoder.decode(old.array())!!
+        assertEquals(.2f, first.pressureMinimum, .0001f)
+        assertEquals(1f, first.tiltMaximum, 0f)
+        assertEquals("faster is less", SutEffector.LESS_WHEN_FAST, first.velocityCurve)
+
+        val new = ByteBuffer.allocate(48 + 44).order(ByteOrder.BIG_ENDIAN)
+        listOf(48, 0x3f0, SutEffector.VELOCITY, 0, 0, 30, 0, 0, 0, 0, 150, 44).forEach(new::putInt)
+        putCurve(new, listOf(0.0 to .2, 1.0 to .8))
+        val second = SutEffectorDecoder.decode(new.array())!!
+        assertEquals(.8f, second.velocityCurve.last().y, .0001f)
+        assertEquals(1.5f, second.tiltMaximum, .0001f)
     }
 
     @Test fun rejectsTruncatedOrUnknownStructures() {

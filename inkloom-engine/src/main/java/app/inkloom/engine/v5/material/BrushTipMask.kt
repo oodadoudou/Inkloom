@@ -9,6 +9,11 @@ class BrushTipMask(
     alpha: ByteArray,
     /** A grey tip's sub colour share per pixel (0 main colour, 255 sub colour); null paints the main colour only. */
     val subShare: BrushTipMask? = null,
+    /** A coloured tip's own red, green and blue, which it paints in place of the brush colour. */
+    val ownColor: List<BrushTipMask>? = null,
+    /** The image file's size, before it was made smaller to paint with. */
+    val authoredWidth: Int = width,
+    val authoredHeight: Int = height,
 ) {
     private val coverage = alpha.copyOf()
     private val mipLevels: List<MaskLevel>
@@ -24,7 +29,8 @@ class BrushTipMask(
         require(count in 1..height && index in 0 until count) { "band $index of $count out of range for height $height" }
         val top = index * height / count
         val bottom = (index + 1) * height / count
-        return BrushTipMask(width, bottom - top, coverage.copyOfRange(top * width, bottom * width), subShare?.band(index, count))
+        return BrushTipMask(width, bottom - top, coverage.copyOfRange(top * width, bottom * width), subShare?.band(index, count),
+            ownColor?.map { it.band(index, count) })
     }
 
     val byteSize: Long get() = mipLevels.sumOf { it.coverage.size.toLong() }
@@ -60,13 +66,17 @@ class BrushTipMask(
 
     /**
      * The level a dab samples under an anti-aliasing mode: None looks at the image under the pixel's
-     * centre and Weak averages half a pixel, the others a whole one. A whole-pixel average of a
-     * small textured tip is a pale grey, which None's cut would turn into no paint at all.
+     * centre, Weak averages half a pixel, Middle a whole one and Strong two, which softens the edge.
+     * A whole-pixel average of a small textured tip is a pale grey, which None's cut would turn into
+     * no paint at all. An image drawn larger than it is has soft edges already.
      */
     fun levelForOutput(outputWidthPixels: Float, outputHeightPixels: Float, antiAlias: Int): Int =
         when (BrushAntiAlias.normalize(antiAlias)) {
             BrushAntiAlias.NONE -> 0
             BrushAntiAlias.WEAK -> (levelForOutput(outputWidthPixels, outputHeightPixels) - 1).coerceAtLeast(0)
+            BrushAntiAlias.STRONG -> levelForOutput(outputWidthPixels, outputHeightPixels).let { level ->
+                if (width >= outputWidthPixels || height >= outputHeightPixels) minOf(level + 1, mipLevels.lastIndex) else level
+            }
             else -> levelForOutput(outputWidthPixels, outputHeightPixels)
         }
 
@@ -96,6 +106,14 @@ class BrushTipMask(
     fun subShareAtPixel(localX: Float, localY: Float, radiusX: Float, radiusY: Float, level: Int): Float {
         val share = subShare ?: return 0f
         return share.coverageAtLevel(((localX / radiusX + 1f) * .5f).coerceIn(0f, 1f), ((localY / radiusY + 1f) * .5f).coerceIn(0f, 1f), level)
+    }
+
+    /** The opaque colour a coloured tip has at the pixel [coverageAtPixel] samples; null for a tip that takes the brush's. */
+    fun ownColorAtPixel(localX: Float, localY: Float, radiusX: Float, radiusY: Float, level: Int): Int? {
+        val planes = ownColor ?: return null
+        val u = ((localX / radiusX + 1f) * .5f).coerceIn(0f, 1f)
+        val v = ((localY / radiusY + 1f) * .5f).coerceIn(0f, 1f)
+        return planes.fold(0xff) { color, plane -> color shl 8 or (plane.coverageAtLevel(u, v, level) * 255f + .5f).toInt() }
     }
 
     /** Zero-copy immutable view used only while a bounded native raster call is active. */

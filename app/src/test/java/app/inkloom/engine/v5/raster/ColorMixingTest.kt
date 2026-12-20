@@ -67,6 +67,35 @@ class ColorMixingTest {
             stretched.pixelAt(30, 32).blue() > 200 && stretched.pixelAt(30, 32).red() < 40)
     }
 
+    @Test fun `a blending brush that holds no paint starts with none, however long its color stretch`() {
+        listOf(ColorMixMode.SMEAR, ColorMixMode.BLEND).forEach { mode ->
+            val mix = WetMixSettings(mixMode = mode, amountOfPaint = 0f, densityOfPaint = 0f, colorStretch = .2f)
+            assertTrue("$mode: no blue on the band", mixed(mix).let { page -> (5..220).none { page.pixelAt(it, 32).blue() > 10 } })
+            val empty = PixelTileSurface(240, 64)
+            stroke(empty, WetPaintOp(empty, WetPaintDefinition(diameterPixels = 20f, colorArgb = blue, mixSettings = mix)), 20f, 220f, 3L)
+            assertTrue("$mode: nothing on an empty layer", (0 until 240).all { empty.pixelAt(it, 32).alpha() == 0 })
+        }
+    }
+
+    @Test fun `moving a see-through colour over itself does not darken it, and opaque colours still blend`() {
+        val push = WetMixSettings(mixMode = ColorMixMode.SMEAR, amountOfPaint = 0f, densityOfPaint = 0f, colorStretch = .2f)
+        fun blend(surface: PixelTileSurface) = stroke(surface, WetPaintOp(surface, WetPaintDefinition(diameterPixels = 20f, colorArgb = blue, hardness = 1f,
+            dilution = 0f, charge = 1f, attack = 1f, pull = 0f, spacingRatio = .1f, mixSettings = push)), 20f, 220f, 9L)
+        val grey = PixelTileSurface(240, 64)
+        stroke(grey, DryInkPaintOp(grey, DryInkDefinition(40f, 0xff000000.toInt(), opacity = .5f, minimumPressureScale = 1f)), 10f, 150f, 1L)
+        val before = grey.pixelAt(80, 32).alpha()
+        assertTrue("half see-through: $before", before in 100..150)
+        blend(grey)
+        assertEquals("as see-through as before", before.toFloat(), grey.pixelAt(80, 32).alpha().toFloat(), 6f)
+        assertTrue("carried a little past its end: ${grey.pixelAt(172, 32).alpha()}", grey.pixelAt(172, 32).alpha() in 10..before + 6)
+
+        val two = PixelTileSurface(240, 64)
+        stroke(two, DryInkPaintOp(two, DryInkDefinition(40f, blue, minimumPressureScale = 1f)), 0f, 239f, 2L)
+        stroke(two, DryInkPaintOp(two, DryInkDefinition(40f, red, minimumPressureScale = 1f)), 0f, 80f, 3L)
+        blend(two)
+        assertTrue("red is pulled into the blue: ${Integer.toHexString(two.pixelAt(104, 32))}", two.pixelAt(104, 32).red() > 20 && two.pixelAt(104, 32).alpha() == 255)
+    }
+
     @Test fun `perceptual mixing gives a brighter in-between colour than standard`() {
         fun luminance(c: MixColor) = .2126f * c.r + .7152f * c.g + .0722f * c.b
         val r = MixColor(1f, 0f, 0f, 1f); val g = MixColor(0f, 1f, 0f, 1f); val b = MixColor(0f, 0f, 1f, 1f); val y = MixColor(1f, 1f, 0f, 1f)

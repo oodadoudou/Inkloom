@@ -394,13 +394,18 @@ class InkCanvasView(context: Context) : View(context) {
         @Volatile var cancelled: Boolean = false, @Volatile var finished: Boolean = false)
     private val maskBrushContacts = java.util.concurrent.ConcurrentHashMap<String, MaskBrushContact>()
     private var pendingMaskPublications = 0
-    private val pendingMaskCompletions = java.util.concurrent.ConcurrentLinkedQueue<() -> Unit>()
-    internal fun flushPendingMaskPublications() {
-        if (pendingMaskPublications == 0) return
+    private val pendingStrokeCompletions = java.util.concurrent.ConcurrentLinkedQueue<() -> Unit>()
+    /** Lands every stroke, on a layer or a mask, whose pen was lifted while its pixels are still being worked out. */
+    internal fun flushPendingPublications() {
+        if (pendingMaskPublications == 0 && pendingPaintPublicationsForMerge == 0) return
         awaitRasterIdle()
-        drainMaskCompletions()
+        drainStrokeCompletions()
     }
-    private fun drainMaskCompletions() { while (true) (pendingMaskCompletions.poll() ?: break).invoke() }
+    private fun drainStrokeCompletions() { while (true) (pendingStrokeCompletions.poll() ?: break).invoke() }
+    private fun completeStroke(landed: () -> Unit) {
+        pendingStrokeCompletions.add(landed)
+        v5MainHandler.post { drainStrokeCompletions() }
+    }
     private val v5StrokeController = RealtimeStrokeDispatcher(onDamageReady = ::onV5DamageReady)
     private fun onV5DamageReady(surface: PixelTileSurface, result: app.inkloom.engine.v5.raster.PaintResult) {
         val mask = maskBrushContacts[surface.surfaceId]
@@ -1917,7 +1922,7 @@ class InkCanvasView(context: Context) : View(context) {
         // A pending fill lands on the page it was made on, before another page is bound.
         finishPendingFill()
         if (layerMaskGesture != null) cancelActiveGestureForNavigation()
-        flushPendingMaskPublications()
+        flushPendingPublications()
         clearLiquifyReconstruction()
         finishSelectionColorFill(true)
         finishAutomaticSelection(false)
@@ -2263,11 +2268,10 @@ class InkCanvasView(context: Context) : View(context) {
             val snapshot = surface.snapshot()
             gesture.finished = true
             maskBrushContacts.remove(gesture.coverage.surfaceId)
-            pendingMaskCompletions.add {
+            completeStroke {
                 try { recordLayerMaskEdit(layerId, surface, record, snapshot) }
                 finally { pendingMaskPublications-- }
             }
-            v5MainHandler.post { drainMaskCompletions() }
         }
         if (accepted) pendingMaskPublications++
         else {
@@ -2330,11 +2334,10 @@ class InkCanvasView(context: Context) : View(context) {
             val snapshot = gesture.mask.snapshot()
             gesture.finished = true
             maskBrushContacts.remove(gesture.coverage.surfaceId)
-            pendingMaskCompletions.add {
+            completeStroke {
                 try { commitSelectionPen(snapshot, before) }
                 finally { pendingMaskPublications-- }
             }
-            v5MainHandler.post { drainMaskCompletions() }
         }
         if (accepted) pendingMaskPublications++
         else {
@@ -2813,7 +2816,7 @@ class InkCanvasView(context: Context) : View(context) {
         finishSelectionTransform(apply = false)
         resetDrawAndHold()
         if (activeTool != null) cancelActiveGestureForNavigation()
-        flushPendingMaskPublications()
+        flushPendingPublications()
         releaseHeldStylusButtons()
         lastStylusButtonState = 0
         stopContinuousPlot()
@@ -3455,7 +3458,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
         program.textureGrain?.let { grain ->
             v5BrushTipMasks.resolveGrain(
-                GrainMaskRequest(grain.assetPath, grain.brightness, grain.contrast, grain.reversed, grain.emphasized),
+                GrainMaskRequest.of(grain),
             )
         }
         program.dual?.let { dual ->
@@ -3464,7 +3467,7 @@ class InkCanvasView(context: Context) : View(context) {
             }
             dual.textureGrain?.let { grain ->
                 v5BrushTipMasks.resolveGrain(
-                    GrainMaskRequest(grain.assetPath, grain.brightness, grain.contrast, grain.reversed, grain.emphasized),
+                    GrainMaskRequest.of(grain),
                 )
             }
         }
@@ -8813,7 +8816,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (anchors != null) configuration.vector?.figure = FigureAnchors(outline, anchors, placed.cornered)
         val strokeId = java.util.UUID.randomUUID().toString()
         val accepted = v5StrokeController.finish(null) { published ->
-            v5MainHandler.post { acceptV5PublishedGesture(layerId, surface, published, strokeId, tool == EditorTool.ERASER, null, configuration.vector,
+            completeStroke { acceptV5PublishedGesture(layerId, surface, published, strokeId, tool == EditorTool.ERASER, null, configuration.vector,
                 underneath = underneath) }
         }
         if (accepted) pendingPaintPublicationsForMerge++ else keepFillAlone()
@@ -9835,7 +9838,7 @@ class InkCanvasView(context: Context) : View(context) {
         val finishingVectorLayers = activeOtherVectorLayers
         val accepted = v5StrokeController.finish(sample) { published ->
             val others = finishingOtherLayers?.takeOthers().orEmpty()
-            v5MainHandler.post {
+            completeStroke {
                 acceptV5PublishedGesture(
                     layerId,
                     surface,
@@ -10149,8 +10152,9 @@ class InkCanvasView(context: Context) : View(context) {
         if (selectionLayerTransferPending) return
         // A fill still being worked out after its pen lift is the last step: it lands first.
         finishPendingFill()
-        if (layerMaskGesture != null) { cancelActiveGestureForNavigation(); return }
-        flushPendingMaskPublications()
+        if (hasActivePaintContact()) { cancelActiveGestureForNavigation(); return }
+        // A stroke still being worked out is the last step too; taking back another under it would spoil both.
+        flushPendingPublications()
         clearLiquifyReconstruction()
         finishSelectionColorFill(true)
         v5LassoSession?.let { if (it.undoContact()) { syncLassoPreview(it.preview()); invalidate(); return } }
@@ -10166,8 +10170,9 @@ class InkCanvasView(context: Context) : View(context) {
         shapeEditor?.takeIf { !it.dragging }?.let { shapeEditor = null; invalidate() }
         if (selectionLayerTransferPending) return
         finishPendingFill()
-        if (layerMaskGesture != null) { cancelActiveGestureForNavigation(); return }
-        flushPendingMaskPublications()
+        if (hasActivePaintContact()) { cancelActiveGestureForNavigation(); return }
+        // A stroke still being worked out is the last step too; taking back another under it would spoil both.
+        flushPendingPublications()
         clearLiquifyReconstruction()
         v5LassoSession?.let { if (it.redoContact()) { syncLassoPreview(it.preview()); invalidate(); return } }
         finishSelectionTransform(apply = true)

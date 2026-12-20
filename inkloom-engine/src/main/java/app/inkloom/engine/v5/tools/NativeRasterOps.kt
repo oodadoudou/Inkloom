@@ -147,6 +147,7 @@ object NativeRasterOps {
         grainCosine: Float,
         grainSine: Float,
         grainWavelength: Float,
+        grainWavelengthY: Float,
         grainMovement: Float,
         grainPhaseX: Float,
         grainPhaseY: Float,
@@ -162,7 +163,7 @@ object NativeRasterOps {
         centerX, centerY, radiusX, radiusY, cosine, sine,
         outerRadius, innerRadius, inverseEdge,
         tip, tipWidth, tipHeight, grain, grainWidth, grainHeight,
-        grainDensity, grainCosine, grainSine, grainWavelength, grainMovement,
+        grainDensity, grainCosine, grainSine, grainWavelength, grainWavelengthY, grainMovement,
         grainPhaseX, grainPhaseY, baseDeposition, transferMode,
         reservoirAlpha, reservoirRed, reservoirGreen, reservoirBlue, opacityLimit,
     ) else -1
@@ -176,12 +177,12 @@ object NativeRasterOps {
         tip: ByteArray, tipWidth: Int, tipHeight: Int,
         grain: ByteArray?, grainWidth: Int, grainHeight: Int,
         grainDensity: Float, grainCosine: Float, grainSine: Float,
-        grainWavelength: Float, grainMovement: Float, grainPhaseX: Float, grainPhaseY: Float,
+        grainWavelength: Float, grainWavelengthY: Float, grainMovement: Float, grainPhaseX: Float, grainPhaseY: Float,
     ): Boolean = nativeLibraryLoaded && nativeAccumulateStampCoverage(
         destination, stride, tileLeft, tileTop, left, top, right, bottom,
         centerX, centerY, radiusX, radiusY, cosine, sine, depositedAlpha,
         tip, tipWidth, tipHeight, grain, grainWidth, grainHeight,
-        grainDensity, grainCosine, grainSine, grainWavelength, grainMovement, grainPhaseX, grainPhaseY,
+        grainDensity, grainCosine, grainSine, grainWavelength, grainWavelengthY, grainMovement, grainPhaseX, grainPhaseY,
     )
 
     private external fun nativeAccumulateStampCoverage(
@@ -192,7 +193,7 @@ object NativeRasterOps {
         tip: ByteArray, tipWidth: Int, tipHeight: Int,
         grain: ByteArray?, grainWidth: Int, grainHeight: Int,
         grainDensity: Float, grainCosine: Float, grainSine: Float,
-        grainWavelength: Float, grainMovement: Float, grainPhaseX: Float, grainPhaseY: Float,
+        grainWavelength: Float, grainWavelengthY: Float, grainMovement: Float, grainPhaseX: Float, grainPhaseY: Float,
     ): Boolean
 
     /** Exact bounded uniform-glaze source-over deposition; false leaves the destination untouched. */
@@ -204,12 +205,12 @@ object NativeRasterOps {
         tip: ByteArray, tipWidth: Int, tipHeight: Int,
         grain: ByteArray?, grainWidth: Int, grainHeight: Int,
         grainDensity: Float, grainCosine: Float, grainSine: Float,
-        grainWavelength: Float, grainMovement: Float, grainPhaseX: Float, grainPhaseY: Float, color: Int,
+        grainWavelength: Float, grainWavelengthY: Float, grainMovement: Float, grainPhaseX: Float, grainPhaseY: Float, color: Int,
     ): Boolean = nativeLibraryLoaded && nativeDepositUniformStamp(
         destination, stride, tileLeft, tileTop, left, top, right, bottom,
         centerX, centerY, radiusX, radiusY, cosine, sine, depositedAlpha,
         tip, tipWidth, tipHeight, grain, grainWidth, grainHeight,
-        grainDensity, grainCosine, grainSine, grainWavelength, grainMovement, grainPhaseX, grainPhaseY, color,
+        grainDensity, grainCosine, grainSine, grainWavelength, grainWavelengthY, grainMovement, grainPhaseX, grainPhaseY, color,
     )
 
     private external fun nativeDepositUniformStamp(
@@ -220,7 +221,7 @@ object NativeRasterOps {
         tip: ByteArray, tipWidth: Int, tipHeight: Int,
         grain: ByteArray?, grainWidth: Int, grainHeight: Int,
         grainDensity: Float, grainCosine: Float, grainSine: Float,
-        grainWavelength: Float, grainMovement: Float, grainPhaseX: Float, grainPhaseY: Float, color: Int,
+        grainWavelength: Float, grainWavelengthY: Float, grainMovement: Float, grainPhaseX: Float, grainPhaseY: Float, color: Int,
     ): Boolean
 
     fun compositeDualCoverage(
@@ -521,6 +522,7 @@ object NativeRasterOps {
         grainCosine: Float,
         grainSine: Float,
         grainWavelength: Float,
+        grainWavelengthY: Float,
         grainMovement: Float,
         grainPhaseX: Float,
         grainPhaseY: Float,

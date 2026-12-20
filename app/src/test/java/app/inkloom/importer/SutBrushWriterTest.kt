@@ -65,7 +65,7 @@ class SutBrushWriterTest {
         val fallback = ImportedBrush(name = "x", format = BrushFormat.SUT, compatibility = Compatibility.BASIC, sizeBytes = file.length(), report = emptyList())
         val back = SutBrushParser(File(directory, "assets")).enrich(file, "hash", fallback)
         assertTrue(back.sizePressureEnabled); assertEquals(.25f, back.sizePressureMinimum, .01f)
-        assertEquals(curve, back.sizePressureCurve)
+        for (x in 1..9) assertEquals(app.inkloom.document.BrushDynamics.curve(curve, x / 10f), app.inkloom.document.BrushDynamics.curve(back.sizePressureCurve, x / 10f), .02f)
         assertTrue(back.sizeSecondaryDynamics.tiltEnabled); assertEquals(.4f, back.sizeSecondaryDynamics.tiltMinimum, .01f)
         assertTrue(back.opacityPressureEnabled)
         assertTrue(back.taperStartEnabled && back.taperEndEnabled)
@@ -74,6 +74,23 @@ class SutBrushWriterTest {
         assertEquals(1, back.tipPreviewPaths.size)
         assertTrue(back.grainPreviewPath != null)
         assertEquals(.5f, back.grainDensity, .01f)
+        directory.deleteRecursively()
+    }
+
+    @Test fun spraySizesComeBackWhetherTheyFollowTheBrushOrNot() {
+        val directory = Files.createTempDirectory("sut-spray").toFile()
+        val brush = ImportedBrush(name = "Spray", format = BrushFormat.SUT, compatibility = Compatibility.HIGH, sizeBytes = 0L, report = emptyList(),
+            defaultSize = 80f, spray = true, sprayParticleSize = 25f, sprayParticleSizeSyncBrushSize = true)
+        fun back(source: ImportedBrush): ImportedBrush {
+            val file = File(directory, "Spray.sut").apply { delete() }
+            SutBrushWriter.write(source, file)
+            return SutBrushParser(File(directory, "assets")).enrich(file, "hash",
+                ImportedBrush(name = "x", format = BrushFormat.SUT, compatibility = Compatibility.BASIC, sizeBytes = file.length(), report = emptyList()))
+        }
+        val following = back(brush)
+        assertTrue(following.sprayParticleSizeSyncBrushSize); assertEquals(25f, following.sprayParticleSize, .01f)
+        val own = back(brush.copy(sprayParticleSizeSyncBrushSize = false))
+        assertTrue(!own.sprayParticleSizeSyncBrushSize); assertEquals(25f, own.sprayParticleSize, .01f)
         directory.deleteRecursively()
     }
 

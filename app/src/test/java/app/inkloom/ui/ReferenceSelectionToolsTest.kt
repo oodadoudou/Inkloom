@@ -62,7 +62,7 @@ class ReferenceSelectionToolsTest {
                 .also { try { target.onTouchEvent(it) } finally { it.recycle() } }
         }
         shadowOf(Looper.getMainLooper()).idle()
-        target.flushPendingMaskPublications()
+        target.flushPendingPublications()
         shadowOf(Looper.getMainLooper()).idle()
         target.finishPendingFill()
     }

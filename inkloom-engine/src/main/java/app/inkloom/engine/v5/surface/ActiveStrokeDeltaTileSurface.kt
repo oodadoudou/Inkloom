@@ -57,6 +57,13 @@ class ActiveStrokeDeltaTileSurface(
         transaction.editTile(key, dirtyLocalRect, block)
     }
 
+    /** [editTile] for several tiles as one step, at the same time when [together] (PixelTileWriteTransaction.editTiles). */
+    fun editTiles(dirtyLocalRects: Map<PixelTileKey, PixelRect>, together: Boolean, block: (PixelTileKey, IntArray, Int) -> Unit) {
+        requireActive()
+        checkpoints.lastOrNull()?.let { log -> dirtyLocalRects.keys.forEach { saveOnce(log, it) } }
+        transaction.editTiles(dirtyLocalRects, together, block)
+    }
+
     /**
      * Opens a checkpoint: from now on, the first edit of each tile saves the tile as it was, so
      * [rollbackToCheckpoint] can return the delta to this moment. Checkpoints chain.

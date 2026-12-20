@@ -68,7 +68,7 @@ class WandEdgeSeedsTest {
                 InputDevice.SOURCE_STYLUS, 0).also { try { view.onTouchEvent(it) } finally { it.recycle() } }
         }
         shadowOf(Looper.getMainLooper()).idle()
-        view.flushPendingMaskPublications()
+        view.flushPendingPublications()
         shadowOf(Looper.getMainLooper()).idle()
     }
 

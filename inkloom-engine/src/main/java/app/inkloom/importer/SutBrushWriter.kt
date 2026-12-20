@@ -85,11 +85,11 @@ object SutBrushWriter {
         "BrushInOutTarget" to inOutTarget(brush),
     ) + materialReferences(brush)
 
-    /** The .sut effector record: a 44-byte header (sources and minimums), then the pressure and speed curves. */
+    /** The .sut effector record: a header (sources and minimums), then the pressure and tilt curves, and the speed curve when it is the brush's own. */
     fun effector(pressure: Boolean, pressureMinimum: Float, pressureCurve: List<app.inkloom.document.BrushCurvePoint>,
         secondary: app.inkloom.document.BrushSecondaryDynamics): ByteArray {
         fun curve(points: List<app.inkloom.document.BrushCurvePoint>): ByteArray {
-            val used = points.ifEmpty { listOf(app.inkloom.document.BrushCurvePoint(0f, 0f), app.inkloom.document.BrushCurvePoint(1f, 1f)) }.take(64)
+            val used = SutEffector.controls(points.ifEmpty { listOf(app.inkloom.document.BrushCurvePoint(0f, 0f), app.inkloom.document.BrushCurvePoint(1f, 1f)) }).take(64)
             return java.nio.ByteBuffer.allocate(12 + used.size * 16).order(java.nio.ByteOrder.BIG_ENDIAN).apply {
                 putInt(12); putInt(used.size); putInt(16)
                 used.forEach { putDouble(it.x.toDouble()); putDouble(it.y.toDouble()) }
@@ -99,18 +99,23 @@ object SutBrushWriter {
         val pressureChunk = curve(pressureCurve)
         val tiltChunk = curve(SutEffector.flipTilt(secondary.tiltCurve.ifEmpty {
             listOf(app.inkloom.document.BrushCurvePoint(0f, 0f), app.inkloom.document.BrushCurvePoint(1f, 1f)) }))
+        val speedCurve = secondary.velocityCurve.ifEmpty { listOf(app.inkloom.document.BrushCurvePoint(0f, 0f), app.inkloom.document.BrushCurvePoint(1f, 1f)) }
+        val speedChunk = if (secondary.velocityEnabled && speedCurve != SutEffector.LESS_WHEN_FAST) curve(speedCurve) else null
+        val headerBytes = if (speedChunk == null) 44 else SutEffectorDecoder.SPEED_HEADER_BYTES
         var sources = 0
         if (pressure) sources = sources or SutEffector.PRESSURE
         if (secondary.tiltEnabled) sources = sources or SutEffector.TILT
         if (secondary.velocityEnabled) sources = sources or SutEffector.VELOCITY
         if (secondary.randomEnabled) sources = sources or SutEffector.RANDOM
         fun percent(v: Float) = (v * 100f).roundToInt()
-        return java.nio.ByteBuffer.allocate(44 + pressureChunk.size + tiltChunk.size).order(java.nio.ByteOrder.BIG_ENDIAN).apply {
-            putInt(44); putInt(0); putInt(sources)
+        return java.nio.ByteBuffer.allocate(headerBytes + pressureChunk.size + tiltChunk.size + (speedChunk?.size ?: 0)).order(java.nio.ByteOrder.BIG_ENDIAN).apply {
+            putInt(headerBytes); putInt(0); putInt(sources)
             putInt(percent(pressureMinimum)); putInt(percent(secondary.tiltMinimum)); putInt(percent(secondary.velocityMinimum))
             putInt(percent(secondary.randomMinimum)); putInt(0); putInt(pressureChunk.size); putInt(tiltChunk.size)
             putInt(percent(maxOf(secondary.tiltMaximum, secondary.tiltMinimum)))
+            speedChunk?.let { putInt(it.size) }
             put(pressureChunk); put(tiltChunk)
+            speedChunk?.let { put(it) }
         }.array()
     }
 
@@ -187,6 +192,10 @@ object SutBrushWriter {
         "BrushWaterEdgeBlur" to brush.waterEdgeBlur.toDouble(),
         "BrushWaterEdgeBlurUnit" to brush.waterEdgeBlurUnit.toDouble(),
         "BrushUseSpray" to flag(brush.spray),
+        // A particle size that follows the brush is kept as the size it has at the saved brush size.
+        "BrushSpraySize" to (if (brush.sprayParticleSizeSyncBrushSize) brush.sprayParticleSize / 100f * brush.defaultSize else brush.sprayParticleSize).toDouble(),
+        "BrushSpraySizeUnit" to (if (brush.sprayParticleSizeSyncBrushSize) 0 else brush.sprayParticleSizeUnit).toDouble(),
+        "BrushSpraySizeSyncBrushSize" to flag(brush.sprayParticleSizeSyncBrushSize),
         "BrushSprayDensity" to brush.sprayDensity.toDouble(),
         "BrushSprayBias" to brush.sprayBias.toDouble(),
         "CompositeMode" to brush.procreateBrushBlendMode.toDouble(),

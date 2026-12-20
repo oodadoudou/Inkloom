@@ -1,5 +1,6 @@
 package app.inkloom.engine.v5.stroke
 
+import app.inkloom.engine.v5.material.TiltResponse
 import app.inkloom.brushpresetv5.TaperLengthMode
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -26,6 +27,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
     private var started = false
     private var speed = 0f
     private var speedKnown = false
+    private var tiltKnown = !program.neutralWithoutTilt
     private var direction = 0f
     private var directionKnown = false
     private var motionSize = 1f
@@ -44,6 +46,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
         val opacity = taperOpacity(distance) * motionOpacity * inputs.second
         val thickness = taperThickness(distance) * channel(program.channels.thickness, sample, 10)
         val channels = channelScales(sample, distance)
+        if (!tiltKnown) return sample.copy(tiltRadians = TiltResponse.NONE, sizeScale = size, opacityScale = opacity, thicknessScale = thickness, channels = channels)
         return if (size == sample.sizeScale && opacity == sample.opacityScale && thickness == sample.thicknessScale &&
             channels == sample.channels) sample
         else sample.copy(sizeScale = size, opacityScale = opacity, thicknessScale = thickness, channels = channels)
@@ -69,7 +72,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
             if (index == count - 1) shaped else {
                 val t = (index + 1f) / count
                 val at = fromDistance + length * t
-                between(from, sample, t).let { between ->
+                between(from, if (tiltKnown) sample else shaped, t).let { between ->
                     val inputs = sampleInputs(between)
                     between.copy(
                         sizeScale = taperSize(at) * (fromMotionSize + (motionSize - fromMotionSize) * t) * inputs.first,
@@ -131,10 +134,11 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
     private fun sampleInputs(sample: StrokeSample): Pair<Float, Float> {
         fun random(channel: Int, minimum: Float?): Float = minimum?.let { it + (1f - it) * unit(sample.inputSequence, channel) } ?: 1f
         val tilt = (sample.tiltRadians / (PI.toFloat() / 2f)).coerceIn(0f, 1f)
-        fun tilted(minimum: Float?) = minimum?.let { it + (1f - it) * tilt } ?: 1f
+        fun tilted(minimum: Float?, curve: List<app.inkloom.document.BrushCurvePoint>) =
+            if (minimum == null || !tiltKnown) 1f else ramp(minimum, app.inkloom.document.BrushDynamics.curve(curve, tilt))
         val size = random(1, program.randomSizeMinimum)
         val opacity = random(2, program.randomOpacityMinimum) * random(3, program.randomFlowMinimum) *
-            tilted(program.tiltOpacityMinimum) * tilted(program.tiltFlowMinimum)
+            tilted(program.tiltOpacityMinimum, program.tiltOpacityCurve) * tilted(program.tiltFlowMinimum, program.tiltFlowCurve)
         return size to opacity
     }
 
@@ -146,10 +150,12 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
     private fun channel(dynamics: app.inkloom.brushpresetv5.InputDynamics?, sample: StrokeSample, salt: Int): Float {
         if (dynamics == null) return 1f
         var factor = 1f
-        if (dynamics.pressureEnabled) factor *= ramp(dynamics.pressureMinimum.coerceIn(0f, 1f), sample.pressure.coerceIn(0f, 1f))
-        if (dynamics.tiltEnabled) factor *= ramp(dynamics.tiltMinimum.coerceIn(0f, 1f), (sample.tiltRadians / (PI.toFloat() / 2f)).coerceIn(0f, 1f))
+        if (dynamics.pressureEnabled) factor *= ramp(dynamics.pressureMinimum.coerceIn(0f, 1f),
+            app.inkloom.document.BrushDynamics.curve(dynamics.pressureCurve, sample.pressure.coerceIn(0f, 1f)))
+        if (dynamics.tiltEnabled && tiltKnown) factor *= ramp(dynamics.tiltMinimum.coerceIn(0f, 1f),
+            app.inkloom.document.BrushDynamics.curve(dynamics.tiltCurve, (sample.tiltRadians / (PI.toFloat() / 2f)).coerceIn(0f, 1f)))
         if (dynamics.speedEnabled && speedKnown) factor *= ramp(dynamics.speedMinimum.coerceIn(0f, 1f),
-            (speed / program.fullSpeedPixelsPerMs * program.speedScale).coerceIn(0f, 1f))
+            app.inkloom.document.BrushDynamics.curve(dynamics.speedCurve, (speed / program.fullSpeedPixelsPerMs * program.speedScale).coerceIn(0f, 1f)))
         if (dynamics.randomEnabled) factor *= ramp(dynamics.randomMinimum.coerceIn(0f, 1f), unit(sample.inputSequence, salt))
         return factor
     }
@@ -194,6 +200,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
     }
 
     private fun advance(sample: StrokeSample) {
+        if (sample.tiltRadians > 0f) tiltKnown = true
         val x = sample.point.x
         val y = sample.point.y
         if (started) {

@@ -188,7 +188,7 @@ internal class LayerMaskEditor(
     }
 
     fun close() {
-        attachedCanvas?.flushPendingMaskPublications()
+        attachedCanvas?.flushPendingPublications()
         closed = true; job?.cancel(); owner?.selectionLayerTransferPending = false
         owner = null; attachedCanvas = null
     }

@@ -230,14 +230,14 @@ class LineLayerDeviceTest {
             selectionPenProgram = compiledBrushProgramV5Cache.resolvePreset(SelectionPenBrush.preset(settings))
             selectionMode = SelectionMode.REPLACE
             drag(100f, 200f, 300f, 200f)
-            flushPendingMaskPublications()
+            flushPendingPublications()
         }
         fun alpha() = view.selectionMaskSurfaceSnapshot()?.alphaAt(200, 200) ?: 0
         assertEquals(255, alpha())
         onMain {
             selectionMode = SelectionMode.SUBTRACT
             drag(200f, 120f, 200f, 280f)
-            flushPendingMaskPublications()
+            flushPendingPublications()
         }
         assertEquals(0, alpha())
         onMain { undo() }

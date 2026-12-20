@@ -82,6 +82,36 @@ class BrushEdgeAndTextureTest {
         assertTrue("each-plot texture fills the holes as dabs overlap: ${row(perPlot).min()}", row(perPlot).min() > hole + 60)
     }
 
+    @Test fun `a mode that looks at the paint's density textures the stroke as a whole, through checkpoints too`() {
+        val definition = tipStamp(mode = TextureComposite.SUBTRACT, perPlot = false, grainDensity = 1f).copy(flow = .3f)
+        val line = listOf(6f to 24f, 42f to 24f)
+        val whole = stamp(definition, line)
+        val row = (14..34).map { whole.pixelAt(it, 24) ushr 24 }
+        assertTrue("the holes stay open under many dabs: $row", row.min() <= 2 && row.max() > 200)
+
+        val again = PixelTileSurface(48, 48)
+        val session = StampPaintOp(again, definition).begin(PaintOpContext(1L, again.revision, "checkpoint")) as PublishablePaintOpSession
+        fun samples(points: List<Pair<Float, Float>>, first: Int) = points.mapIndexed { i, (x, y) ->
+            app.inkloom.engine.v5.stroke.StrokeSample((first + i).toLong(), app.inkloom.engine.v5.coordinates.DocumentPoint(x, y), (first + i) * 8_000_000L, 1f, 0f, 0f) }
+        val rewind = session as CheckpointablePaintOpSession
+        session.apply(app.inkloom.engine.v5.stroke.PaintBatch(1L, 0L, samples(line.take(1), 0), null, false))
+        val mark = rewind.checkpoint()
+        session.apply(app.inkloom.engine.v5.stroke.PaintBatch(1L, 1L, samples(listOf(30f to 40f), 1), null, false))
+        rewind.restore(mark)
+        session.apply(app.inkloom.engine.v5.stroke.PaintBatch(1L, 2L, samples(line.drop(1), 1), null, false))
+        session.finish(app.inkloom.engine.v5.stroke.PaintBatch.empty(1L, 3L, true))
+        session.publish().record.close()
+        assertEquals(alphas(whole), alphas(again))
+    }
+
+    @Test fun `a texture with its own size stays put and keeps its size as the brush grows`() {
+        fun holes(diameter: Float): List<Boolean> {
+            val surface = stamp(tipStamp(grainDensity = 1f).copy(diameterPixels = diameter, grainPixelsPerTexel = 1f), listOf(24f to 24f))
+            return (20..28).map { surface.pixelAt(it, 24) ushr 24 > 128 }
+        }
+        assertEquals(holes(20f), holes(40f))
+    }
+
     @Test fun `a flipped tip mirrors and darken stops overlapping dabs from building up`() {
         val half = BrushTipMask(16, 16, ByteArray(256) { i -> if (i % 16 < 8) 255.toByte() else 0 })
         val base = StampBrushDefinition(diameterPixels = 16f, colorArgb = 0xff000000.toInt(), tips = listOf(half))

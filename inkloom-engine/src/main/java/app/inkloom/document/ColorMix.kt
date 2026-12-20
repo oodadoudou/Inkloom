@@ -87,6 +87,14 @@ object ColorMixing {
     }
 
     /**
+     * Amount or density of paint [share] under [pressure] where the canvas colour weighs [canvasWeight]
+     * ([stretchCanvasWeight]). The start of a stroke is the drawing colour as far as the pressure gives
+     * paint; a brush that holds no paint of its own has none to start with.
+     */
+    fun stretched(share: Float, pressure: Float, canvasWeight: Float): Float =
+        if (share <= 0f) 0f else pressure * (1f - (1f - share) * canvasWeight)
+
+    /**
      * Amount of paint: the drawing colour's share of the RGB against [canvas], weighted by how much
      * colour the canvas holds (a clear canvas gives no colour of its own).
      */
@@ -104,6 +112,26 @@ object ColorMixing {
 
     /** Smear has no Density of paint: the paint's alpha comes with its colour, by Amount of paint. */
     fun smearAlpha(canvasAlpha: Float, amount: Float): Float = mixAlpha(canvasAlpha, amount)
+
+    /**
+     * The most opacity a stroke that only moves colours may lay over a pixel of the layer holding
+     * [under], with the brush carrying [moved]. Strokes are laid over the layer, so colour moved onto
+     * see-through paint of the same colour would add to it and darken it dab by dab; it may only make
+     * up what the pixel lacks of the carried opacity, or cover a different colour. Opaque paint
+     * cannot get denser and takes the full stroke.
+     */
+    fun movedCeiling(moved: MixColor, under: MixColor): Float {
+        val lacking = if (moved.a <= under.a) 0f else (moved.a - under.a) / (1f - under.a)
+        val difference = if (under.a <= 0f) 0f else
+            maxOf(kotlin.math.abs(moved.r - under.r), kotlin.math.abs(moved.g - under.g), kotlin.math.abs(moved.b - under.b))
+        val seeThrough = maxOf(lacking, (difference * MOVED_COLOUR_GAIN).coerceAtMost(1f) * moved.a)
+        val opaque = ((under.a - MOVED_OPAQUE_FROM) / (1f - MOVED_OPAQUE_FROM)).coerceIn(0f, 1f)
+        return seeThrough + (1f - seeThrough) * opaque
+    }
+
+    /** How fast a colour difference lets a moved colour cover see-through paint, and the opacity from which paint starts to count as opaque. */
+    private const val MOVED_COLOUR_GAIN = 8f
+    private const val MOVED_OPAQUE_FROM = .9f
 
     /** Running color's Intensity of blur: how far from the centre the colour under the brush is read. */
     fun runningPickupOffset(radius: Float, automatic: Boolean, blurPixels: Float): Float =

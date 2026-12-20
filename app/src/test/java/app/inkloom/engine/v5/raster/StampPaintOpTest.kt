@@ -298,6 +298,20 @@ class StampPaintOpTest {
         assertTrue("None keeps hard pixels", ink.getValue(BrushAntiAlias.NONE).all { it ushr 24 == 0 || it ushr 24 == 255 })
     }
 
+    @Test fun strongAntiAliasingSoftensTheRimAndKeepsTheTipsGreys() {
+        // A square of 30% grey in the middle of the image, as a soft watercolour tip has.
+        val grey = BrushTipMask(160, 160, ByteArray(160 * 160) { i -> if (i % 160 in 40..119 && i / 160 in 40..119) 77 else 0 })
+        val dab = listOf(listOf(sample(1L, 40.5f, 30.5f)))
+        val (middle, strong) = listOf(BrushAntiAlias.MEDIUM, BrushAntiAlias.STRONG).map { mode ->
+            draw(dab, definition().copy(diameterPixels = 40f, tips = listOf(grey), antiAlias = mode)).map { it ushr 24 }
+        }
+        val peak = middle.max()
+        assertTrue("laid at $peak", peak in 1..250)
+        assertEquals("the grey is laid as strongly", peak.toFloat(), strong.max().toFloat(), 3f)
+        fun rim(pixels: List<Int>) = pixels.count { it in 1 until peak - 2 }
+        assertTrue("the rim is softer: ${rim(strong)} pixels against ${rim(middle)}", rim(strong) > rim(middle))
+    }
+
     @Test fun aTipThinnerThanAPixelWithoutAntiAliasingIsNotLost() {
         val bar = BrushTipMask(16, 160, ByteArray(16 * 160) { 255.toByte() })
         val points = listOf((1..60).map { sample(it.toLong(), 12f + it * 1.7f, 30f + it * .13f) })

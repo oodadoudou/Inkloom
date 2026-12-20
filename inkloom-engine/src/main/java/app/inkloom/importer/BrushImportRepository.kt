@@ -106,41 +106,24 @@ class BrushImportRepository(
             ?: error("The selected destination could not be opened")
     }
 
-    fun refreshMetadataAll(brush: ImportedBrush): List<ImportedBrush> {
+    private fun refreshMetadataAll(brush: ImportedBrush): List<ImportedBrush> {
         val source = brush.sourcePath?.let(::File) ?: return listOf(brush)
         val hash = brush.sha256 ?: return listOf(brush)
         if (!source.isFile) return listOf(brush)
-        return when {
-            brush.format == app.inkloom.model.BrushFormat.SUT && brush.parserVersion < SutBrushParser.CURRENT_VERSION -> listOf(sutParser.enrich(source, hash, brush))
-            brush.format == app.inkloom.model.BrushFormat.ABR && brush.parserVersion < AbrBrushParser.CURRENT_VERSION -> abrParser.enrich(source, hash, brush)
-            brush.format == app.inkloom.model.BrushFormat.PROCREATE && brush.parserVersion < ProcreateBrushParser.CURRENT_VERSION -> procreateParser.enrich(source, hash, brush)
-            brush.format == app.inkloom.model.BrushFormat.INKLOOM && brush.parserVersion < InkloomBrushPackage.CURRENT_VERSION -> listOf(inkloomPackage.read(source, hash, brush))
-            else -> listOf(brush)
+        val fresh = BrushLibraryRefresh.asFirstImported(brush, source)
+        return when (brush.format) {
+            app.inkloom.model.BrushFormat.SUT -> listOf(sutParser.enrich(source, hash, fresh))
+            app.inkloom.model.BrushFormat.ABR -> abrParser.enrich(source, hash, fresh)
+            app.inkloom.model.BrushFormat.PROCREATE -> procreateParser.enrich(source, hash, fresh)
+            app.inkloom.model.BrushFormat.INKLOOM -> listOf(inkloomPackage.read(source, hash, fresh))
+            else -> return listOf(brush)
         }.map(BrushSemanticMapper::apply).map(BrushPresetV5Import::convertOrReject)
             .map { if (it.format == app.inkloom.model.BrushFormat.SUT) sutParser.withReferenceSettings(it, source) else it }
     }
 
-    /** Refreshes each retained source container exactly once. A brushset with N brushes must not
-     * be reparsed N times into N² records, and user-owned group/order metadata must survive. */
-    fun refreshMetadataLibrary(brushes: List<ImportedBrush>): List<ImportedBrush> = brushes
-        .groupBy { brush -> brush.sha256?.let { "sha:$it" } ?: brush.sourcePath?.let { "path:$it" } ?: "id:${brush.id}" }
-        .values
-        .flatMap { sourceBrushes ->
-            val representative = sourceBrushes.minByOrNull(ImportedBrush::parserVersion) ?: return@flatMap emptyList()
-            if (sourceBrushes.none(::needsMetadataRefresh)) return@flatMap sourceBrushes
-            refreshMetadataAll(representative).map { refreshed ->
-                val prior = sourceBrushes.firstOrNull { old ->
-                    old.tipPreviewPath?.let(::File)?.name == refreshed.tipPreviewPath?.let(::File)?.name
-                } ?: sourceBrushes.firstOrNull { old -> old.name == refreshed.name }
-                prior?.let { old -> refreshed.copy(
-                    groupName = old.groupName,
-                    favorite = old.favorite,
-                    hidden = old.hidden,
-                    sortOrder = old.sortOrder,
-                    lastUsedAt = old.lastUsedAt,
-                ) } ?: refreshed
-            }
-        }
+    /** [brushes] with those an older version read from their files read again; see [BrushLibraryRefresh]. */
+    fun refreshMetadataLibrary(brushes: List<ImportedBrush>): List<ImportedBrush> =
+        BrushLibraryRefresh.refresh(brushes, ::needsMetadataRefresh, ::refreshMetadataAll)
 
     private fun needsMetadataRefresh(brush: ImportedBrush): Boolean = when (brush.format) {
         app.inkloom.model.BrushFormat.SUT -> brush.parserVersion < SutBrushParser.CURRENT_VERSION

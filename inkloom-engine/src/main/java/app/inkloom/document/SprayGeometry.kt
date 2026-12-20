@@ -3,6 +3,7 @@ package app.inkloom.document
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 data class SprayOffset(val x: Float, val y: Float)
@@ -13,6 +14,10 @@ object SprayGeometry {
         else WaterEdge.distancePixels(size, unit, referenceWidth).coerceAtLeast(.25f)
 
     fun particlesPerPlot(density: Float): Int = ceil(density.coerceIn(1f, 100f) / 20f).toInt().coerceIn(1, 5)
+
+    /** How many particles one plot lays: the [density] itself where it is a count, as .sut keeps it, else its step of five. */
+    fun particlesPerPlot(density: Float, isCount: Boolean): Int =
+        if (isCount) density.roundToInt().coerceIn(1, 32) else particlesPerPlot(density)
 
     /** Bias follows the documented direction: positive values concentrate toward center. */
     fun offset(radius: Float, angleUnit: Float, distanceUnit: Float, bias: Float): SprayOffset {

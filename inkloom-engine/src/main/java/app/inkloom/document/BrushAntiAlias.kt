@@ -64,9 +64,14 @@ object BrushAntiAlias {
     }
 
     /**
-     * [shapeCoverage] for a tip image sampled at its mode's own footprint (BrushTipMask.levelForOutput):
-     * Weak's narrower pixel already is its ramp, and cutting it again would erase a fine, sparse tip.
+     * [shapeCoverage] for a tip image sampled at its mode's own footprint (BrushTipMask.levelForOutput),
+     * which already makes the edge sharper or softer. The image's greys are paint the brush lays
+     * thinly, not edges, so only None cuts them.
      */
-    fun tipCoverage(value: Float, mode: Int): Float =
-        shapeCoverage(value, if (normalize(mode) == WEAK) MEDIUM else mode)
+    fun tipCoverage(value: Float, mode: Int): Float = if (keepsTipGreys(mode)) value else shapeCoverage(value, mode)
+
+    fun keepsTipGreys(mode: Int): Boolean = normalize(mode) != NONE
+
+    /** Middle and Strong read a tip image over whole pixels, as the native depositors do, Strong from a softer copy of it. */
+    fun readsTipByWholePixels(mode: Int): Boolean = normalize(mode) >= MEDIUM
 }

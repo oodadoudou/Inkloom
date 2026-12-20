@@ -128,7 +128,39 @@ object BrushPresetV5Import {
     /** Brushes imported before ribbon and the tip order executed carry them only in the source
      * fields; copy them into the stored preset once, when the library loads. */
     fun repairTipSequence(source: ImportedBrush): ImportedBrush =
-        repairColorMixing(ImportedStrokeShaping.repairDynamics(repairTextureAndTips(repairTipOrder(repairDualTips(repairTextureCodes(source))))))
+        repairImages(repairColorMixing(ImportedStrokeShaping.repairDynamics(repairTextureAndTips(repairTipOrder(repairDualTips(repairTextureCodes(source)))))))
+
+    /**
+     * A .sut brush read again from its kept file (parser 43) has its images in full size and no tip
+     * image where the brush does not use one. Its saved settings take the new images in place of the
+     * ones the old reader made, and the texture its own size on the page; images and values the user
+     * picked stay.
+     */
+    private fun repairImages(source: ImportedBrush): ImportedBrush {
+        if (source.format != BrushFormat.SUT || source.parserVersion < app.inkloom.importer.SutBrushParser.FULL_IMAGES_VERSION) return source
+        val preset = BrushPresetV5Codec.decodeOrNull(source.v5PresetJson) ?: return source
+        fun old(path: String?): Boolean = path != null && OLD_SUT_IMAGE.containsMatchIn(path)
+        fun paper(saved: TextureGrainSettings?, read: TextureGrainSettings?): TextureGrainSettings? =
+            if (saved == null || !old(saved.assetPath)) saved
+            else if (read == null) saved.copy(movement = 1f, ownSize = true)
+            else saved.copy(assetPath = read.assetPath, movement = read.movement, ownSize = read.ownSize)
+        val tips = preset.tipTexture?.takeIf { tip -> !tip.procedural && (tip.assetPaths.ifEmpty { listOfNotNull(tip.assetPath) }).all(::old) }
+        val dualTips = preset.dual?.tipAssetPaths.orEmpty()
+        val paperOld = old(preset.textureGrain?.assetPath) || old(preset.dual?.textureGrain?.assetPath)
+        if (tips == null && !paperOld && dualTips.none(::old)) return source
+        val read = fromDecodedSource(source)
+        return source.copy(v5PresetJson = BrushPresetV5Codec.encode(preset.copy(
+            tipTexture = if (tips == null) preset.tipTexture else read.tipTexture?.takeIf { !it.procedural }
+                ?.let { tips.copy(assetPath = it.assetPath, assetPaths = it.assetPaths) } ?: read.tipTexture,
+            textureGrain = paper(preset.textureGrain, read.textureGrain),
+            dual = preset.dual?.let { dual -> dual.copy(
+                tipAssetPaths = if (dualTips.isNotEmpty() && dualTips.all(::old)) read.dual?.tipAssetPaths ?: dualTips else dualTips,
+                textureGrain = paper(dual.textureGrain, read.dual?.textureGrain)) },
+        )))
+    }
+
+    /** The names the .sut reader gave its images before they were read in full size. */
+    private val OLD_SUT_IMAGE = Regex("-sut-v([0-9]|[1-3][0-9]|4[0-2])-[a-z0-9-]+\\.png$")
 
     /** Color mixing from a .sut brush record: mode, Amount and Density of paint, Color stretch, mixing mode, blur. */
     fun sutWetMix(source: ImportedBrush): WetMixSettings = WetMixSettings(
@@ -143,6 +175,7 @@ object BrushPresetV5Import {
         blurPixels = source.colorMixBlur.coerceIn(0f, 400f),
         amountPressureMinimum = source.colorMixPressureMinimum.coerceIn(0f, 1f).takeIf { source.colorMixPressureEnabled },
         densityPressureMinimum = source.paintMixPressureMinimum.coerceIn(0f, 1f).takeIf { source.paintMixPressureEnabled },
+        amountPressureCurve = source.colorMixPressureCurve, densityPressureCurve = source.paintMixPressureCurve,
     )
 
     /**
@@ -294,7 +327,7 @@ object BrushPresetV5Import {
         )
     }
 
-    private fun fromDecodedSource(source: ImportedBrush): BrushPresetV5 = withStampedRoundTip(decodedPreset(source))
+    fun fromDecodedSource(source: ImportedBrush): BrushPresetV5 = withStampedRoundTip(decodedPreset(source))
 
     /**
      * A round pen with no tip image runs as a ribbon, which has no dabs to texture, turn or
@@ -327,7 +360,7 @@ object BrushPresetV5Import {
             output = if (source.toolBinding.role == BrushToolRole.ERASE) BrushOutput.ERASE else BrushOutput.PAINT,
             // A .sut converted now already has its texture mode and tip flips; nothing to repair later.
             engineOptions = if (source.format == BrushFormat.SUT) EngineOptions(mapOf(TEXTURE_REPAIR_KEY to "1",
-                ImportedStrokeShaping.DYNAMICS_REPAIR_KEY to "1")) else EngineOptions(),
+                ImportedStrokeShaping.DYNAMICS_REPAIR_KEY to ImportedStrokeShaping.DYNAMICS_CURRENT)) else EngineOptions(),
             tip = TipSettings(source.defaultSize, source.thickness, source.rotationDegrees, source.hardness,
                 thicknessVertical = source.format != BrushFormat.SUT || source.thicknessVertical,
                 sizeOnScreen = source.sizeSyncViewScale.takeIf { source.format == BrushFormat.SUT }),
@@ -371,6 +404,8 @@ object BrushPresetV5Import {
                     opacityMinimum = source.opacitySecondaryDynamics.tiltMinimum.coerceIn(0f, 1f),
                     flowEnabled = source.flowSecondaryDynamics.tiltEnabled,
                     flowMinimum = source.flowSecondaryDynamics.tiltMinimum.coerceIn(0f, 1f),
+                    opacityCurve = source.opacitySecondaryDynamics.tiltCurve, flowCurve = source.flowSecondaryDynamics.tiltCurve,
+                    neutralWithoutTilt = source.format == BrushFormat.SUT,
                     sizeMaximum = if (source.format == BrushFormat.SUT && source.sizeSecondaryDynamics.tiltEnabled)
                         source.sizeSecondaryDynamics.tiltMaximum.coerceIn(1f, 10f) else 1f,
                 ),
@@ -385,7 +420,7 @@ object BrushPresetV5Import {
                     assetPath = path,
                     density = source.grainDensity.coerceIn(0f, 1f),
                     scale = source.grainScale.coerceIn(1f, 4000f),
-                    movement = source.grainMovement.coerceIn(0f, 1f),
+                    movement = if (source.format == BrushFormat.SUT) 1f else source.grainMovement.coerceIn(0f, 1f),
                     zoom = source.grainZoom.coerceIn(0f, 1f),
                     rotationDegrees = source.grainRotationDegrees,
                     brightness = source.grainBrightness,
@@ -395,6 +430,7 @@ object BrushPresetV5Import {
                     offsetJitter = source.grainOffsetJitter,
                     mode = textureMode(source.grainCompositeMode),
                     perPlot = source.grainApplyPerPlot,
+                    ownSize = source.format == BrushFormat.SUT,
                 )
             },
             tipTexture = when {
@@ -453,6 +489,7 @@ object BrushPresetV5Import {
                             particleSizeUnit = spray.sprayParticleSizeUnit,
                             particleSizeTracksBrush = spray.sprayParticleSizeSyncBrushSize,
                             density = spray.sprayDensity.coerceAtLeast(.01f),
+                            densityIsCount = source.format == BrushFormat.SUT,
                             bias = spray.sprayBias.coerceIn(-100f, 100f),
                             spread = spray.spraySpread.coerceAtLeast(0f),
                             particleRotationDegrees = spray.sprayParticleRotationDegrees,
@@ -463,6 +500,8 @@ object BrushPresetV5Import {
                             particleSizePressureMinimum = spray.sprayParticleSizePressureMinimum.coerceIn(0f, 1f),
                             densityPressureEnabled = spray.sprayDensityPressureEnabled,
                             densityPressureMinimum = spray.sprayDensityPressureMinimum.coerceIn(0f, 1f),
+                            particleSizePressureCurve = spray.sprayParticleSizePressureCurve,
+                            densityPressureCurve = spray.sprayDensityPressureCurve,
                         )
                     },
                 )
@@ -520,7 +559,7 @@ object BrushPresetV5Import {
                             assetPath = path,
                             density = it.dualGrainDensity.coerceIn(0f, 1f),
                             scale = it.dualGrainScale.coerceIn(1f, 4000f),
-                            movement = it.dualGrainMovement.coerceIn(0f, 1f),
+                            movement = if (source.format == BrushFormat.SUT) 1f else it.dualGrainMovement.coerceIn(0f, 1f),
                             zoom = it.dualGrainZoom.coerceIn(0f, 1f),
                             rotationDegrees = it.dualGrainRotationDegrees,
                             brightness = it.dualGrainBrightness,
@@ -530,6 +569,7 @@ object BrushPresetV5Import {
                             offsetJitter = it.dualGrainOffsetJitter,
                             mode = if (source.format == BrushFormat.SUT) textureMode(it.dualGrainCompositeMode) else app.inkloom.document.TextureComposite.MULTIPLY,
                             perPlot = it.dualGrainApplyPerPlot,
+                            ownSize = source.format == BrushFormat.SUT,
                         )
                     },
                     spray = it.takeIf(ImportedBrush::dualSpray)?.let { dualSpray ->
@@ -538,6 +578,7 @@ object BrushPresetV5Import {
                             particleSizeUnit = dualSpray.dualSprayParticleSizeUnit,
                             particleSizeTracksBrush = dualSpray.dualSprayParticleSizeSyncBrushSize,
                             density = dualSpray.dualSprayDensity.coerceAtLeast(.01f),
+                            densityIsCount = source.format == BrushFormat.SUT,
                             bias = dualSpray.dualSprayBias.coerceIn(-100f, 100f),
                             spread = dualSpray.dualSpraySpread.coerceAtLeast(0f),
                             particleRotationDegrees = dualSpray.dualSprayParticleRotationDegrees,

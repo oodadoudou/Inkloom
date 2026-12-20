@@ -20,6 +20,21 @@ class StrokeShaperTest {
         assertEquals(1f, sizes.last(), 1e-4f)
     }
 
+    @Test fun aPenWithoutTiltKeepsTheValuesTiltWouldChange() {
+        val program = StrokeShapingProgram(neutralWithoutTilt = true, tiltOpacityMinimum = 0f,
+            tiltOpacityCurve = listOf(app.inkloom.document.BrushCurvePoint(0f, 0f), app.inkloom.document.BrushCurvePoint(1f, .5f)))
+        val size = app.inkloom.engine.v5.material.TiltResponse(true, 0f)
+        val shaper = StrokeShaper(program)
+        val (first, second) = line(count = 2, step = 2f)
+        val mouse = shaper.next(first)
+        assertEquals(1f, mouse.opacityScale, 0f)
+        assertEquals("the size set, not the upright pen's", 1f, size.evaluate(mouse.tiltRadians), 0f)
+        val pen = shaper.next(second.copy(tiltRadians = (Math.PI / 4).toFloat()))
+        assertEquals(.25f, pen.opacityScale, 1e-4f)
+        assertEquals(.5f, size.evaluate(pen.tiltRadians), 1e-4f)
+        assertEquals("from then on 0 is an upright pen", 0f, size.evaluate(shaper.next(second.copy(tiltRadians = 0f)).tiltRadians), 1e-4f)
+    }
+
     @Test fun startingWidensAsTheLineDoes() {
         // Measured: Line tool, size 60, Starting 300 px on Brush size, minimum 0 (width / 60 at d / 300).
         val measured = listOf(.1f to .159f, .25f to .391f, .5f to .712f, .75f to .925f, 1f to .999f)

@@ -35,7 +35,7 @@ internal class ProductionBrushRenderProbe(context: Context) {
         val preset = runCatching { BrushPresetV5Import.requirePreset(brush) }.getOrElse {
             return BrushRenderProbeResult.Failed(it.message ?: "INVALID_V5_PRESET")
         }
-        val surface = PixelTileSurface(PROBE_SIZE, PROBE_SIZE)
+        val surface = PixelTileSurface(PAGE_WIDTH, PAGE_HEIGHT)
         // An eraser takes paint away and a blending brush only moves it: on an empty page neither leaves a mark.
         if (preset.output == BrushOutput.ERASE) prefill(surface) { Color.BLACK }
         else if (preset.wetMix != null) prefill(surface) { x -> if (x / PROBE_STRIPE % 2 == 0) Color.RED else Color.TRANSPARENT }
@@ -49,7 +49,7 @@ internal class ProductionBrushRenderProbe(context: Context) {
             runCatching {
                 InkCanvasView(applicationContext).also { view ->
                     viewRef.set(view)
-                    view.layout(0, 0, PROBE_SIZE, PROBE_SIZE)
+                    view.layout(0, 0, PAGE_WIDTH, PAGE_HEIGHT)
                     view.activeLayerId = PROBE_LAYER
                     view.setRasterLayerSurfaces(mapOf(PROBE_LAYER to surface))
                     view.onRasterLayerCommitted = { commit -> patchRef.getAndSet(commit.capturePatch())?.close() }
@@ -58,7 +58,7 @@ internal class ProductionBrushRenderProbe(context: Context) {
                         EditorTool.PEN,
                         AppSettings(),
                         brush,
-                        brush.defaultSize.coerceIn(MINIMUM_SIZE, MAXIMUM_SIZE) * PAGE_SCALE,
+                        brush.defaultSize.coerceIn(MINIMUM_SIZE, MAXIMUM_SIZE),
                         1f,
                         Color.BLACK,
                         EraserPreset.NORMAL_FREE,
@@ -77,10 +77,15 @@ internal class ProductionBrushRenderProbe(context: Context) {
         return try {
             view.awaitV5StrokeWorkerIdleForTest()
             val mainDrain = CountDownLatch(1)
-            mainHandler.post(mainDrain::countDown)
+            mainHandler.post {
+                // The stroke lands by a message of its own, which another thread sent: it may still be waiting behind this one.
+                runCatching { view.flushPendingPublications() }.onFailure(setupFailure::set)
+                mainDrain.countDown()
+            }
             if (!mainDrain.await(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 return BrushRenderProbeResult.Failed("PRODUCTION_RENDER_PROBE_COMMIT_TIMEOUT")
             }
+            setupFailure.get()?.let { throw it }
             rejectionRef.get()?.let { return BrushRenderProbeResult.Failed(it) }
             val committed = patchRef.get() != null && surface.revision > baselineRevision
             if (!committed) BrushRenderProbeResult.Failed("EMPTY_PRODUCTION_RASTER_COMMIT")
@@ -101,7 +106,7 @@ internal class ProductionBrushRenderProbe(context: Context) {
     private fun prefill(surface: PixelTileSurface, colorAt: (Int) -> Int) {
         val transaction = surface.beginWrite("Import render probe backdrop")
         val size = surface.tileSize
-        for (row in 0..(PROBE_SIZE - 1) / size) for (column in 0..(PROBE_SIZE - 1) / size) {
+        for (row in 0..(PAGE_HEIGHT - 1) / size) for (column in 0..(PAGE_WIDTH - 1) / size) {
             transaction.editTile(PixelTileKey(column, row)) { pixels, rowStride ->
                 for (index in pixels.indices) pixels[index] = colorAt(column * size + index % rowStride)
             }
@@ -118,7 +123,7 @@ internal class ProductionBrushRenderProbe(context: Context) {
         for (step in 0..STROKE_STEPS) {
             val way = step / STROKE_STEPS.toFloat()
             val action = when (step) { 0 -> MotionEvent.ACTION_DOWN; STROKE_STEPS -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
-            dispatch(view, action, 48f + 160f * way, 128f - 16f * kotlin.math.sin(Math.PI.toFloat() * way),
+            dispatch(view, action, 450f + 700f * way, PAGE_HEIGHT / 2f - 60f * kotlin.math.sin(Math.PI.toFloat() * way),
                 (.4f + way).coerceAtMost(1f), start, start + step * STEP_MILLIS)
         }
     }
@@ -160,14 +165,14 @@ internal class ProductionBrushRenderProbe(context: Context) {
     }
 
     private companion object {
-        const val PROBE_SIZE = 256
-        const val PROBE_STRIPE = 32
+        /** The page brush sizes are measured on: on a smaller one a fine texture blurs to an even grey that may paint nothing. */
+        const val PAGE_WIDTH = CanvasRasterResolution.BASELINE_DRAWING_WIDTH
+        const val PAGE_HEIGHT = PAGE_WIDTH / 2
+        const val PROBE_STRIPE = 64
         const val MINIMUM_SIZE = 8f
-        const val MAXIMUM_SIZE = 96f
-        /** Brush sizes count pixels of a full page: the probe's small page draws them at that size, not shrunk to it. */
-        const val PAGE_SCALE = CanvasRasterResolution.BASELINE_DRAWING_WIDTH / PROBE_SIZE.toFloat()
-        const val STROKE_STEPS = 12
-        const val STEP_MILLIS = 8L
+        const val MAXIMUM_SIZE = 400f
+        const val STROKE_STEPS = 20
+        const val STEP_MILLIS = 16L
         const val PEN_TILT = .6f
         const val PROBE_LAYER = "import-render-probe"
         const val PROBE_TIMEOUT_SECONDS = 5L

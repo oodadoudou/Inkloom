@@ -78,8 +78,7 @@ internal fun BrushSourceRole.localizedLabel(language: UiLanguage): String = grou
 /** The images (or generated tip) one role uses, in order, named by the role and their place in a sequence. */
 internal fun brushSourceCards(preset: BrushPresetV5, role: BrushSourceRole, language: UiLanguage): List<BrushSourceCard> {
     val program = CompiledBrushProgramV5.compile(preset)
-    fun grainSource(grain: TextureGrainSettings) = BrushSourcePreview.Grain(GrainMaskRequest(
-        grain.assetPath, grain.brightness, grain.contrast, grain.reversed, grain.emphasized))
+    fun grainSource(grain: TextureGrainSettings) = BrushSourcePreview.Grain(GrainMaskRequest.of(grain))
     val sources: List<BrushSourcePreview> = when (role) {
         BrushSourceRole.SHAPE -> {
             val texture = program.tip.tipTexture

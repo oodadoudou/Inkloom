@@ -70,6 +70,13 @@ class BrushValueDynamicsTest {
         assertTrue(sample.channels.textureDensity in .5f..1f)
     }
 
+    @Test fun `a value follows its pressure graph`() {
+        val falling = listOf(app.inkloom.document.BrushCurvePoint(0f, 1f), app.inkloom.document.BrushCurvePoint(1f, 0f))
+        val shaper = StrokeShaper(StrokeShapingProgram(channels = StrokeShapingProgram.ChannelInputs(
+            textureDensity = InputDynamics(pressureEnabled = true, pressureMinimum = 0f, pressureCurve = falling))))
+        assertEquals(.2f, shaper.next(StrokeSample(1L, DocumentPoint(0f, 0f), 0L, .8f, 0f, 0f)).channels.textureDensity, 1e-4f)
+    }
+
     @Test fun `colour jitter dynamics at their minimum leave every dab the same colour`() {
         fun colours(hue: Float) = PixelTileSurface(240, 80).also {
             stroke(StampPaintOp(it, StampBrushDefinition(diameterPixels = 6f, colorArgb = 0xffff0000.toInt(), tips = listOf(square),

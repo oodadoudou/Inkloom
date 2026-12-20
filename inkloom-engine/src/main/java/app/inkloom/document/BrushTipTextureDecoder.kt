@@ -17,6 +17,9 @@ object BrushTipTextureDecoder {
      */
     const val MAX_RENDER_TEXTURE_DIMENSION = 512
 
+    /** A paper texture covers far more of the page than a tip does, so it keeps more of its pixels. */
+    const val MAX_GRAIN_DIMENSION = 2048
+
     fun decode(
         tipPath: String,
         hardness: Float,
@@ -36,7 +39,7 @@ object BrushTipTextureDecoder {
         alphaThresholdEnabled: Boolean = false,
         alphaThreshold: Float = 0f,
         preserveRgb: Boolean = false,
-        /** A grey tip: RGB carries the source's grey level where it had authored alpha, black otherwise. */
+        /** A grey tip: RGB carries the source's grey level where it had authored alpha, black otherwise. A coloured one keeps its colours. */
         greyLevels: Boolean = false,
     ): Bitmap? = runCatching {
         val source = decodeSampled(tipPath, MAX_RENDER_TEXTURE_DIMENSION) ?: return null
@@ -83,6 +86,7 @@ object BrushTipTextureDecoder {
                     )
                 }
             } else null
+            val coloured = greyLevels && isColoured(pixels)
             val darkBackground = hasDarkBackground(pixels, source.width, source.height)
             pixels.indices.forEach { index ->
                 val pixel = pixels[index]
@@ -90,7 +94,7 @@ object BrushTipTextureDecoder {
                 // SUT/ABR commonly store black paint on white. Procreate also
                 // permits the inverse convention, so infer it from the quiet
                 // corners and normalize both sources to a white alpha mask.
-                val base = if (sourceHasTransparency) {
+                val base = if (sourceHasTransparency || coloured) {
                     Color.alpha(pixel) / 255f
                 } else if (darkBackground) {
                     luminance / 255f
@@ -119,7 +123,7 @@ object BrushTipTextureDecoder {
                     (kotlin.math.abs(right - left) + kotlin.math.abs(bottom - top)).coerceIn(0f, 1f)
                 } ?: 0f
                 val composedDensity = TextureComposite.density(shaped, grainMask, grainDensity, grainCompositeMode, textureEdge)
-                val sourceAlpha = if (sourceHasTransparency) {
+                val sourceAlpha = if (sourceHasTransparency || coloured) {
                     (composedDensity * 255).toInt().coerceIn(0, 255)
                 } else {
                     ((composedDensity * 255).toInt() * Color.alpha(pixel) / 255).coerceIn(0, 255)
@@ -127,7 +131,9 @@ object BrushTipTextureDecoder {
                 val alpha = if (alphaThresholdEnabled) {
                     if (sourceAlpha > alphaThreshold.coerceIn(0f, 1f) * 255f) 255 else 0
                 } else sourceAlpha
-                pixels[index] = if (greyLevels) {
+                pixels[index] = if (coloured) {
+                    Color.argb(alpha, Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+                } else if (greyLevels) {
                     val grey = if (sourceHasTransparency) luminance.coerceIn(0, 255) else 0
                     Color.argb(alpha, grey, grey, grey)
                 } else if (preserveRgb) {
@@ -142,6 +148,26 @@ object BrushTipTextureDecoder {
             grain?.recycle()
         }
     }.getOrNull()
+
+    /** The image file's own width and height; null when it cannot be read. */
+    fun imageSize(path: String): Pair<Int, Int>? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        return if (bounds.outWidth > 0 && bounds.outHeight > 0) bounds.outWidth to bounds.outHeight else null
+    }
+
+    /** Whether the paint in a tip image has colours of its own rather than greys. */
+    private fun isColoured(pixels: IntArray): Boolean {
+        var painted = 0
+        var coloured = 0
+        for (pixel in pixels) {
+            if (Color.alpha(pixel) < 32) continue
+            painted++
+            val high = maxOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+            if (high - minOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) > 24) coloured++
+        }
+        return coloured > 0 && coloured >= painted / 50
+    }
 
     fun decodeSampled(path: String, maximumDimension: Int): Bitmap? {
         if (maximumDimension <= 0) return null

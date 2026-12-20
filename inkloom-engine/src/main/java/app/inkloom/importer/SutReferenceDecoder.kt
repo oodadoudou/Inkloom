@@ -121,6 +121,8 @@ object SutReferenceDecoder {
             pressureEnabled = it.pressureEnabled, pressureMinimum = it.pressureMinimum.coerceIn(0f, 1f),
             tiltEnabled = it.tiltEnabled, tiltMinimum = it.tiltMinimum.coerceIn(0f, 1f),
             speedEnabled = it.velocityEnabled, speedMinimum = it.velocityMinimum.coerceIn(0f, 1f),
+            pressureCurve = if (it.pressureEnabled) it.pressureCurve else emptyList(), tiltCurve = if (it.tiltEnabled) it.tiltCurve else emptyList(),
+            speedCurve = if (it.velocityEnabled) it.velocityCurve else emptyList(),
             randomEnabled = random && it.randomEnabled, randomMinimum = it.randomMinimum.coerceIn(0f, 1f),
         )
     }?.takeIf { it.active }

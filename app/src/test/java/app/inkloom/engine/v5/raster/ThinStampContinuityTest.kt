@@ -29,6 +29,21 @@ class ThinStampContinuityTest {
         }
     }
 
+    @Test fun aVerySmallThicknessFlattensATipToOnePixelAndNotToNothing() {
+        for (size in listOf(2f, 12f)) for (vertical in listOf(true, false)) {
+            val surface = PixelTileSurface(96, 48)
+            val session = StampPaintOp(surface, StampBrushDefinition(diameterPixels = size, colorArgb = 0xff000000.toInt(),
+                tips = listOf(BrushTipMask(1, 1, byteArrayOf(-1))), spacingRatio = .5f, roundness = .01f, thicknessVertical = vertical,
+                antiAlias = app.inkloom.document.BrushAntiAlias.STRONG)).begin(PaintOpContext(1, 0, "flat")) as PublishablePaintOpSession
+            session.apply(PaintBatch(1, 0, listOf(StrokeSample(1, DocumentPoint(40.5f, 20.5f), 1, 1f, 0f, 0f)), null, false))
+            session.finish(PaintBatch.empty(1, 1, true))
+            session.publish().record.close()
+            assertTrue("size=$size vertical=$vertical", surface.pixelAt(40, 20) ushr 24 > 60)
+            val (x, y) = if (vertical) 40 to 23 else 43 to 20
+            assertTrue("still flat", surface.pixelAt(x, y) ushr 24 == 0)
+        }
+    }
+
     @Test fun faintSubpixelWetInkUnderGrainStaysVisible() {
         // A low-pressure liner: a 0.09 px wet tip, glaze-weak deposits and a grain that lets
         // through an eighth of the ink. Each pixel holds well under half an alpha level, and

@@ -25,7 +25,7 @@ class SutBrushParser(private val assetDirectory: File) {
         val database = SQLiteDatabase.openDatabase(source.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
         database.use { db ->
             val columns = db.rawQuery("PRAGMA table_info(Variant)", null).use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getString(cursor.getColumnIndexOrThrow("name"))) } }
-            val desired = listOf("Opacity", "BrushSize", "BrushSizeUnit", "FlickerReduction", "FlickerReductionBySpeed", "FlickerReductionBySpeedType", "BrushUseRevision", "BrushRevision", "BrushRevisionBySpeed", "BrushRevisionByViewScale", "BrushRevisionBezier", "BrushSharpenCorner", "BrushFlow", "BrushHardness", "BrushBlurLinkSize", "BrushBlur", "BrushBlurUnit", "BrushBlurEffector", "BrushInterval", "BrushAutoIntervalType", "BrushContinuousPlot", "BrushThickness", "BrushVerticalThicknes", "BrushRotation", "BrushRotationEffector", "BrushRotationRandomScale", "BrushPatternOrderType", "BrushPatternReverseHorizontal", "BrushPatternReverseVertical", "BrushBlendPatternByDarken", "BrushRibbon", "BrushChangeColorTarget", "BrushChangePatternColor", "BrushHueChange", "BrushSaturationChange", "BrushValueChange", "BrushSubColor", "BrushChangeStrokeColor", "BrushStrokeHueChange", "BrushStrokeSaturationChange", "BrushStrokeValueChange", "BrushStrokeSubColor", "TextureDensity", "TextureCompositeMode", "TextureForPlot", "TextureReverseDensity", "TextureStressDensity", "TextureScale2", "TextureRotate", "TextureBrightness", "TextureContrast", "BrushUseWaterColor", "BrushUseWaterColor2", "BrushWaterColor", "BrushColorMixingMode", "BrushLMSLinearity", "BrushMixColor", "BrushMixAlpha", "BrushMixColorExtension", "BrushUseSpray", "BrushSpraySize", "BrushSpraySizeUnit", "BrushSpraySizeSyncBrushSize", "BrushSprayDensity", "BrushSprayBias", "BrushRotationInSpray", "BrushRotationEffectorInSpray", "BrushRotationRandomInSpray", "UseDualBrush", "DualBrushCompositeMode", "ChangeRGBByDual", "SyncDualBrushSize", "DualSize", "DualFlow", "DualHardness", "DualInterval", "DualAutoIntervalType", "DualThickness", "DualVerticalThicknes", "DualRotation", "DualRotationEffector", "DualRotationRandomScale", "DualPatternReverseHorizontal", "DualPatternReverseVertical", "DualBlendPatternByDarken", "DualRibbon", "DualUseSpray", "DualSpraySize", "DualSpraySizeUnit", "DualSpraySizeSyncBrushSize", "DualSprayDensity", "DualSprayBias", "DualRotationInSpray", "DualRotationEffectorInSpray", "DualRotationRandomInSpray", "DualPatternOrderType", "BrushInOutType", "BrushUseIn", "BrushInLength", "BrushInLengthUnit", "BrushInRatio", "BrushUseOut", "BrushOutLength", "BrushOutLengthUnit", "BrushOutRatio", "BrushUseWaterEdge", "BrushWaterEdgeRadius", "BrushWaterEdgeRadiusUnit", "BrushWaterEdgeAlphaPower", "BrushWaterEdgeValuePower", "BrushWaterEdgeBlur", "BrushWaterEdgeBlurUnit").filter(columns::contains)
+            val desired = listOf("Opacity", "BrushSize", "BrushSizeUnit", "FlickerReduction", "FlickerReductionBySpeed", "FlickerReductionBySpeedType", "BrushUseRevision", "BrushRevision", "BrushRevisionBySpeed", "BrushRevisionByViewScale", "BrushRevisionBezier", "BrushSharpenCorner", "BrushFlow", "BrushHardness", "BrushBlurLinkSize", "BrushBlur", "BrushBlurUnit", "BrushBlurEffector", "BrushInterval", "BrushAutoIntervalType", "BrushContinuousPlot", "BrushThickness", "BrushVerticalThicknes", "BrushRotation", "BrushRotationEffector", "BrushRotationRandomScale", "BrushPatternOrderType", "BrushPatternReverseHorizontal", "BrushPatternReverseVertical", "BrushBlendPatternByDarken", "BrushRibbon", "BrushChangeColorTarget", "BrushChangePatternColor", "BrushHueChange", "BrushSaturationChange", "BrushValueChange", "BrushSubColor", "BrushChangeStrokeColor", "BrushStrokeHueChange", "BrushStrokeSaturationChange", "BrushStrokeValueChange", "BrushStrokeSubColor", "TextureDensity", "TextureCompositeMode", "TextureForPlot", "TextureReverseDensity", "TextureStressDensity", "TextureScale2", "TextureRotate", "TextureBrightness", "TextureContrast", "BrushUseWaterColor", "BrushUseWaterColor2", "BrushWaterColor", "BrushColorMixingMode", "BrushLMSLinearity", "BrushMixColor", "BrushMixAlpha", "BrushMixColorExtension", "BrushUseSpray", "BrushSpraySize", "BrushSpraySizeUnit", "BrushSpraySizeSyncBrushSize", "BrushSprayDensity", "BrushSprayBias", "BrushRotationInSpray", "BrushRotationEffectorInSpray", "BrushRotationRandomInSpray", "UseDualBrush", "DualBrushCompositeMode", "ChangeRGBByDual", "DualSize", "DualSizeUnit", "DualFlow", "DualHardness", "DualInterval", "DualAutoIntervalType", "DualThickness", "DualVerticalThicknes", "DualRotation", "DualRotationEffector", "DualRotationRandomScale", "DualPatternReverseHorizontal", "DualPatternReverseVertical", "DualBlendPatternByDarken", "DualRibbon", "DualUseSpray", "DualSpraySize", "DualSpraySizeUnit", "DualSpraySizeSyncBrushSize", "DualSprayDensity", "DualSprayBias", "DualRotationInSpray", "DualRotationEffectorInSpray", "DualRotationRandomInSpray", "DualPatternOrderType", "BrushInOutType", "BrushUseIn", "BrushInLength", "BrushInLengthUnit", "BrushInRatio", "BrushUseOut", "BrushOutLength", "BrushOutLengthUnit", "BrushOutRatio", "BrushUseWaterEdge", "BrushWaterEdgeRadius", "BrushWaterEdgeRadiusUnit", "BrushWaterEdgeAlphaPower", "BrushWaterEdgeValuePower", "BrushWaterEdgeBlur", "BrushWaterEdgeBlurUnit").filter(columns::contains)
             val dualTextureDesired = listOf(
                 "DualTextureCompositeMode", "DualTextureReverseDensity", "DualTextureStressDensity",
                 "DualTextureScale", "DualTextureRotate", "DualTextureBrightness", "DualTextureContrast",
@@ -58,11 +58,14 @@ class SutBrushParser(private val assetDirectory: File) {
             val dualThicknessEffector = db.effector("DualThicknessEffector", columns)
             val dualSprayParticleSizeEffector = db.effector("DualSpraySizeEffector", columns)
             val dualSprayDensityEffector = db.effector("DualSprayDensityEffector", columns)
-            val tips = extractMaterialPreviews(db, "BrushPatternImageArray", hash, "tip")
-            val dualTips = extractMaterialPreviews(db, "DualPatternImageArray", hash, "dual-tip")
+            // A brush set to the round tip may still keep a tip image it does not draw with.
+            fun tipImages(column: String, switch: String, suffix: String): List<File> =
+                if (db.isOff(switch, columns)) emptyList() else extractMaterialImages(db, column, hash, suffix, MAX_TIP_SIDE)
+            val tips = tipImages("BrushPatternImageArray", "BrushUsePatternImage", "tip")
+            val dualTips = tipImages("DualPatternImageArray", "DualUsePatternImage", "dual-tip")
             val tip = tips.firstOrNull()
-            val grain = extractMaterialPreviews(db, "TextureImage", hash, "grain").firstOrNull()
-            val dualGrain = extractMaterialPreviews(db, "DualTextureImage", hash, "dual-grain").firstOrNull()
+            val grain = extractMaterialImages(db, "TextureImage", hash, "grain").firstOrNull()
+            val dualGrain = extractMaterialImages(db, "DualTextureImage", hash, "dual-grain").firstOrNull()
             val colorMixAmount = (values.float("BrushMixColor") / 100f).coerceIn(0f, 1f)
             val paintDensity = (values.float("BrushMixAlpha") / 100f).coerceIn(0f, 1f)
             val stretch = (values.float("BrushMixColorExtension") / 100f).coerceIn(0f, 1f)
@@ -188,9 +191,9 @@ class SutBrushParser(private val assetDirectory: File) {
                 colorMixBlurAutomatic = runningBlurAutomatic,
                 colorMixBlurDynamics = blurEffector.parameterDynamics(),
                 spray = values.float("BrushUseSpray") > 0f,
-                sprayParticleSize = values.float("BrushSpraySize", 100f).coerceIn(.01f, 4000f),
+                sprayParticleSize = values.particleSize("Brush", "BrushSize").coerceIn(.01f, 4000f),
                 sprayParticleSizeUnit = values.float("BrushSpraySizeUnit").toInt(),
-                sprayParticleSizeSyncBrushSize = values.float("BrushSpraySizeSyncBrushSize", 1f) > 0f,
+                sprayParticleSizeSyncBrushSize = values.float("BrushSpraySizeSyncBrushSize") > 0f,
                 sprayParticleSizePressureEnabled = sprayParticleSizeEffector?.pressureEnabled == true,
                 sprayParticleSizePressureMinimum = sprayParticleSizeEffector?.pressureMinimum ?: 0f,
                 sprayParticleSizePressureCurve = sprayParticleSizeEffector?.pressureCurve.orEmpty(),
@@ -211,7 +214,8 @@ class SutBrushParser(private val assetDirectory: File) {
                 tipFlipVerticalMode = values.float("BrushPatternReverseVertical").toInt().coerceIn(0, 3),
                 blendTipsWithDarken = values.float("BrushBlendPatternByDarken") > 0f,
                 dualBrush = dual,
-                dualSizeScale = if (values.float("SyncDualBrushSize") > 0f) (values.float("DualSize", 100f) / 100f).coerceIn(.01f, 8f) else (values.float("DualSize", values.float("BrushSize", 8f)) / values.float("BrushSize", 8f).coerceAtLeast(.5f)).coerceIn(.01f, 8f),
+                // The second brush keeps its own size in the file, also when it follows the brush size.
+                dualSizeScale = if (values["DualSize"] != null) values.shareOf("BrushSize", "DualSize", 8f).coerceIn(.01f, 8f) else 1f,
                 dualSizeDynamics = dualSizeEffector.parameterDynamics(),
                 dualSpacing = (values.float("DualInterval", 12f) / 100f).coerceIn(.01f, 2f),
                 dualSpacingMode = BrushGap.normalize(values.float("DualAutoIntervalType").toInt()),
@@ -229,9 +233,9 @@ class SutBrushParser(private val assetDirectory: File) {
                 dualRandomRotationDegrees = if (dualRotation.randomEnabled) (values.float("DualRotationRandomScale") / 100f * 180f).coerceIn(0f, 180f) else 0f,
                 dualRibbon = values.float("DualRibbon") > 0f,
                 dualSpray = values.float("DualUseSpray") > 0f,
-                dualSprayParticleSize = values.float("DualSpraySize", 100f).coerceIn(.01f, 4000f),
+                dualSprayParticleSize = values.particleSize("Dual", "DualSize").coerceIn(.01f, 4000f),
                 dualSprayParticleSizeUnit = values.float("DualSpraySizeUnit").toInt(),
-                dualSprayParticleSizeSyncBrushSize = values.float("DualSpraySizeSyncBrushSize", 1f) > 0f,
+                dualSprayParticleSizeSyncBrushSize = values.float("DualSpraySizeSyncBrushSize") > 0f,
                 dualSprayParticleSizeDynamics = dualSprayParticleSizeEffector.parameterDynamics(),
                 dualSprayDensity = values.float("DualSprayDensity", 1f).coerceIn(1f, 100f),
                 dualSprayDensityDynamics = dualSprayDensityEffector.parameterDynamics(),
@@ -290,8 +294,7 @@ class SutBrushParser(private val assetDirectory: File) {
                 parserVersion = CURRENT_VERSION,
                 report = buildList {
                     add("SUT SQLite variant and tool name decoded")
-                    add(if (tips.isNotEmpty()) "${tips.size} brush-tip material preview${if (tips.size == 1) "" else "s"} extracted in source order; transparent preview padding removed before stamping" else "No embedded brush-tip thumbnail was available")
-                    if (tips.isNotEmpty()) add("The protected C2F material layer is retained inside the original SUT; Inkloom uses its normalized preview raster until that proprietary layer encoding can be decoded safely")
+                    add(if (tips.isNotEmpty()) "${tips.size} brush-tip image${if (tips.size == 1) "" else "s"} read in source order, at full size with their own margins" else "The brush draws with the round tip")
                     if (grain != null) add("Referenced paper texture mapped at ${values.float("TextureDensity").toInt()}% density${textureDensityEffector?.parameterSourceSummary()?.takeIf(String::isNotBlank)?.let { " with $it dynamics" }.orEmpty()}, ${values.float("TextureScale2", 100f)}% scale, ${values.float("TextureRotate")}° rotation, brightness ${values.float("TextureBrightness").toInt()}, contrast ${values.float("TextureContrast").toInt()}, invert ${values.float("TextureReverseDensity") > 0f}, emphasize ${values.float("TextureStressDensity") > 0f}")
                     val textureMode = values.float("TextureCompositeMode").toInt()
                     if (grain != null && TextureComposite.isDocumented(textureMode)) add("${TextureComposite.displayName(textureMode)} Texture Mode mapped from real-corpus mode $textureMode using its documented blend and edge behavior")
@@ -361,8 +364,7 @@ class SutBrushParser(private val assetDirectory: File) {
         val tilt = preset.dynamics.tilt
         val sized = if (size?.tiltEnabled == true) tilt.copy(sizeMaximum = maxOf(size.tiltMinimum, size.tiltMaximum).coerceIn(1f, 10f), widthCurve = size.tiltCurve)
             else tilt.copy(sizeMaximum = 1f)
-        val velocity = preset.dynamics.velocity?.copy(scale = 1f, curve = emptyList(), opacityCurve = emptyList())
-        return preset.copy(dynamics = preset.dynamics.copy(tilt = sized, velocity = velocity))
+        return preset.copy(dynamics = preset.dynamics.copy(tilt = sized.copy(neutralWithoutTilt = true), velocity = preset.dynamics.velocity?.copy(scale = 1f)))
     }
 
     /**
@@ -422,7 +424,15 @@ class SutBrushParser(private val assetDirectory: File) {
         )
     }.getOrDefault(brush)
 
-    private fun extractMaterialPreviews(database: SQLiteDatabase, referenceColumn: String, hash: String, suffix: String): List<File> {
+    /** Whether the brush has the switch [column] and it is off. */
+    private fun SQLiteDatabase.isOff(column: String, columns: Set<String>): Boolean = column in columns &&
+        rawQuery("SELECT v.$column FROM Node n JOIN Variant v ON v.VariantID=n.NodeVariantID LIMIT 1", null).use { it.moveToFirst() && !it.isNull(0) && it.getInt(0) == 0 }
+
+    /**
+     * The images the brush names in [referenceColumn], in their order, as PNG files: the originals,
+     * no larger than [maximumSide], or the thumbnail of a material whose original cannot be read.
+     */
+    private fun extractMaterialImages(database: SQLiteDatabase, referenceColumn: String, hash: String, suffix: String, maximumSide: Int = Int.MAX_VALUE): List<File> {
         val tableExists = database.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='MaterialFile'", null).use(Cursor::moveToFirst)
         if (!tableExists) return emptyList()
         val reference = runCatching { database.rawQuery("SELECT v.$referenceColumn FROM Node n JOIN Variant v ON v.VariantID=n.NodeVariantID LIMIT 1", null).use { cursor -> if (cursor.moveToFirst() && !cursor.isNull(0) && cursor.getType(0) == Cursor.FIELD_TYPE_BLOB) cursor.getBlob(0) else null } }.getOrNull() ?: return emptyList()
@@ -434,20 +444,42 @@ class SutBrushParser(private val assetDirectory: File) {
         }
         return materials.mapNotNull { (rowId, path) ->
             val position = pathEncodings(path).map { encoded -> indexOf(reference, encoded) }.filter { it >= 0 }.minOrNull() ?: return@mapNotNull null
+            Triple(position, path, rowId)
+        }.distinctBy { it.second }.sortedBy { it.first }.mapNotNull { (_, _, rowId) ->
             val tar = database.readMaterialBlob(rowId) ?: return@mapNotNull null
-            val png = tarEntry(tar, "thumbnail/thumbnail.png") ?: return@mapNotNull null
-            Triple(position, path, SutMaterialThumbnailNormalizer.normalize(png).png)
-        }.distinctBy { it.second }.sortedBy { it.first }.mapIndexed { index, (_, _, png) ->
+            tarEntry(tar) { it.endsWith(".layer") }?.let(SutMaterialLayer::read)?.let { it.toPng(maximumSide) }
+                ?: tarEntry(tar) { it == "thumbnail/thumbnail.png" }
+        }.mapIndexed { index, png ->
             val numberedSuffix = if (index == 0) suffix else "$suffix-${index + 1}"
             File(assetDirectory, "$hash-sut-v$CURRENT_VERSION-$numberedSuffix.png").also { target -> if (!target.exists()) target.writeBytes(png) }
         }
     }
 
-    private fun SQLiteDatabase.readMaterialBlob(rowId: Long): ByteArray? = readMaterialBlobStreamed(rowId) ?: runCatching {
-        // Without a blob file descriptor, a small material (under 1 MB) still fits the cursor window.
-        rawQuery("SELECT FileData FROM MaterialFile WHERE rowid=? AND length(FileData) < 1048576", arrayOf(rowId.toString())).use { cursor ->
-            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getBlob(0) else null
+    /** The image as a PNG file, halved until it is no larger than [maximumSide]; null when there is no room for it. */
+    private fun SutMaterialLayer.toPng(maximumSide: Int): ByteArray? = runCatching {
+        var bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+        forEachBlock { column, row, argb ->
+            val left = column * SutMaterialLayer.BLOCK; val top = row * SutMaterialLayer.BLOCK
+            bitmap.setPixels(argb, 0, SutMaterialLayer.BLOCK, left, top, minOf(SutMaterialLayer.BLOCK, width - left), minOf(SutMaterialLayer.BLOCK, height - top))
         }
+        while (maxOf(bitmap.width, bitmap.height) > maximumSide) {
+            val half = android.graphics.Bitmap.createScaledBitmap(bitmap, (bitmap.width + 1) / 2, (bitmap.height + 1) / 2, true)
+            bitmap.recycle()
+            bitmap = half
+        }
+        ByteArrayOutputStream().also { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }.toByteArray().also { bitmap.recycle() }
+    }.getOrNull()
+
+    private fun SQLiteDatabase.readMaterialBlob(rowId: Long): ByteArray? = readMaterialBlobStreamed(rowId) ?: runCatching {
+        // Without a blob file descriptor, the material is read in pieces that fit the cursor window.
+        val output = ByteArrayOutputStream()
+        while (output.size() <= MAX_MATERIAL_ARCHIVE_BYTES) {
+            val piece = rawQuery("SELECT substr(FileData, ${output.size() + 1}, $MATERIAL_PIECE_BYTES) FROM MaterialFile WHERE rowid=?", arrayOf(rowId.toString()))
+                .use { cursor -> if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getBlob(0) else return@runCatching null }
+            output.write(piece)
+            if (piece.size < MATERIAL_PIECE_BYTES) return@runCatching output.toByteArray()
+        }
+        null
     }.getOrNull()
 
     private fun SQLiteDatabase.readMaterialBlobStreamed(rowId: Long): ByteArray? = runCatching {
@@ -471,7 +503,7 @@ class SutBrushParser(private val assetDirectory: File) {
         }
     }.getOrNull()
 
-    private fun tarEntry(tar: ByteArray, wanted: String): ByteArray? {
+    private fun tarEntry(tar: ByteArray, wanted: (String) -> Boolean): ByteArray? {
         var offset = 0
         while (offset + 512 <= tar.size) {
             val name = tar.copyOfRange(offset, offset + 100).takeWhile { it != 0.toByte() }.toByteArray().decodeToString()
@@ -480,7 +512,7 @@ class SutBrushParser(private val assetDirectory: File) {
             val size = sizeText.toLongOrNull(8)?.toInt() ?: return null
             val dataStart = offset + 512
             if (dataStart + size > tar.size) return null
-            if (name == wanted) return tar.copyOfRange(dataStart, dataStart + size)
+            if (wanted(name)) return tar.copyOfRange(dataStart, dataStart + size)
             offset = dataStart + ((size + 511) / 512) * 512
         }
         return null
@@ -497,13 +529,29 @@ class SutBrushParser(private val assetDirectory: File) {
         if (column !in columns) return null
         return rawQuery("SELECT v.$column FROM Node n JOIN Variant v ON v.VariantID=n.NodeVariantID LIMIT 1", null).use { cursor -> if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getBlob(0) else null }
     }
-    private fun SutEffector?.secondaryDynamics(): BrushSecondaryDynamics = this?.let { effector -> BrushSecondaryDynamics(tiltEnabled = effector.tiltEnabled, tiltMinimum = effector.tiltMinimum, tiltMaximum = maxOf(effector.tiltMinimum, effector.tiltMaximum), tiltCurve = effector.tiltCurve, velocityEnabled = effector.velocityEnabled, velocityMinimum = effector.velocityMinimum, randomEnabled = effector.randomEnabled, randomMinimum = effector.randomMinimum) } ?: BrushSecondaryDynamics()
+    /** The size in [column] as a share of the one in [base], each in its own unit. */
+    private fun Map<String, Any?>.shareOf(base: String, column: String, default: Float): Float =
+        SutUnitConverter.pixels(float(column, default), float("${column}Unit").toInt()) /
+            SutUnitConverter.pixels(float(base, default), float("${base}Unit").toInt()).coerceAtLeast(.5f)
+
+    /** A spray's particle size: in percent of the brush ([base]) when it follows it, else as stored. The file keeps both as sizes. */
+    private fun Map<String, Any?>.particleSize(prefix: String, base: String): Float =
+        if (float("${prefix}SpraySizeSyncBrushSize") > 0f) shareOf(base, "${prefix}SpraySize", 100f) * 100f else float("${prefix}SpraySize", 100f)
+
+    private fun SutEffector.speedCurve() = if (velocityEnabled) velocityCurve else emptyList()
+    private fun SutEffector?.secondaryDynamics(): BrushSecondaryDynamics = this?.let { effector -> BrushSecondaryDynamics(tiltEnabled = effector.tiltEnabled, tiltMinimum = effector.tiltMinimum, tiltMaximum = maxOf(effector.tiltMinimum, effector.tiltMaximum), tiltCurve = effector.tiltCurve, velocityEnabled = effector.velocityEnabled, velocityMinimum = effector.velocityMinimum, velocityCurve = effector.speedCurve(), randomEnabled = effector.randomEnabled, randomMinimum = effector.randomMinimum) } ?: BrushSecondaryDynamics()
     private fun SutEffector?.parameterDynamics(): BrushParameterDynamics = this?.let { effector -> BrushParameterDynamics(pressureEnabled = effector.pressureEnabled, pressureMinimum = effector.pressureMinimum, pressureCurve = effector.pressureCurve, secondary = effector.secondaryDynamics()) } ?: BrushParameterDynamics()
-    private fun SutEffector?.colorDynamics(): BrushColorDynamics = this?.let { effector -> BrushColorDynamics(pressureEnabled = effector.pressureEnabled, pressureMinimum = effector.pressureMinimum, pressureCurve = effector.pressureCurve, tiltEnabled = effector.tiltEnabled, tiltMinimum = effector.tiltMinimum, velocityEnabled = effector.velocityEnabled, velocityMinimum = effector.velocityMinimum, randomEnabled = effector.randomEnabled, randomMinimum = effector.randomMinimumSigned) } ?: BrushColorDynamics()
+    private fun SutEffector?.colorDynamics(): BrushColorDynamics = this?.let { effector -> BrushColorDynamics(pressureEnabled = effector.pressureEnabled, pressureMinimum = effector.pressureMinimum, pressureCurve = effector.pressureCurve, tiltEnabled = effector.tiltEnabled, tiltMinimum = effector.tiltMinimum, velocityEnabled = effector.velocityEnabled, velocityMinimum = effector.velocityMinimum, velocityCurve = effector.speedCurve(), randomEnabled = effector.randomEnabled, randomMinimum = effector.randomMinimumSigned) } ?: BrushColorDynamics()
     private fun SutEffector.sourceSummary(): String = buildList { if (tiltEnabled) add("tilt"); if (velocityEnabled) add("velocity"); if (randomEnabled) add("random") }.joinToString("+")
     private fun SutEffector.parameterSourceSummary(): String = buildList { if (pressureEnabled) add("pressure"); sourceSummary().takeIf(String::isNotBlank)?.let(::add) }.joinToString("+")
     companion object {
-        const val CURRENT_VERSION = 42
+        const val CURRENT_VERSION = 43
+
+        /** The first version that reads materials in full size, not as their thumbnails. */
+        const val FULL_IMAGES_VERSION = 43
+
+        /** Tips are drawn from at most half of this; textures keep their full size. */
+        private const val MAX_TIP_SIDE = 1024
 
         /** The ways a Variant's material reference may write a material file's [path]. */
         internal fun pathEncodings(path: String): List<ByteArray> =
@@ -516,5 +564,6 @@ class SutBrushParser(private val assetDirectory: File) {
         private const val SPRAY_DIRECTION_COLUMN = "BrushRotationEffectorInSpray"
         private const val DUAL_SPRAY_DIRECTION_COLUMN = "DualRotationEffectorInSpray"
         private const val MAX_MATERIAL_ARCHIVE_BYTES = 64 * 1024 * 1024
+        private const val MATERIAL_PIECE_BYTES = 512 * 1024
     }
 }

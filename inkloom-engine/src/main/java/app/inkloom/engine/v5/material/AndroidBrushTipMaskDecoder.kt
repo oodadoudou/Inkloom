@@ -36,7 +36,15 @@ data class GrainMaskRequest(
     val contrast: Float = 0f,
     val reversed: Boolean = false,
     val emphasized: Boolean = false,
-)
+) {
+    companion object {
+        /** .sut sets a texture's brightness in steps of its 255 levels, not in percent. */
+        private const val SUT_BRIGHTNESS = 100f / 255f
+
+        fun of(grain: app.inkloom.brushpresetv5.TextureGrainSettings) = GrainMaskRequest(grain.assetPath,
+            if (grain.ownSize) grain.brightness * SUT_BRIGHTNESS else grain.brightness, grain.contrast, grain.reversed, grain.emphasized)
+    }
+}
 
 /** Decodes archive resources once, then discards Android bitmap ownership before live input. */
 object AndroidBrushTipMaskDecoder {
@@ -62,25 +70,45 @@ object AndroidBrushTipMaskDecoder {
         return try {
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            // Only a coloured tip keeps different red, green and blue here: the decoder turns the others grey.
+            val coloured = request.subColorFromWhite && pixels.any { (it shr 16 and 0xff) != (it and 0xff) || (it shr 8 and 0xff) != (it and 0xff) }
             // A grey tip with any lighter mark gets the sub colour's share there; an all-black tip keeps the plain mask.
-            val share = if (request.subColorFromWhite && pixels.any { it ushr 24 != 0 && (it ushr 16 and 0xff) != 0 })
+            val share = if (request.subColorFromWhite && !coloured && pixels.any { it ushr 24 != 0 && (it ushr 16 and 0xff) != 0 })
                 BrushTipMask(bitmap.width, bitmap.height, ByteArray(pixels.size) { index -> (pixels[index] ushr 16 and 0xff).toByte() }) else null
             BrushTipMask(
                 bitmap.width,
                 bitmap.height,
                 ByteArray(pixels.size) { index -> (pixels[index] ushr 24).toByte() },
                 subShare = share,
+                ownColor = if (!coloured) null else spreadColor(pixels, bitmap.width).let { colors ->
+                    listOf(16, 8, 0).map { shift -> BrushTipMask(bitmap.width, bitmap.height, ByteArray(colors.size) { (colors[it] ushr shift).toByte() }) }
+                },
             )
         } finally {
             bitmap.recycle()
         }
     }
 
+    /** [pixels] with the clear ones coloured like their neighbours, so the paint's rim does not average with black. */
+    internal fun spreadColor(pixels: IntArray, width: Int): IntArray {
+        val colors = pixels.copyOf()
+        val painted = BooleanArray(pixels.size) { pixels[it] ushr 24 >= 8 }
+        fun pass(order: IntProgression, step: Int, hasNeighbour: (Int) -> Boolean) {
+            for (i in order) if (!painted[i] && hasNeighbour(i) && painted[i - step]) { colors[i] = colors[i - step]; painted[i] = true }
+        }
+        pass(pixels.indices, 1) { it % width > 0 }
+        pass(pixels.indices.reversed(), -1) { it % width < width - 1 }
+        pass(pixels.indices, width) { it >= width }
+        pass(pixels.indices.reversed(), -width) { it < pixels.size - width }
+        return colors
+    }
+
     fun decodeGrain(request: GrainMaskRequest): BrushTipMask? {
         val bitmap = BrushTipTextureDecoder.decodeSampled(
             request.path,
-            BrushTipTextureDecoder.MAX_RENDER_TEXTURE_DIMENSION,
+            BrushTipTextureDecoder.MAX_GRAIN_DIMENSION,
         ) ?: return null
+        val (authoredWidth, authoredHeight) = BrushTipTextureDecoder.imageSize(request.path) ?: (bitmap.width to bitmap.height)
         return try {
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
@@ -97,7 +125,7 @@ object AndroidBrushTipMaskDecoder {
                 )
                 (coverage * 255f + .5f).toInt().coerceIn(0, 255).toByte()
             }
-            BrushTipMask(bitmap.width, bitmap.height, alpha)
+            BrushTipMask(bitmap.width, bitmap.height, alpha, authoredWidth = authoredWidth, authoredHeight = authoredHeight)
         } finally {
             bitmap.recycle()
         }
@@ -106,7 +134,7 @@ object AndroidBrushTipMaskDecoder {
 
 /** Small bounded cache of immutable V5 tip masks. No Android Bitmap survives admission. */
 class BrushTipMaskCache(
-    private val maximumBytes: Long = 24L * 1024L * 1024L,
+    private val maximumBytes: Long = 48L * 1024L * 1024L,
     /** How tips and textures are read from files: Android's decoder, or a test's own. */
     private val decodeTip: (BrushTipMaskRequest) -> BrushTipMask? = AndroidBrushTipMaskDecoder::decode,
     private val decodeGrain: (GrainMaskRequest) -> BrushTipMask? = AndroidBrushTipMaskDecoder::decodeGrain,

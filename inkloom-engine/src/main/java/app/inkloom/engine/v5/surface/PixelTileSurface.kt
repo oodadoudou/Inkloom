@@ -1176,6 +1176,22 @@ class PixelTileWriteTransaction constructor(
         }
     }
 
+    /**
+     * [editTile] for several tiles as one step. With [together] [block] may run for several tiles
+     * at the same time, each tile on one thread, so it may write only to the tile it is given.
+     */
+    fun editTiles(
+        dirtyLocalRects: Map<PixelTileKey, PixelRect>,
+        together: Boolean,
+        block: (key: PixelTileKey, pixels: IntArray, rowStride: Int) -> Unit,
+    ) {
+        requireActive()
+        require(surface.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888) { "Int tile editing requires an RGBA8 surface" }
+        val edits = dirtyLocalRects.map { (key, dirty) -> Triple(key, clippedToTile(key, dirty), writableTile(key)) }
+        TileWorkers.forEach(edits, together) { (key, _, tile) -> block(key, (tile.pixels as Argb8888TileBuffer).values, surface.tileSize) }
+        edits.forEach { (_, dirty, tile) -> markDirty(tile, dirty) }
+    }
+
     fun editTileF16(
         key: PixelTileKey,
         dirtyLocalRect: PixelRect = surface.fullTileRect(),
@@ -1195,6 +1211,13 @@ class PixelTileWriteTransaction constructor(
         dirtyLocalRect: PixelRect,
         block: (PixelTileBuffer) -> Unit,
     ) {
+        val clippedDirty = clippedToTile(key, dirtyLocalRect)
+        val tile = writableTile(key)
+        block(tile.pixels)
+        markDirty(tile, clippedDirty)
+    }
+
+    private fun clippedToTile(key: PixelTileKey, dirtyLocalRect: PixelRect): PixelRect {
         val logicalTileRect = PixelRect(
             left = key.column * surface.tileSize,
             top = key.row * surface.tileSize,
@@ -1210,9 +1233,7 @@ class PixelTileWriteTransaction constructor(
         )
         val clippedDirty = dirtyLocalRect.intersect(validLocalRect)
         require(!clippedDirty.isEmpty) { "Dirty rectangle does not intersect tile $key" }
-        val tile = writableTile(key)
-        block(tile.pixels)
-        markDirty(tile, clippedDirty)
+        return clippedDirty
     }
 
     fun commit(): PixelTileTransactionRecord {

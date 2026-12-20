@@ -2,6 +2,9 @@ package app.inkloom.engine.v5.material
 
 import app.inkloom.brushpresetv5.BrushMaterials
 
+/** Thickness [roundness] for a dab [size] pixels across: it flattens the tip to one page pixel at most, never to nothing. */
+fun dabThickness(roundness: Float, size: Float): Float = maxOf(roundness, minOf(1f, 1f / size.coerceAtLeast(1e-3f)))
+
 /**
  * [tip] roughened by [shape] at [strength] (0 leaves it as it is): the shape's image is laid over
  * the tip [scale] times its size, and takes coverage away where it is dark.
@@ -19,5 +22,5 @@ fun BrushTipMask.shapedBy(shape: BrushTipMask, strength: Float, scale: Float): B
         values[y * width + x] = (coverageAt(x.toFloat() / (width - 1).coerceAtLeast(1), y.toFloat() / (height - 1).coerceAtLeast(1)) * keep * 255f + .5f)
             .toInt().coerceIn(0, 255).toByte()
     }
-    return BrushTipMask(width, height, values, subShare)
+    return BrushTipMask(width, height, values, subShare, ownColor)
 }

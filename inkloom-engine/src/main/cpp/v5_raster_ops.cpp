@@ -537,6 +537,7 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeDepositTexturedWet(
     jfloat grain_cosine,
     jfloat grain_sine,
     jfloat grain_wavelength,
+    jfloat grain_wavelength_y,
     jfloat grain_movement,
     jfloat grain_phase_x,
     jfloat grain_phase_y,
@@ -556,7 +557,7 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeDepositTexturedWet(
         inverse_edge <= 0.0f || transfer_mode < 0 || transfer_mode > 5 ||
         (has_tip && (tip_width <= 0 || tip_height <= 0 ||
             env->GetArrayLength(tip_array) < static_cast<std::int64_t>(tip_width) * tip_height)) ||
-        (has_grain && (grain_width <= 0 || grain_height <= 0 || grain_wavelength <= 0.0f ||
+        (has_grain && (grain_width <= 0 || grain_height <= 0 || grain_wavelength <= 0.0f || grain_wavelength_y <= 0.0f ||
             env->GetArrayLength(grain_array) < static_cast<std::int64_t>(grain_width) * grain_height))) return -1;
     if (env->GetArrayLength(destination_array) < stride * stride) return -1;
 
@@ -616,7 +617,7 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeDepositTexturedWet(
                 const float rotated_x = grain_cosine * grain_x + grain_sine * grain_y;
                 const float rotated_y = -grain_sine * grain_x + grain_cosine * grain_y;
                 const float raw_u = rotated_x / grain_wavelength + grain_phase_x;
-                const float raw_v = rotated_y / grain_wavelength + grain_phase_y;
+                const float raw_v = rotated_y / grain_wavelength_y + grain_phase_y;
                 const float sampled = sample_alpha_mask(
                     grain, grain_width, grain_height, raw_u - std::floor(raw_u), raw_v - std::floor(raw_v));
                 coverage *= 1.0f - grain_density + sampled * grain_density;

@@ -26,7 +26,7 @@ class TiltResponse(
         }
 
     fun evaluate(tiltRadians: Float): Float {
-        if (!enabled) return 1f
+        if (!enabled || tiltRadians < 0f) return 1f
         val normalized = (tiltRadians.takeIf(Float::isFinite)?.coerceIn(0f, HALF_PI) ?: 0f) / HALF_PI
         val input = ((normalized - start) / (1f - start)).coerceIn(0f, 1f)
         val upper = curve.indexOfFirst { it.first >= input }.takeIf { it >= 0 } ?: curve.lastIndex
@@ -41,6 +41,8 @@ class TiltResponse(
 
     companion object {
         val CONSTANT = TiltResponse(false, 1f)
+        /** The tilt of a pen that reports none: it leaves every value as it is set. */
+        const val NONE = -1f
         private const val HALF_PI = (Math.PI / 2.0).toFloat()
     }
 }

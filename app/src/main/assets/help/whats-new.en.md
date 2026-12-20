@@ -1,4 +1,15 @@
 # What's new
+## 1.4.2
+- Imported .sut and .sutg brushes look much closer to the original. Tips and paper textures now come from the full-size images in the file instead of small previews, and a texture keeps its size and place however large the brush is.
+- Pressure, tilt and speed graphs are read the way they were drawn. Some brushes had no pressure at all or changed abruptly; they now respond as they should. Faster strokes get thinner, not thicker.
+- Spray brushes use their own tip images at the right particle size, and coloured tips paint in their own colours.
+- Brushes whose size follows tilt are no longer too thin to see when you draw with a finger or a mouse.
+- Brushes you imported before are updated by themselves, with no need to import them again. Settings you changed are kept.
+- Pale, see-through tips are no longer drawn too faintly, and some good brushes are no longer refused at import.
+- Blending brushes that only move colour no longer leave a spot of the drawing colour where a stroke starts, and no longer darken see-through paint they pass over.
+- The two-column layout no longer shows the brush size dots at the bottom. The brush list has that space and shows more brushes at once. To get the dots back, open Brush Size in the Window menu.
+- Undo pressed right after a stroke with a large brush no longer closes the app. Undo pressed while you are drawing drops only that stroke.
+
 ## 1.4.1
 - When you delete a brush category, tick a box to delete the brushes in it too. Leave it unticked and only the category goes, as before. Brushes that are also in another category, and Inkloom's own, are never deleted.
 - The files and images of deleted brushes are now removed when you return to the Library, which frees their space. Files left by brushes deleted in earlier versions go too. Anything another brush or a line in your files still uses stays.
