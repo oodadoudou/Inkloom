@@ -1,9 +1,11 @@
 package app.inkloom.settings
 
+import app.inkloom.brushpresetv5.BrushInPlaceEdit
 import app.inkloom.importer.BrushPackCodec
 import app.inkloom.model.BrushFormat
 import app.inkloom.model.ImportedBrush
 import app.inkloom.model.SystemBrushCatalog
+import app.inkloom.ui.deletableWith
 import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
@@ -177,6 +179,21 @@ class BrushTreeTest {
         assertNull(deleted.find("inks"))
         assertTrue("its brushes stay reachable, in My brushes", deleted.find(BrushTree.MINE)!!.brushIds.containsAll(listOf("q", "x", "z")))
         assertEquals("renamed", "Pens", tree.rename("a", "  Pens ").find("a")!!.name)
+    }
+
+    @Test fun deletingACategoryWithItsBrushesSparesSharedAndFactoryBrushes() {
+        val factory = system.first().id
+        val edited = brush(BrushInPlaceEdit.recordId(factory)).copy(derivedFromFactoryId = factory)
+        val stored = listOf(brush("x"), brush("y"), brush("shared"), brush("other"), edited)
+        val tree = BrushTree().ensureTops().addCategory(null, "Inks", "inks").addCategory("inks", "Fine", "fine").addCategory(null, "Keep", "keep")
+            .addBrushes("inks", listOf("x", "shared", factory)).addBrushes("fine", listOf("y", "x")).addBrushes("keep", listOf("shared", "other"))
+        assertEquals("its own brushes and its sub-categories', each once", setOf("x", "y"), deletableWith(tree, "inks", stored))
+        assertEquals("a brush also in its parent stays there", setOf("y"), deletableWith(tree, "fine", stored))
+        assertEquals(emptySet<String>(), deletableWith(tree, "gone", stored))
+        val deleted = tree.delete("inks") { it !in setOf("x", "y") }
+        assertNull(deleted.find("inks")); assertNull(deleted.find("fine"))
+        assertEquals("the deleted brushes are filed nowhere, the rest are still reachable", setOf("shared", "other", factory), deleted.allBrushIds())
+        assertSame("and are not filed again", deleted, deleted.withUnfiled(stored.filter { it.id !in setOf("x", "y") }))
     }
 
     @Test fun aCategoryTravelsAsAPackAndComesBackAsItWas() {

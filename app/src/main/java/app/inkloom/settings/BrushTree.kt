@@ -132,6 +132,14 @@ data class BrushTree(
 
     fun setCollapsed(id: String, collapsed: Boolean): BrushTree = mapCategory(id) { it.copy(collapsed = collapsed) }
 
+    /** The brushes in [id] and its sub-categories that sit in no category outside it, in panel order. */
+    fun brushesOnlyIn(id: String): List<String> {
+        val inside = find(id)?.let(::subtree) ?: return emptyList()
+        val insideIds = inside.mapTo(mutableSetOf()) { it.id }
+        val elsewhere = all().filter { it.id !in insideIds }.flatMapTo(mutableSetOf()) { it.brushIds.asSequence() }
+        return inside.flatMap { it.brushIds }.distinct().filter { it !in elsewhere }
+    }
+
     /**
      * Deletes [id] with its sub-categories; Basic and My brushes stay. Their brushes stay in the
      * library: those of them that [rehome] accepts and that sit in no other category go to My brushes.
@@ -139,11 +147,9 @@ data class BrushTree(
     fun delete(id: String, rehome: (String) -> Boolean = { true }): BrushTree {
         if (id == BASIC || id == MINE) return this
         val removed = find(id) ?: return this
-        val gone = generateSequence(listOf(removed)) { level -> level.flatMap { it.children }.ifEmpty { null } }.flatten().toList()
-        val goneIds = gone.mapTo(mutableSetOf()) { it.id }
+        val goneIds = subtree(removed).mapTo(mutableSetOf()) { it.id }
         val trimmed = copy(tops = tops.filter { it.id != id }.map { it.without(goneIds) })
-        val stillFiled = trimmed.allBrushIds()
-        val orphans = gone.flatMap { it.brushIds }.distinct().filter { it !in stillFiled && rehome(it) }
+        val orphans = brushesOnlyIn(id).filter(rehome)
         val next = if (orphans.isEmpty()) trimmed else trimmed.ensureTops().addBrushes(MINE, orphans)
         val shown = if (open in goneIds) parentId(id) ?: tops.firstOrNull()?.id else open
         return next.copy(open = shown)
@@ -312,6 +318,8 @@ data class BrushTree(
     }
 
     private fun count(): Int = all().count()
+
+    private fun subtree(category: BrushCategory): List<BrushCategory> = listOf(category) + category.children.flatMap(::subtree)
 
     private fun BrushCategory.without(ids: Set<String>): BrushCategory =
         copy(children = children.filter { it.id !in ids }.map { it.without(ids) })

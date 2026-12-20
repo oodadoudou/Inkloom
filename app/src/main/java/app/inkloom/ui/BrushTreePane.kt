@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -53,6 +54,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -421,15 +423,14 @@ internal fun BrushTreePane(host: BrushTreeHost, modifier: Modifier = Modifier) {
         }
     }
     confirmDeleteCategory?.let { category ->
-        AlertDialog(onDismissRequest = { confirmDeleteCategory = null },
-            title = { Text(tr("Delete \"${category.name}\"?", "删除分类「${category.name}」？")) },
-            text = { Text(tr("The category and its sub-categories are deleted. Their brushes stay in the library; your own brushes that sit nowhere else go to My brushes.",
-                "分类及其子分类会被删除。其中的笔刷仍保留在笔刷库中；不在其他分类里的自己的笔刷会放进「我的笔刷」。")) },
-            confirmButton = { TextButton(onClick = {
-                val own = host.stored.mapTo(mutableSetOf()) { app.inkloom.brushpresetv5.BrushInPlaceEdit.visibleId(it.id) }
-                update(latestTree.delete(category.id) { it in own }); confirmDeleteCategory = null
-            }) { Text(tr("Delete", "删除")) } },
-            dismissButton = { TextButton(onClick = { confirmDeleteCategory = null }) { Text(tr("Cancel", "取消")) } })
+        val deletable = remember(tree, host.stored, category.id) { deletableWith(tree, category.id, host.stored) }
+        DeleteCategoryDialog(category.name, deletable.size, onDismiss = { confirmDeleteCategory = null }) { withBrushes ->
+            val own = host.stored.mapTo(mutableSetOf()) { app.inkloom.brushpresetv5.BrushInPlaceEdit.visibleId(it.id) }
+            val doomed = if (withBrushes) deletable else emptySet()
+            update(latestTree.delete(category.id) { it in own && it !in doomed })
+            if (doomed.isNotEmpty()) host.onReplaceStored(host.stored.filterNot { it.id in doomed })
+            confirmDeleteCategory = null; leaveSelection()
+        }
     }
     renameBrush?.let { brush ->
         NameDialog(tr("Rename brush", "重命名笔刷"), brush.name, { renameBrush = null }) { name ->
@@ -456,6 +457,38 @@ internal fun BrushTreePane(host: BrushTreeHost, modifier: Modifier = Modifier) {
         }
     }
     SubToolSettingsState.brush?.let { editing -> SubToolSettingsDialog(editing) { SubToolSettingsState.brush = null } }
+}
+
+/**
+ * The user's own brushes that go when [categoryId] is deleted with its brushes. Brushes also filed in
+ * another category stay, and so do the factory's, edited or not.
+ */
+internal fun deletableWith(tree: BrushTree, categoryId: String, stored: List<ImportedBrush>): Set<String> {
+    val own = stored.filterNot(app.inkloom.brushpresetv5.BrushInPlaceEdit::isInPlaceRecord).mapTo(mutableSetOf()) { it.id }
+    return tree.brushesOnlyIn(categoryId).filterTo(mutableSetOf()) { it in own }
+}
+
+/** Asks before a category is deleted, and whether the [brushCount] brushes that sit only in it go too; they stay unless ticked. */
+@Composable
+internal fun DeleteCategoryDialog(name: String, brushCount: Int, onDismiss: () -> Unit, onDelete: (withBrushes: Boolean) -> Unit) {
+    var withBrushes by remember { mutableStateOf(false) }
+    AlertDialog(onDismissRequest = onDismiss,
+        title = { Text(tr("Delete \"$name\"?", "删除分类「$name」？")) },
+        text = {
+            Column {
+                Text(if (withBrushes) tr("The category, its sub-categories and the brushes in them are deleted. This cannot be undone. Brushes that are also in another category, and Inkloom's own, stay.",
+                        "分类、子分类和里面的笔刷都会删除，不能撤销。同时放在其他分类里的笔刷和自带笔刷会保留。")
+                    else tr("The category and its sub-categories are deleted. Their brushes stay in the library; your own brushes that sit nowhere else go to My brushes.",
+                        "分类及其子分类会被删除。其中的笔刷仍保留在笔刷库中；不在其他分类里的自己的笔刷会放进「我的笔刷」。"))
+                if (brushCount > 0) Row(Modifier.fillMaxWidth().padding(top = 8.dp)
+                    .toggleable(withBrushes, role = Role.Checkbox) { withBrushes = it }, verticalAlignment = Alignment.CenterVertically) {
+                    StudioCheckbox(withBrushes, null)
+                    Text(tr("Also delete the brushes in it ($brushCount)", "连同里面的 $brushCount 支笔刷一起删除"))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onDelete(withBrushes) }) { Text(tr("Delete", "删除")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel", "取消")) } })
 }
 
 /** A name to ask for, the text it starts with, and what to do with it. */
