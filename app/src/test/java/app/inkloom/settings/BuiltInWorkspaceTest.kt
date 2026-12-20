@@ -75,12 +75,15 @@ class BuiltInWorkspaceTest {
         assertTrue("the view bar is one row: ${bar.height}", bar.height <= 40f)
     }
 
-    @Test fun twoColumnEndsTheMiddleColumnWithSizesAndStacksColourPalettesUnderTheWheel() {
+    @Test fun twoColumnEndsTheMiddleColumnWithTheBrushSettingsAndStacksColourPalettesUnderTheWheel() {
         val preset = BuiltInWorkspaces.snapshot(BuiltInWorkspace.TWO_COLUMN)
-        val sizes = rect(preset, EditorPanel.BRUSH_SIZE); val properties = rect(preset, EditorPanel.PROPERTIES)
-        assertTrue("the size dots are open", EditorPanel.BRUSH_SIZE in preset.layout.open)
-        assertTrue("sizes under the brush settings", properties.bottom <= sizes.y + 1f)
-        assertEquals(BuiltInWorkspaces.TWO_COLUMN_INNER, sizes.width, 2f)
+        val properties = rect(preset, EditorPanel.PROPERTIES)
+        assertFalse("the size dots are closed", EditorPanel.BRUSH_SIZE in preset.layout.open)
+        assertEquals("the brush settings reach the bottom", 700f, properties.bottom, 1f)
+        assertEquals(BuiltInWorkspaces.TWO_COLUMN_INNER, properties.width, 2f)
+        // Opened from the Window menu they come back under the settings.
+        val withSizes = preset.copy(layout = preset.layout.copy(open = preset.layout.open + EditorPanel.BRUSH_SIZE))
+        assertTrue("sizes under the brush settings", rect(withSizes, EditorPanel.PROPERTIES).bottom <= rect(withSizes, EditorPanel.BRUSH_SIZE).y + 1f)
         // Each palette has its own place under the wheel, closed until its switch opens it.
         val tabs = mutableListOf<PanelNode.Tabs>()
         fun collect(node: PanelNode) { when (node) { is PanelNode.Tabs -> tabs += node; is PanelNode.Split -> { collect(node.first); collect(node.second) } else -> Unit } }
@@ -107,7 +110,7 @@ class BuiltInWorkspaceTest {
     /**
      * On a 14" 2880 x 1800 pen display at 320 dpi, at its automatic interface size and at the larger
      * size the emulator measures, the middle column shows the brush's everyday settings whole, with
-     * room for the wheel, every tool, three rows of brush tiles and two rows of sizes.
+     * room for the wheel, every tool and four rows of brush tiles.
      */
     @Test fun twoColumnShowsTheEverydayBrushSettingsWholeOnAFourteenInchPenDisplay() {
         val preset = BuiltInWorkspaces.snapshot(BuiltInWorkspace.TWO_COLUMN)
@@ -123,8 +126,8 @@ class BuiltInWorkspaceTest {
             val settings = dense.settingsHeight(app.inkloom.ui.BrushSettingsRows, grip)
             assertTrue("at $scale the settings show ${app.inkloom.ui.BrushSettingsRows} rows: ${tall(EditorPanel.PROPERTIES)} < $settings",
                 tall(EditorPanel.PROPERTIES) >= settings)
-            val tiles = grip + 30f + 6f + 3 * app.inkloom.ui.PanelMetrics.BrushTileHeight.value + 2f
-            assertTrue("at $scale three rows of brush tiles: ${tall(EditorPanel.BRUSHES)}", tall(EditorPanel.BRUSHES) >= tiles)
+            val tiles = grip + 30f + 6f + 4 * app.inkloom.ui.PanelMetrics.BrushTileHeight.value + 3f
+            assertTrue("at $scale four rows of brush tiles: ${tall(EditorPanel.BRUSHES)}", tall(EditorPanel.BRUSHES) >= tiles)
             // The compact toolbox is one even grid: every tool and the colour, as many across as fit.
             val toolbox = slots.single { (it.node as? PanelNode.Tabs)?.panels?.contains(EditorPanel.TOOLBOX) == true }.rect
             val across = ((toolbox.width - 2f) / dense.toolButton.value).toInt()
@@ -132,8 +135,6 @@ class BuiltInWorkspaceTest {
             val tools = grip + 4f + (buttons + across - 1) / across * dense.toolButton.value
             assertTrue("at $scale every tool: ${toolbox.height} < $tools", toolbox.height >= tools)
             assertTrue("at $scale no more than a row to spare under the tools: ${toolbox.height}", toolbox.height <= tools + 2 * dense.toolButton.value)
-            val sizes = grip + 2 * dense.sizeTilePadding.value + 2 * dense.sizeTile.value + dense.sizeTileGap.value
-            assertTrue("at $scale two rows of sizes: ${tall(EditorPanel.BRUSH_SIZE)}", tall(EditorPanel.BRUSH_SIZE) in sizes..sizes + 40f)
             assertTrue("at $scale the wheel and its row: ${tall(EditorPanel.WHEEL)}", tall(EditorPanel.WHEEL) >= 230f)
         }
     }

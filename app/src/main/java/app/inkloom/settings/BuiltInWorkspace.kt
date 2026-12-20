@@ -81,6 +81,21 @@ object BuiltInWorkspaces {
         return stackFraction(upper, panel)?.let { moved.withFraction(split, it) } ?: moved
     }
 
+    /**
+     * [layout] with the brush sizes under the brush's settings closed and their height given to the
+     * brush tiles; the settings keep theirs. Unchanged where the sizes are not open in that place.
+     */
+    fun withoutSizes(layout: EditorPanelLayout): EditorPanelLayout {
+        if (EditorPanel.BRUSH_SIZE !in layout.open) return layout
+        val sizes = EditorPanelLayouts.tabsIdOf(layout, EditorPanel.BRUSH_SIZE)
+        fun above(node: PanelNode): PanelNode.Split? = (node as? PanelNode.Split)?.let { split ->
+            split.takeIf { !it.horizontal && it.first.id == BrushPanelPairing.WINDOW_ID && it.second.id == sizes } ?: above(split.first) ?: above(split.second)
+        }
+        val column = above(layout.dock) ?: return layout
+        val brushes = column.first as? PanelNode.Split ?: return layout
+        return layout.withFraction(brushes.id, 1f - (1f - brushes.fraction) * column.fraction).copy(open = layout.open - EditorPanel.BRUSH_SIZE)
+    }
+
     fun snapshot(workspace: BuiltInWorkspace): NamedPanelLayout {
         val defaults = EditorPanelLayout()
         val layout = when (workspace) {
@@ -97,9 +112,9 @@ object BuiltInWorkspaces {
                     // The colour wheel, as the colour chips open it, plus layers; other colour palettes join as tabs.
                     .copy(open = setOf(EditorPanel.WHEEL, EditorPanel.LAYERS, EditorPanel.BRUSHES, EditorPanel.PROPERTIES))
             }
-            // Two columns left of the canvas: navigator over layers outside; colour, toolbox, brush
-            // tiles with their settings and the size dots beside the canvas; the view bar along the
-            // top of the canvas only.
+            // Two columns left of the canvas: navigator over layers outside; colour, toolbox and
+            // brush tiles with their settings beside the canvas; the view bar along the top of the
+            // canvas only.
             BuiltInWorkspace.TWO_COLUMN -> {
                 val navigator = EditorPanelLayouts.move(defaults, "navigator", null, PanelDropTarget("canvas", PanelEdge.LEFT), PanelRect(0f, 0f, TWO_COLUMN_OUTER, 260f))
                 // The navigator with its zoom and angle rows needs about 280 dp; the layers get the rest.
@@ -110,19 +125,20 @@ object BuiltInWorkspaces {
                 // as colour 240, the toolbox's grid 150, three rows of brush tiles 185, the brush's
                 // everyday settings 360 and two rows of sizes 88, each about as tall as what it
                 // shows, as a third of it goes to the settings in the painting app it follows. The
-                // splits keep those shares; the tiles, the settings and the sizes scroll when they get less.
+                // sizes start closed and the tiles have their height (withoutSizes). The splits
+                // keep those shares; the tiles and the settings scroll when they get less.
                 val tools = EditorPanelLayouts.move(colors, BrushPanelPairing.WINDOW_ID, null, PanelDropTarget("colors", PanelEdge.BOTTOM), PanelRect(0f, 0f, TWO_COLUMN_INNER, 400f))
                     .withFraction("split-${colors.nextId}", .38f)
                 val toolbox = EditorPanelLayouts.move(tools, "toolbox", null, PanelDropTarget("colors", PanelEdge.BOTTOM), PanelRect(0f, 0f, TWO_COLUMN_INNER, 130f))
                     .withFraction("split-${tools.nextId}", .615f)
-                // Brush sizes as dots under the settings: two rows show, the rest scroll.
+                // Brush sizes as dots, opened from the Window menu: two rows under the settings, the rest scroll.
                 val sizes = EditorPanelLayouts.move(toolbox, "brush-size", null, PanelDropTarget(BrushPanelPairing.WINDOW_ID, PanelEdge.BOTTOM), PanelRect(0f, 0f, TWO_COLUMN_INNER, 96f))
                     .withFraction("split-${toolbox.nextId}", .861f)
                     // Three rows of tiles over the settings, which get the rest.
                     .withFraction(BrushPanelPairing.WINDOW_ID, .338f)
-                EditorPanelLayouts.move(stackedColors(sizes), "view-bar", null, PanelDropTarget("canvas", PanelEdge.TOP), PanelRect(0f, 0f, 720f, VIEW_BAR_HEIGHT))
+                withoutSizes(EditorPanelLayouts.move(stackedColors(sizes), "view-bar", null, PanelDropTarget("canvas", PanelEdge.TOP), PanelRect(0f, 0f, 720f, VIEW_BAR_HEIGHT))
                     .copy(open = setOf(EditorPanel.NAVIGATOR, EditorPanel.LAYERS, EditorPanel.WHEEL, EditorPanel.TOOLBOX, EditorPanel.BRUSHES,
-                        EditorPanel.PROPERTIES, EditorPanel.BRUSH_SIZE, EditorPanel.VIEW_BAR), compact = true)
+                        EditorPanel.PROPERTIES, EditorPanel.BRUSH_SIZE, EditorPanel.VIEW_BAR), compact = true))
             }
             // Photoshop's Essentials: tools down the left; one column on the right with Color, then
             // Properties, then Layers.

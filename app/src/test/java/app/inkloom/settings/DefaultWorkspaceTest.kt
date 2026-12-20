@@ -54,6 +54,25 @@ class DefaultWorkspaceTest {
         assertEquals(DefaultWorkspace.VERSION, moved.defaultWorkspaceVersion)
     }
 
+    @Test fun `version 4 closes the brush sizes for the brush tiles and keeps the user's other sizes`() {
+        val before = EditorPanelLayouts.update(shipped.layout, BrushPanelPairing.WINDOW_ID) { (it as PanelNode.Split).copy(fraction = .5f) }
+            .copy(open = shipped.layout.open + EditorPanel.BRUSH_SIZE, wheelFolded = true)
+        val earlier = PanelWorkspaceBackup(before, NamedPanelLayouts(), defaultWorkspaceVersion = 3,
+            orientationLayouts = mapOf("LANDSCAPE" to NamedPanelLayout("LANDSCAPE", before)))
+        val moved = requireNotNull(DefaultWorkspace.upgrade(earlier, inDefault = true, hadOwnLayout = true, previousName = "Previous layout", settings = settings))
+        assertEquals(before.open - EditorPanel.BRUSH_SIZE, moved.layout.open)
+        assertTrue("the folded wheel stays", moved.layout.wheelFolded)
+        fun tall(layout: EditorPanelLayout, panel: EditorPanel) = EditorPanelLayouts.slots(layout, 1440f, 1030f)
+            .single { (it.node as? PanelNode.Tabs)?.panels?.contains(panel) == true }.rect.height
+        val open = before.copy(wheelFolded = false); val closed = moved.layout.copy(wheelFolded = false)
+        assertEquals("the settings keep their height", tall(open, EditorPanel.PROPERTIES), tall(closed, EditorPanel.PROPERTIES), 2f)
+        assertEquals("the tiles take the sizes' height", tall(open, EditorPanel.BRUSHES) + tall(open, EditorPanel.BRUSH_SIZE), tall(closed, EditorPanel.BRUSHES), 2f)
+        assertEquals(moved.layout, moved.orientationLayouts.getValue("LANDSCAPE").layout)
+        assertEquals(DefaultWorkspace.VERSION, moved.defaultWorkspaceVersion)
+        val elsewhere = requireNotNull(DefaultWorkspace.upgrade(earlier, inDefault = false, hadOwnLayout = true, previousName = "Previous layout", settings = settings))
+        assertEquals("another workspace stays", before, elsewhere.layout)
+    }
+
     @Test fun `a workspace the user switched to after the first move stays`() {
         val switched = PanelWorkspaceBackup(mine, NamedPanelLayouts(), defaultWorkspaceVersion = 1)
         val kept = requireNotNull(DefaultWorkspace.upgrade(switched, inDefault = false, hadOwnLayout = true, previousName = "Previous layout", settings = settings))

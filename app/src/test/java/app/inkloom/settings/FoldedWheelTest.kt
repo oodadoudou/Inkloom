@@ -21,11 +21,11 @@ class FoldedWheelTest {
         assertEquals(EditorPanelLayouts.foldedWheelHeight, folded.getValue(EditorPanel.WHEEL), .5f)
         val freed = open.getValue(EditorPanel.WHEEL) - folded.getValue(EditorPanel.WHEEL)
         assertTrue("the wheel gave up $freed dp", freed > 80f)
-        // The palettes in between keep their size; the brush size dots at the bottom take it all.
-        listOf(EditorPanel.TOOLBOX, EditorPanel.BRUSHES, EditorPanel.PROPERTIES).forEach {
+        // The palettes in between keep their size; the brush settings at the bottom take it all.
+        listOf(EditorPanel.TOOLBOX, EditorPanel.BRUSHES).forEach {
             assertEquals("$it", open.getValue(it), folded.getValue(it), .01f)
         }
-        assertEquals(open.getValue(EditorPanel.BRUSH_SIZE) + freed, folded.getValue(EditorPanel.BRUSH_SIZE), .5f)
+        assertEquals(open.getValue(EditorPanel.PROPERTIES) + freed, folded.getValue(EditorPanel.PROPERTIES), .5f)
         // The left column does not move.
         listOf(EditorPanel.NAVIGATOR, EditorPanel.LAYERS).forEach { assertEquals(open.getValue(it), folded.getValue(it), .01f) }
     }
@@ -36,14 +36,14 @@ class FoldedWheelTest {
         assertEquals(EditorPanelLayouts.foldedWheelHeight, folded.getValue(EditorPanel.WHEEL), .5f)
         val freed = open.getValue(EditorPanel.WHEEL) - folded.getValue(EditorPanel.WHEEL)
         assertTrue("the wheel gave up $freed dp", freed > 0f)
-        listOf(EditorPanel.SLIDERS, EditorPanel.TOOLBOX, EditorPanel.BRUSHES, EditorPanel.PROPERTIES).forEach {
+        listOf(EditorPanel.SLIDERS, EditorPanel.TOOLBOX, EditorPanel.BRUSHES).forEach {
             assertEquals("$it", open.getValue(it), folded.getValue(it), .01f)
         }
-        assertEquals(open.getValue(EditorPanel.BRUSH_SIZE) + freed, folded.getValue(EditorPanel.BRUSH_SIZE), .5f)
+        assertEquals(open.getValue(EditorPanel.PROPERTIES) + freed, folded.getValue(EditorPanel.PROPERTIES), .5f)
         // The palettes stay in order, each moved up by what the wheel gave up.
         val slots = EditorPanelLayouts.slots(sliders.copy(wheelFolded = true), 1440f, 860f)
         val ordered = slots.filter { (it.node as? PanelNode.Tabs)?.active in listOf(EditorPanel.WHEEL, EditorPanel.SLIDERS,
-            EditorPanel.TOOLBOX, EditorPanel.BRUSHES, EditorPanel.PROPERTIES, EditorPanel.BRUSH_SIZE) }.map { it.rect }.sortedBy { it.y }
+            EditorPanel.TOOLBOX, EditorPanel.BRUSHES, EditorPanel.PROPERTIES) }.map { it.rect }.sortedBy { it.y }
         ordered.zipWithNext().forEach { (above, below) -> assertTrue("$above over $below", above.bottom <= below.y + 1.5f) }
     }
 

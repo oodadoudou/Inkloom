@@ -12,21 +12,26 @@ object DefaultWorkspace {
      * Raised when [workspace] itself changes enough that installs should get it again. Version 1
      * moved installs to the two-column workspace; version 2 gives its middle column room for a
      * brush's everyday settings; version 3 packs its palettes edge to edge, each about as tall as
-     * what it shows.
+     * what it shows; version 4 closes the brush sizes and gives the brush tiles their height.
      */
-    const val VERSION = 3
+    const val VERSION = 4
+
+    /** The newest version that replaces the layout; later ones change only their own part of it. */
+    private const val WHOLE_LAYOUT_VERSION = 3
 
     /**
      * [backup] brought up to [VERSION], once. A workspace from before any move (version 0) moves
      * to [workspace], keeping its own layout as [previousName] when [hadOwnLayout]. Later on, only
-     * an install still in [workspace] ([inDefault]) gets the newer version of it: a workspace the
-     * user switched to stays. Null when there is nothing to do.
+     * an install still in [workspace] ([inDefault]) gets the newer version of it, keeping the sizes
+     * the user gave its palettes where only a part changed: a workspace the user switched to stays. Null when there is nothing to do.
      */
     fun upgrade(backup: PanelWorkspaceBackup, inDefault: Boolean, hadOwnLayout: Boolean, previousName: String,
                 settings: AppSettings): PanelWorkspaceBackup? = when {
         backup.defaultWorkspaceVersion >= VERSION -> null
-        backup.defaultWorkspaceVersion == 0 || inDefault ->
+        backup.defaultWorkspaceVersion == 0 || inDefault && backup.defaultWorkspaceVersion < WHOLE_LAYOUT_VERSION ->
             adopt(backup, hadOwnLayout = hadOwnLayout && !inDefault, previousName, settings).copy(defaultWorkspaceVersion = VERSION)
+        inDefault -> backup.copy(defaultWorkspaceVersion = VERSION, layout = BuiltInWorkspaces.withoutSizes(backup.layout),
+            orientationLayouts = backup.orientationLayouts.mapValues { (_, saved) -> saved.copy(layout = BuiltInWorkspaces.withoutSizes(saved.layout)) })
         else -> backup.copy(defaultWorkspaceVersion = VERSION)
     }
 
