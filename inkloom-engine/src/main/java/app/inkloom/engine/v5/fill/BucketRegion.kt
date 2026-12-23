@@ -26,6 +26,11 @@ object BucketRegion {
          * It never goes on into fillable pixels beyond a thin line.
          */
         val underLinePixels: Int = 0,
+        /**
+         * Fewer tiny misses: the area also runs this far into the partly covered pixels where lines
+         * draw together (the tip of a wedge), which the tolerance alone leaves out. 0: off.
+         */
+        val tipPixels: Int = 0,
     )
 
     /** The pixels the fill covers, or null when the touched pixel is not one it can fill. */
@@ -42,6 +47,7 @@ object BucketRegion {
             options.closeGapPixels <= 0 -> flood(fillable, width, height, seed)
             else -> closedArea(fillable, width, height, seed, options.closeGapPixels.coerceAtMost(EncloseFill.MAX_PIXELS), options.narrowAreas)
         }
+        intoTips(region, pixels, fillable, width, height, target, tolerance, options.tipPixels)
         underLines(region, fillable, width, height, options.underLinePixels.coerceIn(0, EncloseFill.MAX_PIXELS))
         scale(region, pixels, width, height, options.areaScalingPixels.coerceIn(-EncloseFill.MAX_PIXELS, EncloseFill.MAX_PIXELS), options.shape)
         return region
@@ -53,6 +59,17 @@ object BucketRegion {
         if (target ushr 24 == 0) return alpha
         return max(alpha, max(abs(((pixel shr 16) and 0xff) - ((target shr 16) and 0xff)),
             max(abs(((pixel shr 8) and 0xff) - ((target shr 8) and 0xff)), abs((pixel and 0xff) - (target and 0xff)))))
+    }
+
+    /** The largest difference [Options.tipPixels] still enters: short of a solid line, further from the tolerance for transparency. */
+    internal fun tipLimit(target: Int, tolerance: Int): Int =
+        if (target ushr 24 == 0) maxOf(tolerance, 229) else tolerance + (255 - tolerance) / 3
+
+    internal fun intoTips(region: BooleanArray, pixels: IntArray, fillable: BooleanArray, width: Int, height: Int, target: Int, tolerance: Int, steps: Int) {
+        if (steps <= 0) return
+        val limit = tipLimit(target, tolerance)
+        MaskGrowth.grow(region, width, height, steps.coerceAtMost(EncloseFill.MAX_PIXELS),
+            allowed = BooleanArray(pixels.size) { !fillable[it] && difference(pixels[it], target) <= limit })
     }
 
     /** How dark a pixel reads over nothing: opacity times darkness, so a line's centre is its peak. */
@@ -85,7 +102,19 @@ object BucketRegion {
      * no area reached (tips thinner than the gap) join the fill when they touch only the seed's area.
      */
     private fun closedArea(fillable: BooleanArray, width: Int, height: Int, seed: Int, gap: Int, narrowAreas: Boolean): BooleanArray {
+        val owner = closedAreas(fillable, width, height, gap)
         val count = fillable.size
+        val own = owner[seed].takeIf { it >= 0 }
+        val region = if (own == null) flood(BooleanArray(count) { fillable[it] && owner[it] < 0 }, width, height, seed)
+            else BooleanArray(count) { owner[it] == own }
+        if (own != null && narrowAreas) addNarrowAreas(region, fillable, owner, own, width, height)
+        return region
+    }
+
+    /** The area each fillable pixel belongs to with gaps up to [gap] closed, or -1 where none reaches; 0 closes nothing. */
+    internal fun closedAreas(fillable: BooleanArray, width: Int, height: Int, gap: Int): IntArray {
+        val count = fillable.size
+        if (gap <= 0) return IntArray(count) { -1 }.also { label(fillable, width, height, it) }
         val radius = (gap + 1) / 2
         val blocked = BooleanArray(count) { !fillable[it] }.also { MaskGrowth.grow(it, width, height, radius) }
         val owner = IntArray(count) { -1 }
@@ -106,11 +135,7 @@ object BucketRegion {
             }
             frontier = next
         }
-        val own = owner[seed].takeIf { it >= 0 }
-        val region = if (own == null) flood(BooleanArray(count) { fillable[it] && owner[it] < 0 }, width, height, seed)
-            else BooleanArray(count) { owner[it] == own }
-        if (own != null && narrowAreas) addNarrowAreas(region, fillable, owner, own, width, height)
-        return region
+        return owner
     }
 
     private fun addNarrowAreas(region: BooleanArray, fillable: BooleanArray, owner: IntArray, own: Int, width: Int, height: Int) {
@@ -163,7 +188,7 @@ object BucketRegion {
     }
 
     /** Area scaling: grows (or, negative, shrinks) [region] by [pixels] in [shape]. */
-    private fun scale(region: BooleanArray, pixels: IntArray, width: Int, height: Int, amount: Int, shape: FillExpansionShape) {
+    internal fun scale(region: BooleanArray, pixels: IntArray, width: Int, height: Int, amount: Int, shape: FillExpansionShape) {
         if (amount == 0) return
         if (amount < 0) {
             val outside = BooleanArray(region.size) { !region[it] }

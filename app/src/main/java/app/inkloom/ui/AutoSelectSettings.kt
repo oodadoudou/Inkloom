@@ -26,7 +26,6 @@ internal fun autoSelectSettings(input: ToolSettingsInput, shape: SelectionShape)
     val vectorLabel = language.text("Fill up to vector path", "填充到矢量路径")
     if (shape == SelectionShape.MAGIC_WAND) {
         if (gap > 0f && s.selectionContiguous) rows += switchSetting("select.narrow", language.text("Fill narrow areas", "填充狭窄区域"), e.narrowAreas) { set(e.copy(narrowAreas = it)) }
-        rows += pixelSetting("select.areaScaling", language.text("Area scaling", "区域缩放"), e.areaScalingPixels, -64f..64f) { set(e.copy(areaScalingPixels = it)) }
         if (e.areaScalingPixels != 0f) {
             val modes = FillExpansionShape.entries
             rows += choiceSetting("select.scalingMode", language.text("Scaling mode", "缩放模式"), modes.map {

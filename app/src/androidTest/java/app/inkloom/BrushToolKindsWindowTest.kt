@@ -157,7 +157,7 @@ class BrushToolKindsWindowTest {
 
     @Test fun aRailSavedBeforeTheSplitGetsTheNewToolsWherePenWas() {
         openNote()
-        val order = listOf("Pen", "Pencil", "Brush", "Airbrush", "Decoration", "Marker", "Eraser", "Select")
+        val order = listOf("Pen", "Pencil", "Brush", "Airbrush", "Decoration", "Marker", "Eraser", "Marquee")
         // The toolbox is a grid: its reading order is row by row, left to right in a row.
         val places = order.map { rail(it).fetchSemanticsNode().boundsInRoot.let { b -> b.top to b.left } }
         assertEquals("rail order $order", places.sortedWith(compareBy({ it.first }, { it.second })), places)

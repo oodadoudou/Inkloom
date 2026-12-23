@@ -40,7 +40,7 @@ class ToolRailWindowTest {
     @Test fun verticalRailExposesEveryToolAndActivatesPaintBucket() {
         compose.onNodeWithText("New Note").performClick()
         compose.onNodeWithText("Create").performClick()
-        listOf("Pen", "Pencil", "Brush", "Airbrush", "Decoration", "Marker", "Eraser", "Select", "Magic wand", "Eyedropper", "Paint bucket",
+        listOf("Pen", "Pencil", "Brush", "Airbrush", "Decoration", "Marker", "Eraser", "Marquee", "Lasso", "Magic wand", "Selection pen", "Eyedropper", "Paint bucket",
             "Gradient", "Blend", "Clone stamp", "Liquify", "Correct line", "Shape", "Text", "Note",
             "Link", "Image", "Laser pointer").forEach { label ->
             compose.onNodeWithContentDescription(label).assertExists()
@@ -76,7 +76,7 @@ class ToolRailWindowTest {
         compose.onNodeWithContentDescription("Magic wand").performClick()
         compose.waitUntil(5_000) { canvas().tool == EditorTool.SELECT && store.load().selectionShape == app.inkloom.settings.SelectionShape.MAGIC_WAND }
         compose.onNodeWithTag(app.inkloom.ui.ContextBarToolTag).assertTextContains("Magic wand")
-        compose.onNodeWithContentDescription("Select").performClick()
+        compose.onNodeWithContentDescription("Lasso").performClick()
         compose.waitUntil(5_000) { store.load().selectionShape == app.inkloom.settings.SelectionShape.FREEFORM }
         compose.onNodeWithContentDescription("Clone stamp").performClick()
         compose.waitUntil(5_000) { canvas().tool == EditorTool.SMUDGE && store.load().persistentBrushPresetId == "system-blend-copy-stamp" }

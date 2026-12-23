@@ -90,9 +90,12 @@ class PixelTileTransactionRecord constructor(
 ) : AutoCloseable {
     private var retainedDeltas: List<PixelTileDelta> = deltas
     val changedTileCount: Int = deltas.size
-    val retainedByteSize: Long = deltas.sumOf { delta ->
-        delta.pixelCapacity.toLong() * delta.bytesPerPixel *
-            ((if (delta.before == null) 0 else 1) + (if (delta.after == null) 0 else 1))
+    /** Tiles that share their pixels count once: a page-wide fill of one colour holds one tile of it. */
+    val retainedByteSize: Long = java.util.IdentityHashMap<TilePixels, Unit>().let { counted ->
+        deltas.sumOf { delta ->
+            listOfNotNull(delta.before, delta.after).count { counted.put(it.tile, Unit) == null } *
+                (delta.pixelCapacity.toLong() * delta.bytesPerPixel)
+        }
     }
     val deltaInfo: List<PixelTileDeltaInfo> = deltas.map(PixelTileDelta::info)
 
@@ -556,13 +559,14 @@ class PixelTileSurface(
             requireActive(transaction)
             val deltas = transaction.workingTiles.mapNotNull { (key, working) ->
                 val before = working.before
-                if (before != null && before.pixels.contentEquals(working.pixels)) return@mapNotNull null
+                // Pixels that left memory are not read back only to find a tile written whole unchanged.
+                if (before != null && (!working.overwritten || before.tile.isResident) && before.pixels.contentEquals(working.pixels)) return@mapNotNull null
 
-                val nonTransparent = working.pixels.nonTransparentPixelCount()
+                val nonTransparent = working.shared?.nonTransparentPixelCount ?: working.pixels.nonTransparentPixelCount()
                 if (before == null && nonTransparent == 0) return@mapNotNull null
                 val after = if (nonTransparent == 0) null else PixelTileGeneration(
                     id = generationIds.incrementAndGet(),
-                    pixels = working.pixels,
+                    tile = working.shared ?: TilePixels(working.pixels, nonTransparent),
                     nonTransparentPixelCount = nonTransparent,
                 )
                 PixelTileDelta(
@@ -939,6 +943,10 @@ data class WorkingPixelTile(
     /** The reused preview copy of [pixels], and the tile-local area written since it was last refreshed. */
     var previewBuffer: PixelTileBuffer? = null,
     var previewDirtyRect: PixelRect? = null,
+    /** Set when [pixels] are these published ones, shared with other tiles: they are copied before anything writes to them. */
+    val shared: TilePixels? = null,
+    /** Every pixel is written anew: [pixels] did not start as a copy of [before]'s. */
+    val overwritten: Boolean = false,
 ) {
     /** [previewBuffer] brought up to date: a full copy the first time, then only [previewDirtyRect]. */
     fun refreshedPreviewBuffer(tileSize: Int): PixelTileBuffer {
@@ -970,7 +978,7 @@ class PixelTileWriteTransaction constructor(
 
     val touchedTileCount: Int get() = workingTiles.size
     val workingByteSize: Long
-        get() = workingTiles.size.toLong() * surface.tileSize * surface.tileSize * surface.pixelFormat.bytesPerPixel
+        get() = workingTiles.values.count { it.shared == null }.toLong() * surface.tileSize * surface.tileSize * surface.pixelFormat.bytesPerPixel
 
     /** Freezes this gesture-local transaction and transfers ownership of its RGBA8 tile arrays. */
     fun freezeRgba8WorkingTiles(): List<FrozenRgba8Tile> {
@@ -980,7 +988,7 @@ class PixelTileWriteTransaction constructor(
             FrozenRgba8Tile(
                 key = key,
                 dirtyRect = working.dirtyRect ?: surface.fullTileRect(),
-                pixels = (working.pixels as Argb8888TileBuffer).values,
+                pixels = (working.pixels as Argb8888TileBuffer).values.let { if (working.shared == null) it else it.copyOf() },
                 nonTransparentPixelCount = working.cachedPreviewGeneration?.nonTransparentPixelCount
                     ?: working.pixels.nonTransparentPixelCount(),
             )
@@ -1176,6 +1184,24 @@ class PixelTileWriteTransaction constructor(
         }
     }
 
+    /** [editTile] for a tile whose every pixel is made anew: it starts empty, and what was there is not read. */
+    fun overwriteTile(key: PixelTileKey, dirtyLocalRect: PixelRect, block: (pixels: IntArray, rowStride: Int) -> Unit) {
+        startOver(key)
+        editTile(key, dirtyLocalRect, block)
+    }
+
+    fun overwriteTileF16(key: PixelTileKey, dirtyLocalRect: PixelRect, block: (pixels: LongArray, rowStride: Int) -> Unit) {
+        startOver(key)
+        editTileF16(key, dirtyLocalRect, block)
+    }
+
+    private fun startOver(key: PixelTileKey) {
+        requireActive()
+        clippedToTile(key, surface.fullTileRect())
+        workingTiles[key] = WorkingPixelTile(before = workingTiles[key]?.before ?: surface.publishedTile(key),
+            pixels = emptyPixelTileBuffer(surface.pixelFormat, surface.tileSize * surface.tileSize), overwritten = true)
+    }
+
     /**
      * [editTile] for several tiles as one step. With [together] [block] may run for several tiles
      * at the same time, each tile on one thread, so it may write only to the tile it is given.
@@ -1262,12 +1288,30 @@ class PixelTileWriteTransaction constructor(
         cachedPreview = null
     }
 
-    private fun writableTile(key: PixelTileKey): WorkingPixelTile = workingTiles.getOrPut(key) {
+    /**
+     * Makes [pixels] the whole of the tile at [key], without a copy: any number of tiles may hold
+     * the same ones, so an area of one colour takes no more memory than one tile of it.
+     */
+    fun setSharedTile(key: PixelTileKey, pixels: TilePixels) {
+        requireActive()
+        require(pixels.format == surface.pixelFormat && pixels.pixelCount == surface.tileSize * surface.tileSize) { "Shared tile has another shape" }
+        val rect = clippedToTile(key, surface.fullTileRect())
+        val before = workingTiles[key]?.before ?: surface.publishedTile(key)
+        val tile = WorkingPixelTile(before = before, pixels = pixels.buffer, shared = pixels)
+        workingTiles[key] = tile
+        markDirty(tile, rect)
+    }
+
+    private fun writableTile(key: PixelTileKey): WorkingPixelTile {
+        val existing = workingTiles[key]
+        if (existing != null && existing.shared == null) return existing
+        if (existing != null) return WorkingPixelTile(before = existing.before, pixels = existing.pixels.copyBuffer(),
+            dirtyRect = existing.dirtyRect).also { workingTiles[key] = it }
         val before = surface.publishedTile(key)
-        WorkingPixelTile(
+        return WorkingPixelTile(
             before = before,
             pixels = before?.pixels?.copyBuffer() ?: emptyPixelTileBuffer(surface.pixelFormat, surface.tileSize * surface.tileSize),
-        )
+        ).also { workingTiles[key] = it }
     }
 
     private fun markDirty(tile: WorkingPixelTile, rect: PixelRect) {

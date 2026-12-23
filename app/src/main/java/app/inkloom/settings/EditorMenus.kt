@@ -53,7 +53,7 @@ object EditorMenus {
                 commands(C.SAVE_DUPLICATE, C.SAVE_AS, C.REVERT, "-", C.EXPORT_PDF) +
                 (if (notebook) commands(C.EXPORT_PAGE, C.EXPORT_PAGES) else emptyList()) +
                 commands(C.EXPORT_BUNDLE, "-", C.IMPORT_SVG, C.EXPORT_SVG)),
-            EditorMenu("Edit", "编辑", commands("UNDO", "REDO", "-", "CUT_SELECTION", "COPY_SELECTION", "PASTE_SELECTION", "DELETE_SELECTION", "-",
+            EditorMenu("Edit", "编辑", commands("UNDO", "REDO", "-", "CUT_SELECTION", "COPY_SELECTION", "PASTE_SELECTION", C.PASTE_KEEPING_SELECTION, "DELETE_SELECTION", "-",
                 C.FILL_SELECTION, C.ADVANCED_FILL, C.TRANSFORM, C.FREE_TRANSFORM, "-", C.TRANSPARENT_COLOR, C.SWAP_COLORS, "-") +
                 MenuEntry.Host(MenuHostAction.CLEAR_HISTORY) + commands(C.AUTO_ACTIONS)),
             EditorMenu("Image", "图像", commands(C.CANVAS_SIZE, C.INFINITE_CANVAS, C.CANVAS_ORIENTATION, "-", C.ROTATE_CANVAS_CLOCKWISE,
@@ -63,7 +63,7 @@ object EditorMenus {
                 C.LOCK_TRANSPARENT, C.REFERENCE_LAYER, C.DRAFT_LAYER, "-", "MERGE_LAYER_DOWN", C.MERGE_SELECTED, C.MERGE_VISIBLE,
                 C.MERGE_VISIBLE_COPY, C.FLATTEN, C.RASTERIZE, C.TRANSFER_TO_LOWER, "-", C.LAYER_COMPS, C.DELETE_EMPTY_LAYERS, C.DELETE_HIDDEN_LAYERS)),
             EditorMenu("Select", "选择", commands("SELECT_ALL", "DESELECT", C.RESELECT, C.INVERT_SELECTION, "-", C.EXPAND_SELECTION,
-                C.SHRINK_SELECTION, C.FEATHER_SELECTION, C.COLOR_RANGE, "-", C.QUICK_MASK, C.SELECTION_FROM_LAYER, C.TO_SELECTION_LAYER,
+                C.SHRINK_SELECTION, C.EXPAND_SELECTION_1, C.SHRINK_SELECTION_1, C.FEATHER_SELECTION, C.COLOR_RANGE, "-", C.QUICK_MASK, C.SELECTION_FROM_LAYER, C.TO_SELECTION_LAYER,
                 C.SELECTION_LAYER_TO_SELECTION, C.CLEAR_OUTSIDE, "-", C.SELECTION_BORDER, C.SELECTION_LAUNCHER)),
             EditorMenu("Ruler", "尺子", C.rulerFrameCommands.map { MenuEntry.Command(it.id) } + separator +
                 commands(C.SNAP_TO_RULER, C.SNAP_TO_SPECIAL_RULER, C.TOGGLE_SPECIAL_RULER_SNAP)),

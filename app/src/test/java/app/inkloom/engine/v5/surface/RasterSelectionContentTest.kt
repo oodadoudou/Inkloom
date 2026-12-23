@@ -294,4 +294,49 @@ class RasterSelectionContentTest {
         assertTrue(edit.dirtyBounds.left <= 180 && edit.dirtyBounds.right >= 220)
         edit.record.close()
     }
+
+    @Test fun aPageWideFillHoldsOneTileOfItsColourAndUndoes() {
+        val pixels = PixelTileSurface(1024, 1024, tileSize = 128)
+        pixels.beginWrite("line").run { setPixel(200, 200, 0xFF0000FF.toInt()); commit().close() }
+        val before = pixels.snapshot()
+        val page = MaskTileSurface(1024, 1024, tileSize = 128)
+        page.beginWrite("whole page").use { it.fill(255); it.commit().close() }
+
+        val edit = requireNotNull(RasterSelectionContent.fill(pixels, page.snapshot(), 0xFF336699.toInt(), 1f))
+
+        val filled = pixels.snapshot()
+        assertEquals(64, edit.record.changedTileCount)
+        assertEquals(1, filled.tileKeys.map { System.identityHashCode(filled.tilePixelsAt(it)) }.distinct().size)
+        assertEquals("the filled tile and the one it replaced", 2L * 128 * 128 * 4, edit.record.retainedByteSize)
+        for (at in listOf(0, 200, 640, 1023)) assertEquals(0xFF336699.toInt(), filled.pixelAt(at, at))
+
+        // A stroke over it changes its own tile only.
+        pixels.beginWrite("stroke").run { setPixel(700, 700, 0xFFFF0000.toInt()); commit().close() }
+        assertEquals(0xFFFF0000.toInt(), pixels.pixelAt(700, 700))
+        assertEquals(0xFF336699.toInt(), pixels.pixelAt(700 - 128, 700))
+        assertEquals(0xFF336699.toInt(), filled.pixelAt(700, 700))
+
+        val other = PixelTileSurface(1024, 1024, tileSize = 128)
+        other.beginWrite("line").run { setPixel(200, 200, 0xFF0000FF.toInt()); commit().close() }
+        val soft = requireNotNull(RasterSelectionContent.fill(other, page.snapshot(), 0xFF000000.toInt(), .5f))
+        assertEquals(127, other.pixelAt(900, 900) ushr 24)
+        assertEquals("the line shows through", 255, other.pixelAt(200, 200) ushr 24)
+        assertTrue(other.pixelAt(200, 200) and 0xff in 1..254)
+        other.apply(soft.record, PixelTileSurface.HistoryDirection.UNDO)
+        assertEquals(before.pixelAt(200, 200), other.pixelAt(200, 200))
+        assertEquals(1, other.tileCount)
+        soft.record.close(); edit.record.close()
+    }
+
+    @Test fun aPageWideFillWithLockedTransparencyColoursOnlyWhatIsPainted() {
+        val pixels = PixelTileSurface(512, 512, tileSize = 128)
+        pixels.beginWrite("dot").run { setPixel(200, 200, 0xFF0000FF.toInt()); commit().close() }
+        val page = MaskTileSurface(512, 512, tileSize = 128)
+        page.beginWrite("whole page").use { it.fill(255); it.commit().close() }
+        val edit = requireNotNull(RasterSelectionContent.fill(pixels, page.snapshot(), 0xFFFF0000.toInt(), 1f, preserveAlpha = true))
+        assertEquals(0xFFFF0000.toInt(), pixels.pixelAt(200, 200))
+        assertEquals(0, pixels.pixelAt(201, 200))
+        assertEquals(1, pixels.tileCount)
+        edit.record.close()
+    }
 }

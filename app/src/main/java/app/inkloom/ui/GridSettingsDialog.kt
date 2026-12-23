@@ -72,6 +72,11 @@ internal fun GridNumberField(
     val scale = if (length) DisplayUnits.lengthScale() else 1f
     val wholeShown = whole && scale == 1f
     var text by remember(label, scale) { mutableStateOf(format(value * scale, wholeShown)) }
+    // A value changed elsewhere, as by a bar over the field, shows here too; what is being typed stays as typed.
+    androidx.compose.runtime.LaunchedEffect(value) {
+        val typed = text.toFloatOrNull()?.div(scale)
+        if (typed == null || kotlin.math.abs(typed - value) > (if (whole) .5f else .05f)) text = format(value * scale, wholeShown)
+    }
     StudioOutlinedTextField(text, { next ->
         text = next.filterIndexed { i, c -> c.isDigit() || (!wholeShown && c == '.') || (signed && c == '-' && i == 0) }.take(8)
         text.toFloatOrNull()?.let { it / scale }?.let { if (whole) kotlin.math.round(it) else it }?.takeIf { it.isFinite() && it in range }?.let(onValue)

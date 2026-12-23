@@ -25,6 +25,7 @@ import app.inkloom.engine.v5.tools.SelectionInterpolation
 import app.inkloom.settings.FigureInputTool
 import app.inkloom.settings.PolylineCurve
 import app.inkloom.settings.ReferenceTarget
+import app.inkloom.settings.RegionSampling
 import app.inkloom.settings.SelectionFilter
 import app.inkloom.settings.SelectionMode
 import app.inkloom.settings.SelectionShape
@@ -46,15 +47,15 @@ internal fun selectionToolSettings(input: ToolSettingsInput): List<ToolSetting> 
     val language = input.language
     val shape = s.selectionShape
     val result = mutableListOf<ToolSetting>()
-    if (shape != SelectionShape.OBJECT) result += selectionModeSetting(s.selectionMode, language, input.onSelectionMode) else result += objectToolSettings(input)
+    if (shape != SelectionShape.OBJECT) result += selectionModeSetting(shownSelectionMode(shape, s.selectionMode), selectionModes(shape), language, input.onSelectionMode) else result += objectToolSettings(input)
     if (shape == SelectionShape.SMART_BORDER) result += percentSetting(Ids.SELECT_TOLERANCE, language.text("Detail", "细节"), s.selectionThreshold, 0f..1f) {
         input.change { copy(selectionThreshold = it) }
     }
     if (shape == SelectionShape.MAGIC_WAND) result += magicWandSamplingSettings(input)
     if (shape == SelectionShape.BRUSH) result += selectionPenSettings(input)
-    if (shape == SelectionShape.FREEFORM) result += choiceSetting("select.lassoInput", language.text("Lasso", "套索"),
-        listOf(language.text("Single stroke", "单笔"), language.text("Multiple input", "多次输入")), if (s.lassoMultipleInput) 1 else 0) {
-        input.change { copy(lassoMultipleInput = it == 1) }
+    if (shape == SelectionShape.FREEFORM || shape == SelectionShape.POLYLINE) result += lassoSettings(input)
+    if (shape == SelectionShape.RECTANGLE || shape == SelectionShape.ELLIPSE) input.idleTransform?.let { transform ->
+        result += transformSettings(input, transform).map(ToolSetting::alwaysShown)
     }
     if (shape == SelectionShape.FREEFORM) result += lassoMagnetSettings(LassoMagnets.selectionTool(input.settings), input)
     // Correction for the lasso and the selection pen.
@@ -83,8 +84,8 @@ internal fun selectionToolSettings(input: ToolSettingsInput): List<ToolSetting> 
             SelectionFilter.CURRENT_COLOR -> language.text("Current color", "当前颜色")
         }
     }, filters.indexOf(s.selectionFilter)) { input.change { copy(selectionFilter = filters[it]) } }
-    // Pixel art always moves selections by whole pixels.
-    if (input.pixelSizes) return result
+    // Pixel art always moves selections by whole pixels; the marquee's transform rows have the method already.
+    if (input.pixelSizes || (input.idleTransform != null && (shape == SelectionShape.RECTANGLE || shape == SelectionShape.ELLIPSE))) return result
     val methods = SelectionInterpolation.entries
     result += choiceSetting("select.interpolation", language.text("Interpolation", "插值"), methods.map { interpolationLabel(it, language) },
         methods.indexOf(s.selectionInterpolation)) { input.change { copy(selectionInterpolation = methods[it]) } }
@@ -122,6 +123,36 @@ private fun selectionPenSettings(input: ToolSettingsInput): List<ToolSetting> {
     return rows
 }
 
+/** The lassos': OK and Cancel for an outline left open, edge smoothing, and selecting only the areas the outline encloses. */
+private fun lassoSettings(input: ToolSettingsInput): List<ToolSetting> {
+    val s = input.settings
+    val language = input.language
+    val extras = app.inkloom.settings.CanvasPreferences.decode(s.canvasPreferences).autoSelect
+    fun set(next: app.inkloom.settings.AutoSelectExtras) = input.change {
+        copy(canvasPreferences = app.inkloom.settings.CanvasPreferences.decode(canvasPreferences).copy(autoSelect = next).encode())
+    }
+    val rows = mutableListOf<ToolSetting>()
+    if (s.selectionShape == SelectionShape.POLYLINE || s.lassoMultipleInput) rows += commandSetting("lasso.finish", listOf(
+        language.text("OK", "确定") to { input.onSelectionContour(true) },
+        language.text("Cancel", "取消") to { input.onSelectionContour(false) }), enabled = input.selectionContourOpen)
+    // The drawn areas are taken whole: their edges have nothing to smooth.
+    rows += switchSetting("lasso.antiAlias", language.text("Anti-aliasing", "消除锯齿"), extras.lassoAntiAlias) { set(extras.copy(lassoAntiAlias = it)) }
+    rows += switchSetting("lasso.enclosed", language.text("Select enclosed areas", "选择闭合区域"), extras.lassoEnclosed) { set(extras.copy(lassoEnclosed = it)) }
+    if (extras.lassoEnclosed) rows += regionSamplingSettings(RegionSamplingState(extras.lassoSampling, extras.lassoTransparencyTolerance,
+        extras.lassoColorTolerance, extras.lassoGapPixels, s.autoSelectReferenceTarget, antiAlias = false),
+        RegionSamplingIds("lasso.tolerance", "lasso.gap", "lasso"), language,
+        onSampling = { set(extras.copy(lassoSampling = it)) },
+        onTransparencyTolerance = { set(extras.copy(lassoTransparencyTolerance = it)) },
+        onColorTolerance = { set(extras.copy(lassoColorTolerance = it)) },
+        onLeakPrevention = { set(extras.copy(lassoGapPixels = it)) },
+        onReference = { input.change { copy(autoSelectReferenceTarget = it) } },
+        onAntiAlias = null, modes = RegionSampling.LASSO,
+        selection = RegionSelectionOptions(extras.lassoFewerMisses, { set(extras.copy(lassoFewerMisses = it)) },
+            extras.lassoExpandPixels, 0f..64f, { set(extras.copy(lassoExpandPixels = it)) },
+            extras.lassoIgnoreSelected, { set(extras.copy(lassoIgnoreSelected = it)) }))
+    return rows.map(ToolSetting::alwaysShown)
+}
+
 /** The magic wand's sampling, as the bucket's (the reference app's options). */
 private fun magicWandSamplingSettings(input: ToolSettingsInput): List<ToolSetting> {
     val s = input.settings
@@ -129,16 +160,23 @@ private fun magicWandSamplingSettings(input: ToolSettingsInput): List<ToolSettin
     fun setExtras(next: app.inkloom.settings.AutoSelectExtras) = input.change {
         copy(canvasPreferences = app.inkloom.settings.CanvasPreferences.decode(canvasPreferences).copy(autoSelect = next).encode())
     }
-    return regionSamplingSettings(RegionSamplingState(RegionSampling.of(s.selectionEnclosedTransparent, s.selectionContiguous),
+    return regionSamplingSettings(RegionSamplingState(RegionSampling.of(s.selectionEnclosedTransparent, s.selectionContiguous,
+        extras.softLines, extras.drawnArea),
         s.selectionTransparencyTolerance, s.selectionThreshold, extras.closeGap(s.selectionCloseGapLevel), s.autoSelectReferenceTarget, extras.antiAlias),
         RegionSamplingIds(Ids.SELECT_TOLERANCE, Ids.SELECT_GAP, "select"), input.language,
-        onSampling = { mode -> input.change { copy(selectionEnclosedTransparent = mode == RegionSampling.ENCLOSED_TRANSPARENT,
-            selectionContiguous = mode != RegionSampling.ALL_COLORS) } },
+        onSampling = { mode -> input.change { copy(selectionEnclosedTransparent = mode.byTransparency && mode != RegionSampling.DRAWN,
+            selectionContiguous = mode != RegionSampling.ALL_COLORS,
+            canvasPreferences = app.inkloom.settings.CanvasPreferences.decode(canvasPreferences).copy(autoSelect = extras.copy(
+                softLines = mode == RegionSampling.SOFT_TRANSPARENT, drawnArea = mode == RegionSampling.DRAWN)).encode()) } },
         onTransparencyTolerance = { input.change { copy(selectionTransparencyTolerance = it) } },
         onColorTolerance = { input.change { copy(selectionThreshold = it) } },
         onLeakPrevention = { setExtras(extras.copy(closeGapPixels = it)) },
         onReference = { input.change { copy(autoSelectReferenceTarget = it) } },
-        onAntiAlias = { setExtras(extras.copy(antiAlias = it)) })
+        onAntiAlias = { setExtras(extras.copy(antiAlias = it)) },
+        modes = RegionSampling.entries,
+        selection = RegionSelectionOptions(extras.fewerMisses, { setExtras(extras.copy(fewerMisses = it)) },
+            extras.areaScalingPixels, -64f..64f, { setExtras(extras.copy(areaScalingPixels = it)) },
+            extras.ignoreSelected, { setExtras(extras.copy(ignoreSelected = it)) })).map(ToolSetting::alwaysShown)
 }
 
 internal fun referenceTargetLabel(target: ReferenceTarget, language: UiLanguage): String = when (target) {
@@ -156,18 +194,25 @@ internal fun selectionModeLabel(mode: SelectionMode, language: UiLanguage): Stri
     SelectionMode.INTERSECT -> language.text("Intersect with selection", "与选区交叉")
 }
 
-/** New / add / subtract / intersect as one row of four pictures, as the Selection mode. */
-private fun selectionModeSetting(mode: SelectionMode, language: UiLanguage, onMode: (SelectionMode) -> Unit): ToolSetting =
+/** What a sub tool can do with the selection there is: each tap of the magic wand adds an area or takes one away. */
+internal fun selectionModes(shape: SelectionShape): List<SelectionMode> =
+    if (shape == SelectionShape.MAGIC_WAND) listOf(SelectionMode.ADD, SelectionMode.SUBTRACT) else SelectionMode.entries
+
+/** The mode a sub tool works in when [mode] is set: one it does not have is Add. */
+internal fun shownSelectionMode(shape: SelectionShape, mode: SelectionMode): SelectionMode = if (mode in selectionModes(shape)) mode else SelectionMode.ADD
+
+/** The [modes] as one row of pictures, as the Selection mode. */
+private fun selectionModeSetting(mode: SelectionMode, modes: List<SelectionMode>, language: UiLanguage, onMode: (SelectionMode) -> Unit): ToolSetting =
     ToolSetting(Ids.SELECT_MODE, language.text("Selection mode", "选区模式"),
-        compact = { SelectionModeButtons(mode, language, onMode, Modifier.width(ContextBarValueWidth), 36.dp) }) { modifier ->
-        SelectionModeButtons(mode, language, onMode, modifier.fillMaxWidth(), 32.dp)
+        compact = { SelectionModeButtons(mode, modes, language, onMode, Modifier.width(ContextBarValueWidth), 36.dp) }, always = true) { modifier ->
+        SelectionModeButtons(mode, modes, language, onMode, modifier.fillMaxWidth(), 32.dp)
     }
 
 @Composable
-private fun SelectionModeButtons(mode: SelectionMode, language: UiLanguage, onMode: (SelectionMode) -> Unit, modifier: Modifier, height: Dp) {
+private fun SelectionModeButtons(mode: SelectionMode, modes: List<SelectionMode>, language: UiLanguage, onMode: (SelectionMode) -> Unit, modifier: Modifier, height: Dp) {
     val shape = RoundedCornerShape(8.dp)
     Row(modifier.height(height).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        SelectionMode.entries.forEach { option ->
+        modes.forEach { option ->
             val selected = option == mode
             val name = selectionModeLabel(option, language)
             Box(Modifier.weight(1f).height(height).clip(shape).background(if (selected) SageContainer else Field)

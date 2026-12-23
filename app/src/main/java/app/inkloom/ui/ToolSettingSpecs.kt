@@ -74,6 +74,11 @@ internal class ToolSettingsInput(
     val onEffectLines: (String, app.inkloom.document.LayerGenerator.EffectLines) -> Unit = { _, _ -> },
     /** An open transform: its settings replace the tool's until OK or Cancel. */
     val transform: TransformSettingsInput? = null,
+    /** The transform the marquee's panel offers before one is open: picking a mode opens it. */
+    val idleTransform: TransformSettingsInput? = null,
+    /** The lasso or polyline has an outline waiting to be closed: OK (true) or Cancel (false). */
+    val selectionContourOpen: Boolean = false,
+    val onSelectionContour: (Boolean) -> Unit = {},
 ) {
     val selectedText: app.inkloom.document.PageElement.Text? get() = selectedElement as? app.inkloom.document.PageElement.Text
     val onSelectedText: (app.inkloom.document.PageElement.Text) -> Unit get() = onSelectedElement
@@ -292,19 +297,19 @@ internal fun colorSetting(id: String, label: String, color: Int, language: UiLan
     }
 
 /** Commands that act once (finish, delete, divide), as small boxed buttons; always shown. */
-internal fun commandSetting(id: String, commands: List<Pair<String, () -> Unit>>): ToolSetting =
+internal fun commandSetting(id: String, commands: List<Pair<String, () -> Unit>>, enabled: Boolean = true): ToolSetting =
     ToolSetting(id, commands.joinToString(" · ") { it.first }, pinnable = false) { modifier ->
         Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            commands.forEach { (label, run) -> CommandChip(label, run, Modifier.weight(1f)) }
+            commands.forEach { (label, run) -> CommandChip(label, run, Modifier.weight(1f), enabled) }
         }
     }
 
 @androidx.compose.runtime.Composable
-private fun CommandChip(label: String, onClick: () -> Unit, modifier: Modifier) {
+private fun CommandChip(label: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean) {
     val shape = RoundedCornerShape(8.dp)
     Box(modifier.height(32.dp).clip(shape).background(app.inkloom.ui.theme.Field).border(1.dp, OutlineSoft, shape)
-        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = Ink, fontSize = 12.sp, maxLines = 1)
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = if (enabled) Ink else app.inkloom.ui.theme.MutedInk.copy(alpha = .5f), fontSize = 12.sp, maxLines = 1)
     }
 }
 

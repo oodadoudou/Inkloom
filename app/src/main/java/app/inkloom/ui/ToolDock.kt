@@ -778,9 +778,41 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
     }
 }
 
+/** One button of the tool palette; an entry may stand for several (the selection tools, blend with the clone stamp). */
+internal data class ToolPaletteItem(val entry: ToolPaletteEntry, val selection: SelectionToolGroup? = null, val clone: Boolean = false)
+
+/** The buttons [entry] stands for, each of which takes a place of its own in the toolbox's grid. */
+internal fun toolPaletteItems(entry: ToolPaletteEntry, brushes: List<ImportedBrush>): List<ToolPaletteItem> = when ((entry as? ToolPaletteEntry.Tool)?.tool) {
+    EditorTool.SELECT -> SelectionToolGroup.entries.map { ToolPaletteItem(entry, selection = it) }
+    EditorTool.SMUDGE -> listOfNotNull(ToolPaletteItem(entry), ToolPaletteItem(entry, clone = true).takeIf { brushes.any(BrushRoleClassifier::isClone) })
+    else -> listOf(ToolPaletteItem(entry))
+}
+
 /** One entry of the tool palette, as the rail shows it; the toolbox panel uses the same buttons. */
 @Composable
 internal fun ToolPaletteEntryButton(entry: ToolPaletteEntry, tool: EditorTool, brushes: List<ImportedBrush>, selectedBrushId: String?,
+                                    onTool: (EditorTool) -> Unit, onBrushPreset: (ImportedBrush) -> Unit) =
+    toolPaletteItems(entry, brushes).forEach { ToolPaletteItemButton(it, tool, brushes, selectedBrushId, onTool, onBrushPreset) }
+
+@Composable
+internal fun ToolPaletteItemButton(item: ToolPaletteItem, tool: EditorTool, brushes: List<ImportedBrush>, selectedBrushId: String?,
+                                   onTool: (EditorTool) -> Unit, onBrushPreset: (ImportedBrush) -> Unit) {
+    val cloning = tool == EditorTool.SMUDGE && BrushRoleClassifier.isClone(brushes.firstOrNull { it.id == selectedBrushId })
+    if (item.selection != null) {
+        val tools = LocalSelectionTools.current
+        RailToolButton(item.selection.icon, item.selection.label(LocalUiLanguage.current), tool == EditorTool.SELECT && tools?.current == item.selection,
+            EditorTool.SELECT) { tools?.pick?.invoke(item.selection) }
+    } else if (item.clone) {
+        brushes.firstOrNull(BrushRoleClassifier::isClone)?.let { clone ->
+            RailToolButton(InkloomIcons.CloneStamp, tr("Clone stamp", "仿制图章"), cloning, EditorTool.SMUDGE) { onBrushPreset(clone) }
+        }
+    } else if ((item.entry as? ToolPaletteEntry.Tool)?.tool == EditorTool.SMUDGE) {
+        BrushKindButton(app.inkloom.settings.BrushToolKind.BLEND, BrushPopupSide.BESIDE, lit = !cloning)
+    } else ToolPaletteSingleButton(item.entry, tool, brushes, selectedBrushId, onTool, onBrushPreset)
+}
+
+@Composable
+private fun ToolPaletteSingleButton(entry: ToolPaletteEntry, tool: EditorTool, brushes: List<ImportedBrush>, selectedBrushId: String?,
                                     onTool: (EditorTool) -> Unit, onBrushPreset: (ImportedBrush) -> Unit) = when (entry) {
     ToolPaletteEntry.Separator -> Unit
     is ToolPaletteEntry.Tool -> ToolPaletteButton(entry.tool, tool, brushes, selectedBrushId, onTool, onBrushPreset)
@@ -797,29 +829,6 @@ private fun ToolPaletteButton(value: EditorTool, selected: EditorTool, brushes: 
     }
     if (value == EditorTool.ERASER) {
         BrushKindButton(app.inkloom.settings.BrushToolKind.ERASER, BrushPopupSide.BESIDE)
-        return
-    }
-    // Photoshop keeps the magic wand and the clone stamp as tools of their own,
-    // beside the selection and blend tools they belong to.
-    if (value == EditorTool.SELECT) {
-        val bridge = LocalEditorBridge.current
-        val wand = bridge?.selectionShape == app.inkloom.settings.SelectionShape.MAGIC_WAND
-        RailToolButton(InkloomIcons.Lasso, tr("Select", "选择"), selected == EditorTool.SELECT && !wand, EditorTool.SELECT) {
-            onTool(EditorTool.SELECT)
-            if (wand) bridge?.setSelectionShape(app.inkloom.settings.SelectionShape.FREEFORM)
-        }
-        if (bridge != null) RailToolButton(InkloomIcons.MagicWand, tr("Magic wand", "魔棒"), selected == EditorTool.SELECT && wand, EditorTool.SELECT) {
-            onTool(EditorTool.SELECT)
-            bridge.setSelectionShape(app.inkloom.settings.SelectionShape.MAGIC_WAND)
-        }
-        return
-    }
-    if (value == EditorTool.SMUDGE) {
-        val cloning = selected == EditorTool.SMUDGE && BrushRoleClassifier.isClone(brushes.firstOrNull { it.id == selectedBrushId })
-        BrushKindButton(app.inkloom.settings.BrushToolKind.BLEND, BrushPopupSide.BESIDE, lit = !cloning)
-        brushes.firstOrNull(BrushRoleClassifier::isClone)?.let { clone ->
-            RailToolButton(InkloomIcons.CloneStamp, tr("Clone stamp", "仿制图章"), cloning, EditorTool.SMUDGE) { onBrushPreset(clone) }
-        }
         return
     }
     val icon = InkloomIcons.forTool(value)

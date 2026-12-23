@@ -94,6 +94,52 @@ object PixelTileBitmapAdapter {
         }
     }
 
+    /**
+     * One tile at 1/2^[level] of its resolution, each pixel the mean of the ones it stands for
+     * ([bounds]: the tile's part on the page). Null for a tile that is not RGBA8 or not there.
+     */
+    fun renderReduced(snapshot: PixelTileSurfaceSnapshot, key: PixelTileKey, bounds: PixelRect, level: Int): Bitmap? {
+        if (snapshot.pixelFormat != PixelTileFormat.PREMULTIPLIED_SRGB_8888) return null
+        val width = (bounds.width + (1 shl level) - 1) shr level
+        val height = (bounds.height + (1 shl level) - 1) shr level
+        val output = snapshot.readRgba8Tile(key) { reduced(it, snapshot.tileSize, bounds.width, bounds.height, level) } ?: return null
+        if (!NativeRasterOps.unpremultiplyInPlace(output)) for (index in output.indices) output[index] = unpremultiply(output[index])
+        return Bitmap.createBitmap(output, width, height, Bitmap.Config.ARGB_8888)
+    }
+
+    /** The [width] x [height] pixels at the start of [source] averaged in squares of 2^[level]; premultiplied in and out. */
+    internal fun reduced(source: IntArray, stride: Int, width: Int, height: Int, level: Int): IntArray {
+        val side = 1 shl level
+        val columns = (width + side - 1) shr level
+        val rows = (height + side - 1) shr level
+        val output = IntArray(columns * rows)
+        for (row in 0 until rows) {
+            val top = row shl level
+            val bottom = minOf(top + side, height)
+            for (column in 0 until columns) {
+                val left = column shl level
+                val right = minOf(left + side, width)
+                // Two channels to an Int: 64 pixels of 255 fit their 16 bits.
+                var alphaGreen = 0
+                var redBlue = 0
+                for (y in top until bottom) {
+                    val line = y * stride
+                    for (x in left until right) {
+                        val pixel = source[line + x]
+                        alphaGreen += (pixel ushr 8) and 0x00ff00ff
+                        redBlue += pixel and 0x00ff00ff
+                    }
+                }
+                val count = (bottom - top) * (right - left)
+                val half = count / 2
+                output[row * columns + column] =
+                    ((((alphaGreen ushr 16) + half) / count) shl 24) or ((((redBlue ushr 16) + half) / count) shl 16) or
+                        ((((alphaGreen and 0xffff) + half) / count) shl 8) or (((redBlue and 0xffff) + half) / count)
+            }
+        }
+        return output
+    }
+
     private fun renderRgba8(
         snapshot: PixelTileSurfaceSnapshot,
         clipped: PixelRect,

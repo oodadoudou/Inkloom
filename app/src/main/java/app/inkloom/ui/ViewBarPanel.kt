@@ -47,6 +47,11 @@ internal class ViewBarHost(
     val onRedo: () -> Unit,
     val onDeselect: () -> Unit,
     val onInvertSelection: () -> Unit,
+    /** Deselect and Invert are greyed without a selection. */
+    val hasSelection: Boolean,
+    /** The selection's outline shows; the eye beside its commands hides it while the selection stays. */
+    val selectionBorder: Boolean,
+    val onSelectionBorder: () -> Unit,
     /** Null while the canvas has no size yet; the view buttons then stay disabled. */
     val target: NavigatorTarget?,
     val onViewport: (ViewportState) -> Unit,
@@ -87,8 +92,10 @@ internal fun ViewBarPanel(host: ViewBarHost) {
         ViewBarButton(InkloomIcons.Undo, tr("Undo", "撤销"), onClick = host.onUndo)
         ViewBarButton(InkloomIcons.Redo, tr("Redo", "重做"), onClick = host.onRedo)
         ViewBarDivider()
-        ViewBarButton(InkloomIcons.Deselect, tr("Deselect", "取消选区"), onClick = host.onDeselect)
-        ViewBarButton(InkloomIcons.Invert, tr("Invert selection", "反选"), onClick = host.onInvertSelection)
+        ViewBarButton(InkloomIcons.Deselect, tr("Deselect", "取消选区"), enabled = host.hasSelection, onClick = host.onDeselect)
+        ViewBarButton(InkloomIcons.Invert, tr("Invert selection", "反选"), enabled = host.hasSelection, onClick = host.onInvertSelection)
+        ViewBarButton(if (host.selectionBorder) InkloomIcons.Eye else InkloomIcons.EyeOff, tr("Show selection outline", "显示选区边缘"),
+            selected = host.selectionBorder, onClick = host.onSelectionBorder)
         ViewBarDivider()
         ViewBarButton(InkloomIcons.Minus, tr("Zoom out", "缩小"), enabled = target != null) { zoomStep(false) }
         ViewBarValue(target?.pixelPercent?.let { "${it.toInt()}%" } ?: "–", tr("Zoom", "缩放"), onClick = host.onActualSize)

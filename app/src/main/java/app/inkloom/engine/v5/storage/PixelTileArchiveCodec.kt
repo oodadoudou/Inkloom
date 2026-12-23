@@ -103,13 +103,18 @@ internal object PixelTileArchiveCodec {
 
     fun parse(manifestText: String): Parsed = Parsed(verifiedManifest(manifestText))
 
-    fun encode(snapshot: PixelTileSurfaceSnapshot, decoded: DecodedTileCache? = null): Encoded = encode(snapshot, previous = null, decoded)
+    fun encode(snapshot: PixelTileSurfaceSnapshot, decoded: DecodedTileCache? = null, stored: (TilePixels) -> StoredBlob? = { null }): Encoded =
+        encode(snapshot, previous = null, decoded, stored)
+
+    /** A blob that already holds a tile's pixels. */
+    internal class StoredBlob(val hash: String, val rawCrc32: String, val compressedBytes: Int)
 
     /** Reuses immutable tile entries whose persisted generation still matches [snapshot]. */
     fun encodeIncremental(snapshot: PixelTileSurfaceSnapshot, previousManifest: String, decoded: DecodedTileCache? = null): Encoded =
         encodeIncremental(snapshot, parse(previousManifest), decoded)
 
-    fun encodeIncremental(snapshot: PixelTileSurfaceSnapshot, previousManifest: Parsed, decoded: DecodedTileCache? = null): Encoded {
+    fun encodeIncremental(snapshot: PixelTileSurfaceSnapshot, previousManifest: Parsed, decoded: DecodedTileCache? = null,
+                          stored: (TilePixels) -> StoredBlob? = { null }): Encoded {
         val previous = previousManifest.manifest
         require(previous.surfaceId == snapshot.surfaceId &&
             previous.logicalWidth == snapshot.logicalWidth &&
@@ -118,10 +123,10 @@ internal object PixelTileArchiveCodec {
             previous.pixelFormat == snapshot.pixelFormat.manifestId
         ) { "Incremental base belongs to another pixel surface" }
         require(previous.revision <= snapshot.revision) { "Incremental base is newer than the snapshot" }
-        return encode(snapshot, previous, decoded)
+        return encode(snapshot, previous, decoded, stored)
     }
 
-    private fun encode(snapshot: PixelTileSurfaceSnapshot, previous: Manifest?, decoded: DecodedTileCache?): Encoded {
+    private fun encode(snapshot: PixelTileSurfaceSnapshot, previous: Manifest?, decoded: DecodedTileCache?, stored: (TilePixels) -> StoredBlob?): Encoded {
         val codec = codecFor(snapshot.pixelFormat)
         val blobs = linkedMapOf<String, ByteArray>()
         val previousEntries = previous?.tiles.orEmpty().associateBy { PixelTileKey(it.column, it.row) }
@@ -134,6 +139,14 @@ internal object PixelTileArchiveCodec {
                 previousEntries[info.key]?.takeIf { entry -> entry.generation == info.generation }?.let { entry ->
                     reusedTileCount++
                     return@map entry
+                }
+                // Pixels another surface saved here (a layer moved to a bigger page) are named again, not read.
+                val blob = if (info.generation >= 0L) snapshot.tilePixelsAt(info.key)?.let(stored) else null
+                if (blob != null) {
+                    reusedTileCount++
+                    return@map TileEntry(column = info.key.column, row = info.key.row, generation = info.generation, blobSha256 = blob.hash, codec = codec,
+                        uncompressedBytes = Math.multiplyExact(snapshot.tileSize * snapshot.tileSize, snapshot.pixelFormat.bytesPerPixel),
+                        compressedBytes = blob.compressedBytes, rawCrc32 = blob.rawCrc32)
                 }
                 // The tile is read where it is: a published tile is never written again.
                 val raw = when (snapshot.pixelFormat) {

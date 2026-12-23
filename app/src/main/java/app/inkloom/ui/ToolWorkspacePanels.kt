@@ -133,6 +133,8 @@ internal fun WorkspaceToolPropertiesPanel(
     topDivider: Boolean = true,
     /** The sub tool's name for the header; the tool's name when null. */
     title: String? = null,
+    /** The tool's sub tools, switched with a tap above its settings; empty where another palette lists them. */
+    subtools: List<ToolSubtool> = emptyList(),
 ) {
     val language = settings.language
     val dynamicsPopup = rememberBrushDynamicsPopupState()
@@ -151,6 +153,7 @@ internal fun WorkspaceToolPropertiesPanel(
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
             .padding(horizontal = panelMetrics.panelPadding, vertical = panelMetrics.panelPaddingVertical),
             verticalArrangement = Arrangement.spacedBy(PropertyRowGap)) {
+            if (subtools.isNotEmpty()) ToolSubtoolGrid(subtools)
             if (tool == EditorTool.PEN || tool == EditorTool.ERASER || brushSettings != null) {
                 if (brushSettings != null) brushSettings(dynamicsPopup) else {
                     ToolSizeBar(brushSize, onBrushSize, onSizeFinished, pixelSizes, modifier = brushDynamics.hook("size", dynamicsPopup))

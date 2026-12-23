@@ -26,7 +26,7 @@ class ToolPopupContentTest {
         val selection = toolSubtools(EditorTool.SELECT, settings, {}, actions)
         assertEquals(SelectionSubtoolOrder.flatMap { when (it) {
             SelectionShape.BRUSH -> listOf(it.name, "ERASE_SELECTION")
-            SelectionShape.FREEFORM -> listOf(it.name, "MAGNETIC_LASSO")
+            SelectionShape.FREEFORM -> listOf(it.name, "MAGNETIC_LASSO", "MIXED_LASSO")
             SelectionShape.MAGIC_WAND -> listOf(it.name, "AUTO_SELECT_OTHER_LAYERS", "AUTO_SELECT_REFERENCE_LAYER")
             else -> listOf(it.name)
         } },
@@ -40,6 +40,49 @@ class ToolPopupContentTest {
             assertTrue("$tool lists something", subtools.isNotEmpty())
             assertTrue("$tool has one current sub tool", subtools.count(ToolSubtool::selected) <= 1)
         }
+    }
+
+    @Test
+    fun theSettingsPanelSwitchesAmongTheSelectionButtonsOwnSubTools() {
+        fun shown(shape: SelectionShape) = AppSettings(selectionShape = shape).let { panelSubtools(EditorTool.SELECT, it, toolSubtools(EditorTool.SELECT, it, {}, actions)) }
+        assertEquals(listOf("RECTANGLE", "ELLIPSE", "OBJECT"), shown(SelectionShape.ELLIPSE).map(ToolSubtool::key))
+        assertEquals(listOf("FREEFORM", "MAGNETIC_LASSO", "POLYLINE", "MIXED_LASSO", "SHRINK"), shown(SelectionShape.POLYLINE).map(ToolSubtool::key))
+        assertEquals(listOf("BRUSH", "ERASE_SELECTION"), shown(SelectionShape.BRUSH).map(ToolSubtool::key))
+        // Every sub tool of the selection tool is behind one of the buttons.
+        val settings = AppSettings()
+        assertEquals(toolSubtools(EditorTool.SELECT, settings, {}, actions).map(ToolSubtool::key).toSet(), SelectionToolGroup.entries.flatMap { it.keys }.toSet())
+        SelectionShape.entries.forEach { shape -> assertTrue("$shape is behind its button", shape.name in SelectionToolGroup.of(shape).keys ||
+            shape == SelectionShape.MAGIC_WAND) }
+        assertEquals("another tool shows all it has", FillSubTool.entries.size, panelSubtools(EditorTool.FILL, settings, toolSubtools(EditorTool.FILL, settings, {}, actions)).size)
+        assertTrue("one sub tool needs no switch", panelSubtools(EditorTool.FILL, settings, toolSubtools(EditorTool.FILL, settings, {}, actions).take(1)).isEmpty())
+    }
+
+    @Test
+    fun aSelectionButtonGoesBackToTheSubToolItWasLastOn() {
+        val memory = SelectionToolMemory()
+        fun subtools(shape: SelectionShape) = toolSubtools(EditorTool.SELECT, AppSettings(selectionShape = shape), {}, actions)
+        assertEquals(null, memory.pick(SelectionToolGroup.LASSO, SelectionToolGroup.LASSO, subtools(SelectionShape.POLYLINE)))
+        assertEquals("RECTANGLE", memory.pick(SelectionToolGroup.MARQUEE, SelectionToolGroup.LASSO, subtools(SelectionShape.POLYLINE))?.key)
+        assertEquals("POLYLINE", memory.pick(SelectionToolGroup.LASSO, SelectionToolGroup.MARQUEE, subtools(SelectionShape.RECTANGLE))?.key)
+    }
+
+    @Test
+    fun theMixedLassoIsTheLassoTakingCornersToo() {
+        var changed: AppSettings? = null
+        val settings = AppSettings(selectionShape = SelectionShape.RECTANGLE)
+        toolSubtools(EditorTool.SELECT, settings, { changed = it }, actions).first { it.key == "MIXED_LASSO" }.onSelect()
+        assertEquals(settings.copy(selectionShape = SelectionShape.FREEFORM, lassoMultipleInput = true).selectionShape, changed!!.selectionShape)
+        assertTrue(changed!!.lassoMultipleInput)
+        val selected = toolSubtools(EditorTool.SELECT, changed!!, {}, actions).filter(ToolSubtool::selected).map(ToolSubtool::key)
+        assertEquals(listOf("MIXED_LASSO"), selected)
+    }
+
+    @Test
+    fun rowsAlwaysShownComeFirstInTheirOrderAndAreNotPinned() {
+        fun row(id: String, always: Boolean = false) = ToolSetting(id, id, always = always) { }
+        val rows = listOf(row("a"), row("b", always = true), row("c"), row("d", always = true))
+        assertEquals(listOf("b", "d", "c"), paletteToolSettings(rows, listOf("c")).map(ToolSetting::id))
+        assertEquals("the context bar keeps the pins", listOf("c"), shownToolSettings(rows, listOf("c")).map(ToolSetting::id))
     }
 
     @Test
@@ -96,7 +139,7 @@ class ToolPopupContentTest {
         val wand = toolSettings(EditorTool.SELECT, ToolSettingsInput(AppSettings(selectionShape = SelectionShape.MAGIC_WAND), {})).map(ToolSetting::id)
         assertTrue(ToolPropertyPins.SELECT_TOLERANCE in wand && ToolPropertyPins.SELECT_GAP in wand)
         val lasso = toolSettings(EditorTool.SELECT, ToolSettingsInput(AppSettings(selectionShape = SelectionShape.FREEFORM), {})).map(ToolSetting::id)
-        assertTrue(ToolPropertyPins.SELECT_MODE in lasso && "select.lassoInput" in lasso)
+        assertTrue(ToolPropertyPins.SELECT_MODE in lasso && "lasso.enclosed" in lasso)
         assertFalse(ToolPropertyPins.SELECT_TOLERANCE in lasso)
         val pixel = toolSettings(EditorTool.SELECT, ToolSettingsInput(AppSettings(), {}, pixelSizes = true)).map(ToolSetting::id)
         assertFalse("Pixel art moves by whole pixels", "select.interpolation" in pixel)

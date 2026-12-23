@@ -55,6 +55,19 @@ class TilePixels private constructor(
     /** The count if it is known without reading the pixels, else -1. */
     val knownNonTransparentPixelCount: Int get() = knownCount
 
+    @Volatile private var opaque: Boolean? = null
+
+    /**
+     * Whether nothing below shows through anywhere. Told from what is known or in memory; pixels on
+     * disk are read for it only with [read], else the answer is no.
+     */
+    fun isOpaque(read: Boolean): Boolean {
+        opaque?.let { return it }
+        if (knownCount in 0 until pixelCount) return false.also { opaque = it }
+        val pixels = resident ?: if (read) buffer else return false
+        return pixels.isOpaque().also { opaque = it }
+    }
+
     @Volatile var backing: TileBacking? = null
         private set
 
@@ -228,6 +241,16 @@ object TileResidency {
             if (tile.backing == null) waitingForSwap = true else tile.pageOut()
         }
         if (waitingForSwap && residentBytes.get() > targetBytes) swapLater(targetBytes)
+    }
+
+    /**
+     * For work that makes more tiles than memory holds: returns once those in memory are within the
+     * budget again, waiting for the swap area to be written where they have no other copy.
+     */
+    fun makeRoom() {
+        if (residentBytes.get() <= budgetBytes) return
+        trim()
+        if (residentBytes.get() > budgetBytes && swap != null) runCatching { swapper.submit {}.get() }
     }
 
     private val readers = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(1, 4)) { runnable ->

@@ -136,8 +136,36 @@ class TransformHandleDragTest {
         assertEquals("确定 · 中止", rows[1].label)
         assertEquals("水平翻转 · 垂直翻转", rows[2].label)
         assertEquals("逆时针 90° · 顺时针 90°", rows[3].label)
-        assertEquals(listOf("自由变换", "缩放", "扭曲", "旋转"), TransformPanelModes.map { transformPanelModeLabel(it, UiLanguage.SIMPLIFIED_CHINESE) })
+        assertEquals(listOf("自由变换", "缩放", "扭曲", "旋转", "透视", "网格变形"), TransformPanelModes.map { transformPanelModeLabel(it, UiLanguage.SIMPLIFIED_CHINESE) })
         assertEquals(listOf("拖动时", "预览", "确定时"), rows.takeLast(3).map { it.label })
+    }
+
+    @Test fun theMarqueeShowsTheTransformsRowsBeforeOneIsOpen() {
+        val picked = mutableListOf<SelectionTransformMode>()
+        val idle = TransformSettingsInput(null, onMode = { picked += it }, onFinish = {}, onFlip = {}, onRotate90 = {}, open = false)
+        fun rows(shape: app.inkloom.settings.SelectionShape) = toolSettings(app.inkloom.model.EditorTool.SELECT, ToolSettingsInput(
+            AppSettings(language = UiLanguage.SIMPLIFIED_CHINESE, selectionShape = shape), {}, idleTransform = idle)).map { it.id }
+        val open = panel().map { it.id }
+        assertTrue(rows(app.inkloom.settings.SelectionShape.RECTANGLE).containsAll(open))
+        assertTrue(rows(app.inkloom.settings.SelectionShape.ELLIPSE).containsAll(open))
+        assertTrue("the lasso has its own rows", rows(app.inkloom.settings.SelectionShape.FREEFORM).none { it == "transform.mode" })
+    }
+
+    @Test fun aMeshOffersItsDivisions() {
+        var divisions = 0
+        val warp = TransformSettingsInput(SelectionTransformMode.WARP, {}, {}, {}, {}, meshDivisions = 3, onMeshDivisions = { divisions = it })
+        val rows = toolSettings(app.inkloom.model.EditorTool.SELECT, ToolSettingsInput(AppSettings(language = UiLanguage.SIMPLIFIED_CHINESE), {}, transform = warp))
+        assertEquals("分割数", rows[1].label)
+        assertEquals(0, divisions)
+    }
+
+    @Test fun aDragTakenOverFromTheMarqueeMovesTheBox() {
+        val transform = SelectionCanvasTransform(SelectionTransformPose(50f, 50f, 20f, 20f), 100, 100, 1f, changed = {})
+        // The view shows the 100 px page at twice its size.
+        transform.beginMove(100f, 100f, 120f, 110f, 200, 200)
+        assertEquals(60f, transform.pose.centerX, .01f)
+        assertEquals(55f, transform.pose.centerY, .01f)
+        assertEquals(20f, transform.pose.width, .01f)
     }
 
     @Test fun pixelArtHasNoResamplingToChoose() =

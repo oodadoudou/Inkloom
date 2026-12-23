@@ -54,10 +54,13 @@ internal class ActiveDeltaComposite {
             if (delta == null || edge == null) return null
             val reach = 1 + (edge.rangePixels + edge.blurPixels).toInt() / delta.tileSize
             var fingerprint = 17L
+            var near = false
             for (row in key.row - reach..key.row + reach) for (column in key.column - reach..key.column + reach) {
-                fingerprint = fingerprint * 1_000_003L + (delta.generationAt(PixelTileKey(column, row)) ?: 0L)
+                val generation = delta.generationAt(PixelTileKey(column, row))
+                if (generation != null) near = true
+                fingerprint = fingerprint * 1_000_003L + (generation ?: 0L)
             }
-            return fingerprint
+            return fingerprint.takeIf { near }
         }
     }
 }

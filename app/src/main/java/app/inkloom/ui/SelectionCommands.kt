@@ -15,6 +15,7 @@ internal class SelectionCommandHandlers(
     /** Convert to selection layer, and Convert selection layer to selection. */
     val toSelectionLayer: () -> Unit = {},
     val fromSelectionLayer: () -> Unit = {},
+    val pasteKeepingSelection: () -> Unit = {},
 )
 
 /** One command per entry of [CommandCatalog.selectionCommands]; the View switches light while on. */
@@ -23,6 +24,9 @@ internal fun selectionCommands(handlers: SelectionCommandHandlers?): List<Editor
         val h = handlers ?: return@EditorCommand
         when (spec.id) {
             CommandCatalog.SHRINK_SELECTION -> openSelectionDialog(h) { SelectionDialogState.modify = SelectionModify.SHRINK }
+            CommandCatalog.EXPAND_SELECTION_1 -> openSelectionDialog(h) { h.canvas()?.expandSelection(1f) }
+            CommandCatalog.SHRINK_SELECTION_1 -> openSelectionDialog(h) { h.canvas()?.shrinkSelection(1f) }
+            CommandCatalog.PASTE_KEEPING_SELECTION -> h.pasteKeepingSelection()
             CommandCatalog.ADVANCED_FILL -> openSelectionDialog(h) { SelectionDialogState.advancedFill = true }
             CommandCatalog.SELECT_OVERLAPPING_VECTORS -> pickVectors(h, containedOnly = false)
             CommandCatalog.SELECT_VECTORS_IN_AREA -> pickVectors(h, containedOnly = true)

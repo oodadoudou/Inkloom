@@ -92,10 +92,11 @@ internal fun validPictureDpi(kind: DocumentKind, text: String): Boolean =
 /** A preset as the size list names it: "A4 · 2480 × 3508 px". */
 @Composable
 private fun sizePresetName(preset: DocumentKinds.SizePreset): String {
-    val size = "${preset.width} × ${preset.height} px"
+    val size = "${preset.width} × ${preset.height} px" + preset.dpi?.let { " · $it dpi" }.orEmpty()
     return when (preset.key) {
         "a4" -> "A4 · $size"
-        "square" -> "${tr("Square", "方形")} · $size"
+        "large" -> "${tr("Large", "大图")} · $size"
+        "square", "square1000", "square1500" -> "${tr("Square", "方形")} · $size"
         "screen" -> "${tr("Screen", "屏幕")} · $size"
         else -> size
     }
@@ -133,7 +134,7 @@ internal fun PictureCreateFields(
             PropertyChoice(tr("Size", "尺寸"), names, selected, { index ->
                 val chosenSaved = shownSaved.getOrNull(index - presets.size)
                 when {
-                    index < presets.size -> onSizeKey(presets[index].key)
+                    index < presets.size -> { presets[index].dpi?.let { onDpi(it.toString()) }; onSizeKey(presets[index].key) }
                     chosenSaved != null -> {
                         onUnit(chosenSaved.unit); onWidth(sideText(chosenSaved.width)); onHeight(sideText(chosenSaved.height))
                         onDpi(chosenSaved.dpi.toString()); onSizeKey(savedSizeKey(chosenSaved.name))

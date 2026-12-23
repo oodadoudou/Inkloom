@@ -84,14 +84,14 @@ internal fun ToolboxPanel(host: ToolboxHost) {
             val columns = (maxWidth / metrics.toolButton).toInt().coerceAtLeast(1)
             val cell = maxWidth / columns
             // The tools, then the current colour (null).
-            val items: List<ToolPaletteEntry?> = entries.filter { it != ToolPaletteEntry.Separator } + null
+            val items: List<ToolPaletteItem?> = entries.filter { it != ToolPaletteEntry.Separator }.flatMap { toolPaletteItems(it, presets) } + null
             Column {
                 items.chunked(columns).forEach { row ->
                     Row {
                         row.forEach { entry ->
                             Box(Modifier.width(cell).height(metrics.toolButton), contentAlignment = Alignment.Center) {
                                 if (entry == null) BrushColorPicker(host.color, host.onColor, square = true)
-                                else ToolPaletteEntryButton(entry, host.tool, presets, host.selectedBrushId, host.onTool, host.onBrushPreset)
+                                else ToolPaletteItemButton(entry, host.tool, presets, host.selectedBrushId, host.onTool, host.onBrushPreset)
                             }
                         }
                     }

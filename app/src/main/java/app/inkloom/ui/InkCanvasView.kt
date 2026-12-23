@@ -335,6 +335,19 @@ class InkCanvasView(context: Context) : View(context) {
     private val lassoPoints = mutableListOf<StrokePoint>()
     private var v5LassoSession: LassoSession? = null; private val penStroke = PenStrokeInput(app.inkloom.settings.StrokeInputTool.LASSO)
     private var lassoLastContactWasStylus: Boolean? = null
+    /** Taps of the lasso that takes corners and freehand alike: a second one at the same place closes it. */
+    private val lassoTaps = DoubleTap()
+    /** The lasso or polyline has an outline that waits to be closed; OK and Cancel in the panel follow it. */
+    var onSelectionContourChanged: (Boolean) -> Unit = {}
+    private var selectionContourShown = false
+    val selectionContourOpen: Boolean get() = polylineSelection.corners.isNotEmpty() ||
+        (lassoMultipleInput && v5LassoSession?.preview()?.points?.isNotEmpty() == true)
+    private fun noteSelectionContour() {
+        val open = selectionContourOpen
+        if (open != selectionContourShown) { selectionContourShown = open; onSelectionContourChanged(open) }
+    }
+    /** Where a marquee's contact went down inside the selection: a drag from there moves what is selected. */
+    private var selectionMoveFrom: Pair<Float, Float>? = null
     private var polylineSelection = PolylineSelection()
     private var shapeStart: ShapePoint? = null
     private var shapeEnd: ShapePoint? = null
@@ -1014,6 +1027,33 @@ class InkCanvasView(context: Context) : View(context) {
     internal fun adoptViewport(state: ViewportState) {
         viewportScale = state.scale; viewportPanX = state.panX; viewportPanY = state.panY; viewportRotationDegrees = state.rotationDegrees
     }
+    /** The size of the area the page is shown in, its box centred there at rest; 0 while it is not known. */
+    private var visibleAreaWidth = 0f
+    private var visibleAreaHeight = 0f
+
+    /** Tells how much of the page can be on screen: only that is drawn, however large the page. */
+    internal fun setVisibleArea(width: Float, height: Float) {
+        if (visibleAreaWidth == width && visibleAreaHeight == height) return
+        visibleAreaWidth = width; visibleAreaHeight = height
+        invalidate()
+    }
+
+    /** What the visible area shows of this view, in its own coordinates and a little beyond; null while it is not known. */
+    private fun visibleWindow(): RectF? {
+        if (visibleAreaWidth <= 0f || visibleAreaHeight <= 0f || width <= 0 || height <= 0) return null
+        // Docked bars cover the edges of the area, and a pan may be a frame ahead of the drawing.
+        val margin = 96f * resources.displayMetrics.density
+        val halfWidth = visibleAreaWidth / 2f + margin; val halfHeight = visibleAreaHeight / 2f + margin
+        val state = viewportState()
+        val window = RectF(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
+        for (sx in VISIBLE_CORNERS) for (sy in VISIBLE_CORNERS) {
+            val (x, y) = ViewportTransform.viewToPage(width / 2f + sx * halfWidth, height / 2f + sy * halfHeight, width.toFloat(), height.toFloat(), state)
+            window.left = minOf(window.left, x); window.top = minOf(window.top, y)
+            window.right = maxOf(window.right, x); window.bottom = maxOf(window.bottom, y)
+        }
+        return window
+    }
+
     var inkColor: Int = Color.rgb(17, 17, 17)
         // Preferences > Tool: the transparent colour paints white on a layer with Lock transparent pixels.
         get() = if (app.inkloom.color.TransparentInk.isTransparent(field) && activeLayerId in alphaLockedLayers &&
@@ -1510,7 +1550,10 @@ class InkCanvasView(context: Context) : View(context) {
     var selectionTransparencyTolerance: Int = 0
         set(value) { field = value.coerceIn(0, 255) }
     /** The magic wand takes the touched area only (the enclosed area always does). */
-    private val wandContiguous: Boolean get() = selectionEnclosedTransparent || selectionContiguous
+    /** The magic wand's sampling mode with what it asks of the flood. */
+    private fun wandReading(): WandReading = ActiveCanvasPreferences.value.autoSelect.let {
+        WandReading(app.inkloom.settings.RegionSampling.of(selectionEnclosedTransparent, selectionContiguous, it.softLines, it.drawnArea), it)
+    }
     /** Magic wand: bridge gaps in line art (0 off, 1-3 small to large), as the Close gap. */
     var selectionCloseGapLevel: Int = 0
     /**
@@ -1686,7 +1729,7 @@ class InkCanvasView(context: Context) : View(context) {
     private fun fillIncludesPaper(): Boolean = !fillEnclosedTransparent && fillTargetMode != app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY
     private fun fillConnected(): Boolean = fillEnclosedTransparent || fillConnectedOnly
     /** The enclosed area's run under its lines, in fill pixels at [scale] per page model pixel. */
-    private fun fillUnderLine(scale: Float): Int = if (fillEnclosedTransparent) FloodFill.samplePixels(ENCLOSED_UNDER_LINE_PIXELS, scale) else 0
+    private fun fillUnderLine(scale: Float): Int = if (fillEnclosedTransparent) FloodFill.samplePixels(WandReading.ENCLOSED_UNDER_LINE_PIXELS, scale) else 0
     private val fillGrowPixels: Float get() = if (pixelArt) 0f else fillAreaScalingPixels
     var symmetryMode: SymmetryMode = SymmetryMode.NONE
         set(value) { if (field == value) return; field = value; if (value == SymmetryMode.NONE) symmetryGuideGesture = null; invalidate() }
@@ -2415,7 +2458,10 @@ class InkCanvasView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        synchronized(renderLock) { drawPageContent(canvas) }
+        val window = if (canvas.isHardwareAccelerated) visibleWindow() else null
+        if (window != null) rasterTileRenderer.beginFrame(window, viewportScale)
+        try { synchronized(renderLock) { drawPageContent(canvas) } } finally { if (window != null) rasterTileRenderer.endFrame() }
+        if (window != null && rasterTileRenderer.refinementPending) postInvalidateOnAnimation()
         if (paletteOverlayArgb != null) canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paletteOverlayPaint)
         assistPainter.draw(canvas, assistOverlay, width.toFloat(), height.toFloat(), resources.displayMetrics.density / viewportScale.coerceAtLeast(.01f))
         drawPixelGrid(canvas)
@@ -3176,6 +3222,8 @@ class InkCanvasView(context: Context) : View(context) {
      * limit does not switch back and forth.
      */
     private fun layersFitOneByOne(layerIds: List<String>): Boolean {
+        // One layer is the picture already: a copy of it would only take the memory twice.
+        if (layerIds.size == 1) { layersPutTogether = false; return true }
         val bytes = layerIds.sumOf { id ->
             rasterLayerTileSurfaces[id]?.let { surface ->
                 surface.tileCount.toLong() * surface.tileSize * surface.tileSize * surface.pixelFormat.bytesPerPixel
@@ -4139,8 +4187,10 @@ class InkCanvasView(context: Context) : View(context) {
                         ) clearLassoInput()
                         if (v5LassoSession == null) v5LassoSession = LassoSession(pageModelWidth.coerceAtLeast(1f), pageModelHeight.coerceAtLeast(1f))
                         v5LassoSession?.beginContact()
+                        lassoTaps.down(inputPoint.first, inputPoint.second, event.eventTime)
                         lassoLastContactWasStylus = isStylus
                     } else if (selectionShape != SelectionShape.POLYLINE) clearLassoInput()
+                    selectionMoveFrom = (inputPoint.first to inputPoint.second).takeIf { selectionTakesDragAt(normalizedX, normalizedY) }
                     // The selection pen follows rulers as a pen stroke does, deciding at the touch.
                     forgetStrokeSnaps(); penStroke.begin(width * viewportScale, viewportScale, if (selectionShape == SelectionShape.BRUSH) app.inkloom.settings.StrokeInputTool.SELECTION_PEN else app.inkloom.settings.StrokeInputTool.LASSO,
                         lassoMagnetFor(if (selectionShape == SelectionShape.FREEFORM) LassoMagnets.selectionTool() else null))
@@ -4317,6 +4367,12 @@ class InkCanvasView(context: Context) : View(context) {
                         updateAutomaticSelection(event.getX(pointerIndex))
                         return true
                     }
+                    selectionMoveFrom?.let { from ->
+                        if (hypot(inputPoint.first - from.first, inputPoint.second - from.second) * viewportScale < dragStartSlopPx()) return true
+                        selectionMoveFrom = null
+                        dragSelectedContent(from, inputPoint)
+                        return true
+                    }
                     if (selectionShape.tracesPath) {
                         for (i in 0 until event.historySize) historicalCanvasPoint(event, pointerIndex, i).let { point ->
                             appendSelectionPoint(point.first / width.coerceAtLeast(1), point.second / height.coerceAtLeast(1))
@@ -4466,7 +4522,10 @@ class InkCanvasView(context: Context) : View(context) {
                     } else if (selectionShape == SelectionShape.FREEFORM) {
                         appendSelectionPoint(normalizedX, normalizedY)
                         v5LassoSession?.endContact()
-                        if (!lassoMultipleInput || isSelectionOriginHit(normalizedX, normalizedY)) commitSelectionContour()
+                        val slop = 12f * resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE)
+                        val closes = lassoTaps.up(inputPoint.first, inputPoint.second, event.eventTime, slop) && (v5LassoSession?.preview()?.points?.size ?: 0) >= 3
+                        if (!lassoMultipleInput || closes || isSelectionOriginHit(normalizedX, normalizedY)) commitSelectionContour()
+                        noteSelectionContour()
                     } else if (selectionShape == SelectionShape.POLYLINE) {
                         tapPolyline(normalizedX, normalizedY, event.eventTime)
                     } else {
@@ -5802,7 +5861,33 @@ class InkCanvasView(context: Context) : View(context) {
         v5LassoSession?.cancel()
         v5LassoSession = null
         lassoLastContactWasStylus = null
+        lassoTaps.forget()
+        selectionMoveFrom = null
         lassoPoints.clear()
+        noteSelectionContour()
+    }
+
+    /** The panel's Cancel: drops the outline the lasso or polyline has open. */
+    fun cancelSelectionContour() {
+        clearLassoInput()
+        invalidate()
+    }
+
+    /** With New, a rectangle or ellipse drag that starts inside the selection moves what is selected. */
+    private fun selectionTakesDragAt(x: Float, y: Float): Boolean {
+        if (selectionShape != SelectionShape.RECTANGLE && selectionShape != SelectionShape.ELLIPSE) return false
+        if ((selectionModeOverride ?: selectionMode) != SelectionMode.REPLACE || editingLayerMaskId != null) return false
+        val selection = documentSelectionState?.surface()?.snapshot()?.takeUnless { it.isEmpty } ?: return false
+        return selection.alphaAt((x * selection.logicalWidth).toInt().coerceIn(0, selection.logicalWidth - 1),
+            (y * selection.logicalHeight).toInt().coerceIn(0, selection.logicalHeight - 1)) >= 128
+    }
+
+    /** Opens the transform on the selected pixels and carries the drag from [from] on as a move. */
+    private fun dragSelectedContent(from: Pair<Float, Float>, to: Pair<Float, Float>) {
+        clearLassoInput()
+        activeTool = null
+        if (enterFreeTransform(toContent = true)) selectionCanvasTransform?.beginMove(from.first, from.second, to.first, to.second, width, height)
+        invalidate()
     }
 
     private fun appendSelectionPoint(x: Float, y: Float) {
@@ -5844,8 +5929,55 @@ class InkCanvasView(context: Context) : View(context) {
             hypot((a.x - b.x) * width * viewportScale, (a.y - b.y) * height * viewportScale) <= slop
         }
         polylineSelection = tap.next
+        noteSelectionContour()
         tap.closed?.let { selectWithLasso(SelectionFigureInput.polyline(it, pageModelWidth, pageModelHeight, closed = true)) }
         invalidate()
+    }
+
+    /** The lassos' "select enclosed areas": of the areas in the reference, those lying wholly inside [polygon]. */
+    private fun selectEnclosedAreas(polygon: List<StrokePoint>) {
+        val extras = ActiveCanvasPreferences.value.autoSelect
+        val wand = WandReading(extras.lassoSampling, extras.copy(fewerMisses = extras.lassoFewerMisses))
+        val canvasWidth = fillCanvasSize()?.width ?: return
+        fun reach(scale: Float): Int = FloodFill.samplePixels(extras.lassoExpandPixels, scale) + FloodFill.samplePixels(wand.underLinePixels, scale) +
+            FloodFill.samplePixels(wand.tipPixels, scale) + 2
+        val (sampleWidth, sampleHeight) = regionToolSample(polygon.maxOf(StrokePoint::x) - polygon.minOf(StrokePoint::x),
+            polygon.maxOf(StrokePoint::y) - polygon.minOf(StrokePoint::y), reach(canvasWidth / pageModelWidth.coerceAtLeast(1f)), SHRINK_SELECTION_BYTES_PER_PIXEL) ?: return
+        val scale = sampleWidth / pageModelWidth.coerceAtLeast(1f)
+        val margin = reach(scale)
+        val xs = FloatArray(polygon.size) { polygon[it].x * sampleWidth }
+        val ys = FloatArray(polygon.size) { polygon[it].y * sampleHeight }
+        // Pixels round the lasso, so an area that goes on past it is seen to.
+        val left = (kotlin.math.floor(xs.min()).toInt() - margin).coerceIn(0, sampleWidth - 1)
+        val top = (kotlin.math.floor(ys.min()).toInt() - margin).coerceIn(0, sampleHeight - 1)
+        val right = (kotlin.math.ceil(xs.max()).toInt() + margin).coerceIn(left + 1, sampleWidth)
+        val bottom = (kotlin.math.ceil(ys.max()).toInt() + margin).coerceIn(top + 1, sampleHeight)
+        val cropWidth = right - left; val cropHeight = bottom - top
+        val pixels = referenceRegion(sampleWidth, sampleHeight, left, top, cropWidth, cropHeight, includePaper = wand.includePaper,
+            centerLines = extras.vectorPath)
+        for (at in xs.indices) { xs[at] -= left; ys[at] -= top }
+        val selected = documentSelectionState?.snapshot()?.takeIf { extras.lassoIgnoreSelected && !it.isEmpty }
+        val blocked = selected?.let { mask ->
+            BooleanArray(pixels.size) { app.inkloom.engine.v5.surface.RasterSelectionContent.selectionAlphaAtPixel(mask, left + it % cropWidth, top + it / cropWidth,
+                sampleWidth, sampleHeight) >= 128 }
+        }
+        val found = app.inkloom.engine.v5.fill.EnclosedAreas.compute(pixels, cropWidth, cropHeight, PolygonMask.rasterize(xs, ys, cropWidth, cropHeight),
+            app.inkloom.engine.v5.fill.EnclosedAreas.Options(
+                match = when {
+                    wand.sampling == app.inkloom.settings.RegionSampling.DRAWN -> app.inkloom.engine.v5.fill.EnclosedAreas.Match.OPAQUE
+                    wand.sampling.byTransparency -> app.inkloom.engine.v5.fill.EnclosedAreas.Match.TRANSPARENT
+                    else -> app.inkloom.engine.v5.fill.EnclosedAreas.Match.COLOR
+                },
+                tolerance = if (wand.sampling.byTransparency) extras.lassoTransparencyTolerance else (extras.lassoColorTolerance * 255f).toInt(),
+                closeGapPixels = FloodFill.samplePixels(extras.lassoGapPixels, scale),
+                underLinePixels = FloodFill.samplePixels(wand.underLinePixels, scale), tipPixels = FloodFill.samplePixels(wand.tipPixels, scale),
+                expandPixels = FloodFill.samplePixels(extras.lassoExpandPixels, scale)), blocked)
+        if (found.none { it }) { selectionModeOverride = null; invalidate(); return }
+        val mask = Bitmap.createBitmap(IntArray(found.size) { if (found[it]) Color.WHITE else Color.TRANSPARENT }, cropWidth, cropHeight, Bitmap.Config.ARGB_8888)
+        val exact = try {
+            SparseAlphaMask.fromFloodFill(mask, left, top, sampleWidth, sampleHeight, pageModelWidth, pageModelHeight)
+        } finally { mask.recycle() }
+        if (exact != null) selectWithLasso(polygon, exact)
     }
 
     /** Shrink selection: the lasso closes onto the drawn content of the reference inside it. */
@@ -5889,6 +6021,12 @@ class InkCanvasView(context: Context) : View(context) {
         var threshold: Float, var lastTolerance: Int = -1,
         /** Non-contiguous magic wand: the sampled pixels, read once per gesture. */
         var pixels: IntArray? = null,
+        /** The magic wand's mode at the touch; null for the smart border. */
+        val wand: WandReading? = null,
+        /** What the touch must leave out, as the page was read (see [ReferenceBarrier]). */
+        val barrier: ReferenceBarrier? = null,
+        /** The touch is on something it must leave out: it finds nothing. */
+        val blocked: Boolean = false,
     )
     private var automaticSelectionDraft: AutomaticSelectionDraft? = null
     var onSelectionThresholdChanged: (Float) -> Unit = {}
@@ -5899,13 +6037,22 @@ class InkCanvasView(context: Context) : View(context) {
         val maskSize = SelectionMaskCompositor.sampleSize(pageModelWidth, pageModelHeight)
         val sampleWidth = maskSize?.width ?: width.coerceIn(1, 1024)
         val sampleHeight = maskSize?.height ?: (height.coerceAtLeast(1) * (sampleWidth / width.coerceAtLeast(1).toFloat())).toInt().coerceIn(1, 1536)
-        val enclosed = selectionShape == SelectionShape.MAGIC_WAND && selectionEnclosedTransparent
-        val source = renderDocumentPageBitmap(sampleWidth, sampleHeight, includePaper = !enclosed,
-            centerLines = ActiveCanvasPreferences.value.autoSelect.vectorPath)
-        // New, Add, Subtract and Intersect apply as chosen, as Photoshop's and the magic wand do.
+        val wand = if (selectionShape == SelectionShape.MAGIC_WAND) wandReading() else null
+        val source = renderDocumentPageBitmap(sampleWidth, sampleHeight, includePaper = wand?.includePaper != false,
+            centerLines = ActiveCanvasPreferences.value.autoSelect.vectorPath, inverted = wand?.sampling == app.inkloom.settings.RegionSampling.DRAWN)
+        val before = documentSelectionState?.snapshot()
+        val left = before?.takeIf { wand?.extras?.ignoreSelected == true && !it.isEmpty }
+        val barrier = left?.let {
+            val seed = source.getPixel((x * (sampleWidth - 1)).toInt().coerceIn(0, sampleWidth - 1), (y * (sampleHeight - 1)).toInt().coerceIn(0, sampleHeight - 1))
+            ReferenceBarrier(it, opaque = Color.alpha(seed) < 128)
+        }
+        barrier?.draw(source, sampleWidth, sampleHeight, 0, 0)
+        val blocked = left != null && app.inkloom.engine.v5.surface.RasterSelectionContent.selectionAlphaAtPixel(left,
+            (x * (sampleWidth - 1)).toInt().coerceIn(0, sampleWidth - 1), (y * (sampleHeight - 1)).toInt().coerceIn(0, sampleHeight - 1), sampleWidth, sampleHeight) >= 128
+        // A held modifier key picks its own operation; else each tap of the wand adds an area, or takes one away.
         automaticSelectionDraft = AutomaticSelectionDraft(source, x, y, screenX,
-            documentSelectionState?.snapshot(), selectionFeatherPixels, selectionFeatherBase,
-            selectionModeOverride ?: selectionMode, selectionThreshold, selectionThreshold)
+            before, selectionFeatherPixels, selectionFeatherBase,
+            selectionModeOverride ?: shownSelectionMode(selectionShape, selectionMode), selectionThreshold, selectionThreshold, wand = wand, barrier = barrier, blocked = blocked)
         updateAutomaticSelection(screenX)
     }
 
@@ -5914,7 +6061,7 @@ class InkCanvasView(context: Context) : View(context) {
         draft.threshold = (draft.initialThreshold + (screenX - draft.startScreenX) / (320f * resources.displayMetrics.density)).coerceIn(0f, 1f)
         val smartBorder = selectionShape == SelectionShape.SMART_BORDER
         val tolerance = if (smartBorder) (8f + (1f - draft.threshold) * 56f).toInt()
-            else if (selectionEnclosedTransparent) selectionTransparencyTolerance else (draft.threshold * 255f).toInt()
+            else checkNotNull(draft.wand).tolerance(selectionTransparencyTolerance, (draft.threshold * 255f).toInt())
         if (tolerance == draft.lastTolerance) return
         draft.lastTolerance = tolerance
         val page = draft.page
@@ -5922,20 +6069,17 @@ class InkCanvasView(context: Context) : View(context) {
         val seedY = (draft.seedY * (page.height - 1)).toInt().coerceIn(0, page.height - 1)
         documentSelectionState?.replaceFrom(draft.before)
         // Snap to symmetry ruler: a selection on each division too; the copies add to the touched one.
-        val copies = if (smartBorder || !wandContiguous) emptyList() else mirroredSeeds(seedX, seedY, page.width, page.height, EditorTool.SELECT)
+        val copies = if (draft.wand?.connected != true) emptyList() else mirroredSeeds(seedX, seedY, page.width, page.height, EditorTool.SELECT)
         composeSelectionAlpha(automaticSelectionAt(draft, page, seedX, seedY, smartBorder, tolerance), draft.mode)
         val copyMode = if (draft.mode == SelectionMode.SUBTRACT) SelectionMode.SUBTRACT else SelectionMode.ADD
         if (draft.mode != SelectionMode.INTERSECT) copies.forEach { (x, y) -> composeSelectionAlpha(automaticSelectionAt(draft, page, x, y, smartBorder, tolerance), copyMode) }
         invalidate()
     }
 
-    /** The wand's target: nothing for the enclosed transparent area, else the touched colour (null). */
-    private fun wandTarget(smartBorder: Boolean): Int? = if (!smartBorder && selectionEnclosedTransparent) Color.TRANSPARENT else null
-    private fun wandUnderLine(smartBorder: Boolean, scale: Float): Int =
-        if (!smartBorder && selectionEnclosedTransparent) FloodFill.samplePixels(ENCLOSED_UNDER_LINE_PIXELS, scale) else 0
-
     private fun automaticSelectionAt(draft: AutomaticSelectionDraft, page: Bitmap, seedX: Int, seedY: Int, smartBorder: Boolean, tolerance: Int): SparseAlphaMask? {
-        return if (!smartBorder && !wandContiguous) {
+        val wand = draft.wand
+        if (draft.blocked) return null
+        return if (wand != null && !wand.connected) {
             val pixels = draft.pixels ?: IntArray(page.width * page.height).also { page.getPixels(it, 0, page.width, 0, 0, page.width, page.height); draft.pixels = it }
             val matched = WandColorMatch.select(pixels, pixels[seedY * page.width + seedX], tolerance)
             if (matched.none { it != 0 }) null else {
@@ -5945,7 +6089,8 @@ class InkCanvasView(context: Context) : View(context) {
         } else {
             val pageScale = page.width / pageModelWidth.coerceAtLeast(1f)
             val region = AutoSelectFlood.fill(page, seedX, seedY, tolerance, smartBorder, selectionCloseGapLevel, pageScale,
-                targetColor = wandTarget(smartBorder), underLinePixels = wandUnderLine(smartBorder, pageScale))
+                wand?.extras ?: ActiveCanvasPreferences.value.autoSelect, wand?.target,
+                FloodFill.samplePixels(wand?.underLinePixels ?: 0f, pageScale), FloodFill.samplePixels(wand?.tipPixels ?: 0f, pageScale))
             try {
                 if (region.isEmpty) null else SparseAlphaMask.fromFloodFill(
                     region.mask, region.left, region.top, page.width, page.height, pageModelWidth, pageModelHeight)
@@ -5962,9 +6107,10 @@ class InkCanvasView(context: Context) : View(context) {
      * selection's mask (null: the sampled selection stays). Null when the sample is the page already.
      */
     private fun automaticSelectionJob(draft: AutomaticSelectionDraft, land: (MaskTileSurface?) -> Unit): BucketFillJob? {
-        val smartBorder = selectionShape == SelectionShape.SMART_BORDER
-        val extras = ActiveCanvasPreferences.value.autoSelect
-        if (draft.lastTolerance < 0) return null
+        val wand = draft.wand
+        val smartBorder = wand == null
+        val extras = wand?.extras ?: ActiveCanvasPreferences.value.autoSelect
+        if (draft.lastTolerance < 0 || draft.blocked) return null
         val size = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight) ?: return null
         if (size == SelectionMaskCompositor.sampleSize(pageModelWidth, pageModelHeight)) return null
         val state = documentSelectionState ?: return null
@@ -5974,16 +6120,17 @@ class InkCanvasView(context: Context) : View(context) {
         val pageScale = size.width / pageModelWidth.coerceAtLeast(1f)
         val gap = if (smartBorder) 0 else FloodFill.samplePixels(extras.closeGap(selectionCloseGapLevel), pageScale)
         val scaling = if (smartBorder) 0 else FloodFill.samplePixels(extras.areaScalingPixels, pageScale)
-        val enclosed = !smartBorder && selectionEnclosedTransparent
-        val underLine = wandUnderLine(smartBorder, pageScale)
+        val underLine = FloodFill.samplePixels(wand?.underLinePixels ?: 0f, pageScale)
+        val tip = FloodFill.samplePixels(wand?.tipPixels ?: 0f, pageScale)
         val tolerance = draft.lastTolerance
         val closeGapLevel = selectionCloseGapLevel
-        val target = wandTarget(smartBorder)
+        val target = wand?.target
         val tileSize = MaskTileSurface.SELECTION_TILE_SIZE
-        val parts = ReferenceParts(size.width, size.height, includePaper = !enclosed, centerLines = extras.vectorPath)
+        val parts = ReferenceParts(size.width, size.height, includePaper = wand?.includePaper != false, centerLines = extras.vectorPath,
+            inverted = wand?.sampling == app.inkloom.settings.RegionSampling.DRAWN, barrier = draft.barrier)
         val cleanup = mutableListOf<() -> Unit>({ parts.close() })
         fun job(first: BucketFillJob.Step) = BucketFillJob(first, v5MainHandler, fillWorker) { mask -> cleanup.forEach { it() }; land(mask) }
-        if (!smartBorder && !wandContiguous) {
+        if (wand != null && !wand.connected) {
             // Every pixel of the touched colour, a band of the page per turn of the UI thread.
             val mask = MaskTileSurface(size.width, size.height, tileSize)
             val band = Bitmap.createBitmap(size.width, minOf(size.height, SparseAlphaMask.BAND_ROWS), Bitmap.Config.ARGB_8888)
@@ -6015,9 +6162,9 @@ class InkCanvasView(context: Context) : View(context) {
             else mirroredSeeds(seedX, seedY, size.width, size.height, EditorTool.SELECT)
         val seeds = listOf(seedX to seedY) + copies
         if (gap != 0 || scaling != 0) {
-            val growth = RegionFloodGrowth(size, seeds, 2 * (gap + kotlin.math.abs(scaling) + underLine) + 2, tileSize) { region, x, y ->
+            val growth = RegionFloodGrowth(size, seeds, 2 * (gap + kotlin.math.abs(scaling) + underLine + tip) + 2, tileSize) { region, x, y ->
                 AutoSelectFlood.fill(region, x, y, tolerance, smartBorder = false, closeGapLevel, pageScale, extras,
-                    targetColor = target, underLinePixels = underLine)
+                    targetColor = target, underLinePixels = underLine, tipPixels = tip)
             }
             cleanup += { growth.close() }
             fun draw(): BucketFillJob.Step {
@@ -6049,7 +6196,7 @@ class InkCanvasView(context: Context) : View(context) {
                     reader?.close(); reader = null
                     BucketFillJob.Step.Work {
                         BucketFillJob.Step.Done(app.inkloom.engine.v5.fill.PageFill.coverage(differences, pageSeeds, tolerance, antiAlias,
-                            underLinePixels = underLine, tileSize = tileSize))
+                            underLinePixels = underLine, tipPixels = tip, tileSize = tileSize))
                     }
                 }
             }
@@ -6353,11 +6500,20 @@ class InkCanvasView(context: Context) : View(context) {
         return changed
     }
 
+    /** The freehand and corner lassos have their own edge smoothing and may take only the areas they enclose. */
+    private val lassoShape: Boolean get() = selectionShape == SelectionShape.FREEFORM || selectionShape == SelectionShape.POLYLINE
+    private val outlineAntiAlias: Boolean get() = !lassoShape || ActiveCanvasPreferences.value.autoSelect.lassoAntiAlias
+
     private fun selectWithLasso(polygon: List<StrokePoint>) {
-        selectWithLasso(polygon, exactMask = null)
+        if (polygon.size >= 3 && lassoShape && ActiveCanvasPreferences.value.autoSelect.lassoEnclosed) selectEnclosedAreas(polygon)
+        else selectWithLasso(polygon, exactMask = null)
     }
 
     private fun selectWithCanonicalLasso(contour: CanonicalLassoContour) {
+        val width = pageModelWidth.coerceAtLeast(1f)
+        val height = pageModelHeight.coerceAtLeast(1f)
+        val polygon = contour.points.map { point -> StrokePoint(point.x / width, point.y / height) }
+        if (ActiveCanvasPreferences.value.autoSelect.lassoEnclosed) { selectEnclosedAreas(polygon); return }
         val logicalWidth = documentSelectionState?.logicalWidth
             ?: SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight)?.width
             ?: return
@@ -6370,10 +6526,8 @@ class InkCanvasView(context: Context) : View(context) {
             documentHeight = pageModelHeight.coerceAtLeast(1f),
             logicalWidth = logicalWidth,
             logicalHeight = logicalHeight,
+            antiAlias = outlineAntiAlias,
         )?.let(SparseAlphaMask::fromSnapshot)
-        val width = pageModelWidth.coerceAtLeast(1f)
-        val height = pageModelHeight.coerceAtLeast(1f)
-        val polygon = contour.points.map { point -> StrokePoint(point.x / width, point.y / height) }
         selectWithLasso(polygon, exact)
     }
 
@@ -6410,6 +6564,7 @@ class InkCanvasView(context: Context) : View(context) {
             closed = true,
         )
         return SelectionMaskRasterizer.rasterize(
+            antiAlias = outlineAntiAlias,
             contour = contour,
             documentWidth = pageModelWidth.coerceAtLeast(1f),
             documentHeight = pageModelHeight.coerceAtLeast(1f),
@@ -6814,9 +6969,9 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     internal fun renderDocumentPageBitmap(pageWidth: Int, pageHeight: Int, includePaper: Boolean = true,
-        excludeLayerIds: Set<String> = emptySet(), centerLines: Boolean = fillVectorCenterLines): Bitmap {
+        excludeLayerIds: Set<String> = emptySet(), centerLines: Boolean = fillVectorCenterLines, inverted: Boolean = false): Bitmap {
         finishPendingFill()
-        return ReferenceParts(pageWidth, pageHeight, includePaper, excludeLayerIds, centerLines).use { parts ->
+        return ReferenceParts(pageWidth, pageHeight, includePaper, excludeLayerIds, centerLines, inverted).use { parts ->
             Bitmap.createBitmap(pageWidth, pageHeight, Bitmap.Config.ARGB_8888).also { bitmap ->
                 try { parts.draw(bitmap, 0, 0) } catch (failure: Throwable) { bitmap.recycle(); throw failure }
             }
@@ -6829,7 +6984,10 @@ class InkCanvasView(context: Context) : View(context) {
      * of rows or a region, so a large canvas never needs one page-sized bitmap.
      */
     internal inner class ReferenceParts(val pageWidth: Int, val pageHeight: Int, includePaper: Boolean,
-        excludeLayerIds: Set<String> = emptySet(), centerLines: Boolean = fillVectorCenterLines) : AutoCloseable {
+        excludeLayerIds: Set<String> = emptySet(), centerLines: Boolean = fillVectorCenterLines,
+        /** Transparency turned round: solid where nothing is drawn, so what is drawn floods as an empty area does. */
+        private val inverted: Boolean = false,
+        private val barrier: ReferenceBarrier? = null) : AutoCloseable {
         private val referenced: Set<String>
         private val centreLineIds: Set<String>
         private val centreLines: app.inkloom.document.VectorCenterLines.Segments?
@@ -6898,6 +7056,8 @@ class InkCanvasView(context: Context) : View(context) {
                 referenceElementOverrides = previousOverrides
             }
             centreLines?.let { VectorCenterLineReference.draw(target, it.mask(left, top, target.width, target.height)) }
+            if (inverted) Canvas(target).drawColor(Color.BLACK, PorterDuff.Mode.SRC_OUT)
+            barrier?.draw(target, pageWidth, pageHeight, left, top)
         }
 
         override fun close() {
@@ -10274,7 +10434,7 @@ class InkCanvasView(context: Context) : View(context) {
         var bounds: PixelRect? = null
         rasterLayerTileSurfaces.values.forEach { surface ->
             val snapshot = surface.snapshot()
-            app.inkloom.document.InfiniteCanvas.tileBounds(snapshot.tileInfo.filter { it.nonTransparentPixelCount > 0 }.map { it.key },
+            app.inkloom.document.InfiniteCanvas.tileBounds(snapshot.tileKeys.filter { snapshot.tilePixelsAt(it)?.knownNonTransparentPixelCount != 0 },
                 snapshot.tileSize, snapshot.logicalWidth, snapshot.logicalHeight)?.let { rect -> bounds = bounds?.union(rect) ?: rect }
         }
         return bounds
@@ -10470,7 +10630,7 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    fun pasteSelectionFromClipboard(atViewCenter: Boolean = false): Boolean {
+    fun pasteSelectionFromClipboard(atViewCenter: Boolean = false, keepSelection: Boolean = false): Boolean {
         if (selectionLayerTransferPending || hasActivePaintContact() || rejectLayerContentEdit()) return false
         if (editingLayerMaskId != null) {
             onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE)
@@ -10512,8 +10672,9 @@ class InkCanvasView(context: Context) : View(context) {
                 rasterSurface.logicalWidth,
                 rasterSurface.logicalHeight,
             )
-            replaceSelectionFromMask(pastedSelection)
+            if (!keepSelection) replaceSelectionFromMask(pastedSelection)
             val afterMask = selectionMaskForRasterTools()
+            val afterFeather = if (keepSelection) beforeFeather else 0f; val afterBase = beforeBase.takeIf { keepSelection }
             fun restoreMask(mask: MaskTileSurfaceSnapshot?, feather: Float, base: MaskTileSurfaceSnapshot?) {
                 selectionFeatherPixels = feather; selectionFeatherBase = base
                 replaceSelectionAlphaMask(mask?.let(SparseAlphaMask::fromSnapshot), resetFeather = false)
@@ -10527,7 +10688,7 @@ class InkCanvasView(context: Context) : View(context) {
                 redo = {
                     rasterSurface.apply(edit.record, PixelTileSurface.HistoryDirection.REDO)
                     publishRasterSelectionEdit(layerId, rasterSurface, edit.dirtyBounds)
-                    restoreMask(afterMask, 0f, null)
+                    restoreMask(afterMask, afterFeather, afterBase)
                 }, dispose = edit.record::close, step = HistoryStep.PASTE,
             )
             return true
@@ -11229,13 +11390,23 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    /** Begin one reversible transform, retaining native source pixels until Apply or Cancel. */
-    fun enterFreeTransform(): Boolean {
+    /**
+     * Begin one reversible transform, retaining native source pixels until Apply or Cancel. With
+     * [toContent] its box is what is drawn inside the selection, and nothing opens where that is nothing.
+     */
+    fun enterFreeTransform(toContent: Boolean = false): Boolean {
         commitSelectionContour()
         finishSelectionColorFill(true)
         if (selectionCanvasTransform != null) return true
         // With nothing selected the whole layer (or folder) is transformed, its box around what is drawn.
         val wholeLayer = !hasSelection()
+        val selection = if (toContent && !wholeLayer) selectionMaskForRasterTools() else null
+        val held = selection?.let { mask -> rasterTileSurfaceFor(activeLayerId)?.snapshot()?.let { app.inkloom.engine.v5.tools.selectedContentBounds(it, mask) } }
+        // Objects on the layer have no pixels of their own to box: the selection's own box stays.
+        if (selection != null && held == null && layerElementBitmaps[activeLayerId] == null) {
+            onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE) "选区中没有可以剪切的图像。" else "Nothing in the selection to move.")
+            return false
+        }
         if (!validateRasterSelectionTransform()) return false
         if (!beginRasterSelectionTransform(wholeLayer)) return false
         rasterSelectionTransformSessions.values.forEach { it.keepOriginal = transformKeepsOriginal }
@@ -11252,6 +11423,9 @@ class InkCanvasView(context: Context) : View(context) {
             }
             app.inkloom.engine.v5.tools.SelectionTransformPose((drawn.left + drawn.right) / 2f, (drawn.top + drawn.bottom) / 2f,
                 drawn.width.toFloat(), drawn.height.toFloat())
+        } else if (held != null) {
+            app.inkloom.engine.v5.tools.SelectionTransformPose((held.left + held.right) / 2f, (held.top + held.bottom) / 2f,
+                held.width.toFloat(), held.height.toFloat())
         } else {
             val bounds = requireNotNull(selectionBounds())
             // Whole pixels stay whole, so flips and quarter turns land pixel on pixel.
@@ -11626,7 +11800,33 @@ class InkCanvasView(context: Context) : View(context) {
     fun expandSelection(pixels: Float, rounded: Boolean = true): Boolean = modifySelectionContours(pixels.coerceAtLeast(0f), rounded)
 
     /** Select > Shrink selected area by [pixels] page pixels, with [rounded] or sharp corners. */
-    fun shrinkSelection(pixels: Float, rounded: Boolean = true): Boolean = modifySelectionContours(-pixels.coerceAtLeast(0f), rounded)
+    fun shrinkSelection(pixels: Float, rounded: Boolean = true, fromPageEdge: Boolean = false): Boolean =
+        modifySelectionContours(-pixels.coerceAtLeast(0f), rounded, fromPageEdge)
+
+    /**
+     * What Expand and Shrink would make of [before], shown without a history step while their dialog
+     * is open; 0 [pixels] shows [before] itself. The dialog ends with the command itself or with 0.
+     */
+    internal fun previewModifiedSelection(before: MaskTileSurfaceSnapshot, pixels: Float, rounded: Boolean, fromPageEdge: Boolean) {
+        val base = SparseAlphaMask.fromSnapshot(before) ?: return
+        val changed = if (pixels == 0f) base else try { modifiedContours(base, pixels, rounded, fromPageEdge) } finally { base.close() }
+        replaceSelectionAlphaMask(changed, resetFeather = false)
+        invalidate()
+    }
+
+    private fun modifiedContours(base: SparseAlphaMask, pixels: Float, rounded: Boolean, fromPageEdge: Boolean): SparseAlphaMask? {
+        val radius = kotlin.math.round(kotlin.math.abs(pixels) * base.width / pageModelWidth.coerceAtLeast(1f)).toInt()
+            .coerceIn(1, maxOf(base.width, base.height))
+        val shape = if (rounded) NativeRasterOps.MORPH_ROUND else NativeRasterOps.MORPH_SQUARE
+        if (pixels > 0f || fromPageEdge) return base.morphed(radius, dilate = pixels > 0f, shape = shape)
+        // The page's edge is no edge of the selection: what is not selected grows instead, and there is none past the page.
+        val outside = base.inverted()
+        return try {
+            if (outside.isEmpty) base.copy() else outside.morphed(radius, dilate = true, shape = shape)?.let { grown ->
+                try { grown.inverted().let { if (it.isEmpty) { it.close(); null } else it } } finally { grown.close() }
+            }
+        } finally { outside.close() }
+    }
 
     fun borderSelection(widthPixels: Float): Boolean {
         finishSelectionTransform(apply = true)
@@ -11666,17 +11866,14 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    private fun modifySelectionContours(pixels: Float, rounded: Boolean): Boolean {
+    private fun modifySelectionContours(pixels: Float, rounded: Boolean, fromPageEdge: Boolean = false): Boolean {
         finishSelectionTransform(apply = true)
         val selectionState = documentSelectionState
         val beforeAlpha = selectionState?.snapshot()
         val base = currentSelectionAlphaMask() ?: return false
         if (!pixels.isFinite() || pixels == 0f) return false
-        val radius = kotlin.math.round(kotlin.math.abs(pixels) * base.width / pageModelWidth.coerceAtLeast(1f)).toInt()
-            .coerceIn(1, maxOf(base.width, base.height))
-        val shape = if (rounded) NativeRasterOps.MORPH_ROUND else NativeRasterOps.MORPH_SQUARE
         // Shrunk past its size, the selection is gone: deselect (an undoable step).
-        val changed = base.morphed(radius, dilate = pixels > 0f, shape = shape) ?: run {
+        val changed = modifiedContours(base, pixels, rounded, fromPageEdge) ?: run {
             if (pixels < 0f) clearSelection()
             return false
         }
@@ -11835,8 +12032,6 @@ class InkCanvasView(context: Context) : View(context) {
         /** How close on screen a Correct line gesture must come to pick a line, point or end. */
         private const val VECTOR_CORRECTION_SLOP_DP = 14f
         const val FILL_MAX_SAMPLE_DIMENSION = 1_600f
-        /** How far the enclosed transparent area runs under its lines, in page pixels, as measured in the reference app. */
-        const val ENCLOSED_UNDER_LINE_PIXELS = 4f
         /** The selection pen's contact among the layer mask brush contacts (no layer has this id). */
         const val SELECTION_PEN_TARGET = "\u0000selection"
         /** Working bytes per page pixel of a region fill: the colours, the fill's own buffers and the result. */
@@ -11871,6 +12066,7 @@ class InkCanvasView(context: Context) : View(context) {
         private const val WHEEL_NOTCH_DP = 48f
         /** Page swipes only at (or just above) fit-to-page zoom; zoomed in, one finger pans. */
         const val PAGE_SWIPE_MAX_SCALE = 1.02f
+        val VISIBLE_CORNERS = floatArrayOf(-1f, 1f)
         const val RULER_TOUCH_RADIUS_DP = 38f
         const val SYMMETRY_TOUCH_RADIUS_DP = 30f
         const val SYMMETRY_HANDLE_DISTANCE_DP = 72f

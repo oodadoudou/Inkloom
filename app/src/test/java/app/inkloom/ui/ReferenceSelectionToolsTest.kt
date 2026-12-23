@@ -11,9 +11,11 @@ import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.model.EditorTool
 import app.inkloom.settings.AppSettings
 import app.inkloom.settings.ReferenceTarget
+import app.inkloom.settings.RegionSampling
 import app.inkloom.settings.SelectionMode
 import app.inkloom.settings.SelectionShape
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,6 +76,20 @@ class ReferenceSelectionToolsTest {
     }
 
     private fun InkCanvasView.alpha(x: Int, y: Int) = selectionMaskSurfaceSnapshot()?.alphaAt(x, y) ?: 0
+
+    @Test fun draggingInsideAMarqueeMovesWhatIsSelected() {
+        val art = surface { x, y -> if (x in 100..140 && y in 100..140) Color.RED else null }
+        val view = view(mapOf("ink" to art))
+        view.tool = EditorTool.SELECT
+        view.selectionShape = SelectionShape.RECTANGLE
+        stroke(view, *line(80, 80, 200, 200))
+        assertEquals(255, view.alpha(120, 120))
+        stroke(view, *line(120, 120, 220, 220))
+        assertTrue("the drag opens the move instead of a new marquee", view.finishSelectionTransform(apply = true))
+        shadowOf(Looper.getMainLooper()).idle(); view.flushPendingPublications(); shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("the picture went with the pen", Color.RED, art.snapshot().pixelAt(220, 220))
+        assertEquals(0, art.snapshot().pixelAt(102, 102))
+    }
 
     private fun selectionPen(view: InkCanvasView, settings: AppSettings) = view.apply {
         tool = EditorTool.SELECT
@@ -209,5 +225,50 @@ class ReferenceSelectionToolsTest {
         val all = labels(RegionSamplingState(RegionSampling.ALL_COLORS, 0, 0f, 0f, ReferenceTarget.ACTIVE_LAYER, true))
         assertEquals(listOf("选区取样模式", "色差范围", "取样来源", "消除锯齿"), all)
         assertEquals(listOf(ReferenceTarget.ACTIVE_LAYER, ReferenceTarget.REFERENCE_LAYERS, ReferenceTarget.ALL_VISIBLE), SamplingSources.take(3))
+    }
+
+    private fun selectionRows(shape: app.inkloom.settings.SelectionShape, extras: app.inkloom.settings.AutoSelectExtras = app.inkloom.settings.AutoSelectExtras(),
+                              mixed: Boolean = false) = toolSettings(app.inkloom.model.EditorTool.SELECT, ToolSettingsInput(app.inkloom.settings.AppSettings(
+        language = app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE, selectionShape = shape, lassoMultipleInput = mixed,
+        canvasPreferences = app.inkloom.settings.CanvasPreferences().copy(autoSelect = extras).encode()), {})).filter { it.always }.map { it.label }
+
+    @Test fun theWandShowsItsOptionsWithoutOpeningMore() {
+        val rows = selectionRows(app.inkloom.settings.SelectionShape.MAGIC_WAND)
+        assertTrue(rows.containsAll(listOf("选区取样模式", "透明容差范围", "取样来源", "膨胀宽度")))
+    }
+
+    @Test fun eachTapOfTheWandAddsOrTakesAway() {
+        assertEquals(listOf(SelectionMode.ADD, SelectionMode.SUBTRACT), selectionModes(SelectionShape.MAGIC_WAND))
+        assertEquals(SelectionMode.ADD, shownSelectionMode(SelectionShape.MAGIC_WAND, SelectionMode.REPLACE))
+        assertEquals(SelectionMode.SUBTRACT, shownSelectionMode(SelectionShape.MAGIC_WAND, SelectionMode.SUBTRACT))
+        assertEquals(SelectionMode.REPLACE, shownSelectionMode(SelectionShape.RECTANGLE, SelectionMode.REPLACE))
+    }
+
+    @Test fun theLassoShowsItsSamplingOnlyWhenItSelectsEnclosedAreas() {
+        val plain = selectionRows(app.inkloom.settings.SelectionShape.FREEFORM)
+        assertTrue(plain.containsAll(listOf("消除锯齿", "选择闭合区域")))
+        assertFalse("选区取样模式" in plain)
+        assertFalse("one stroke closes by itself", "确定 · 取消" in plain)
+        assertTrue("选区取样模式" in selectionRows(app.inkloom.settings.SelectionShape.FREEFORM, app.inkloom.settings.AutoSelectExtras(lassoEnclosed = true)))
+        assertTrue("确定 · 取消" in selectionRows(app.inkloom.settings.SelectionShape.POLYLINE))
+        assertTrue("确定 · 取消" in selectionRows(app.inkloom.settings.SelectionShape.FREEFORM, mixed = true))
+    }
+
+    @Test fun theLassosChoicesAreKeptAcrossARestart() {
+        val extras = app.inkloom.settings.AutoSelectExtras(fewerMisses = true, ignoreSelected = true, lassoAntiAlias = false, lassoEnclosed = true,
+            lassoSampling = RegionSampling.DRAWN, lassoTransparencyTolerance = 40, lassoColorTolerance = .2f, lassoGapPixels = 6f, lassoExpandPixels = 3f,
+            lassoFewerMisses = true, lassoIgnoreSelected = true)
+        val stored = app.inkloom.settings.CanvasPreferences().copy(autoSelect = extras).encode()
+        assertEquals(extras, app.inkloom.settings.CanvasPreferences.decode(stored).autoSelect)
+    }
+
+    @Test fun aSecondTapAtTheSamePlaceClosesTheMixedLasso() {
+        val taps = DoubleTap()
+        taps.down(10f, 10f, 0); assertFalse(taps.up(11f, 10f, 60, 5f))
+        taps.down(12f, 11f, 200); assertTrue(taps.up(12f, 11f, 260, 5f))
+        taps.down(12f, 11f, 400); assertFalse("a third tap starts over", taps.up(12f, 11f, 450, 5f))
+        taps.down(60f, 11f, 500); assertFalse("elsewhere", taps.up(60f, 11f, 550, 5f))
+        taps.down(60f, 11f, 600); assertFalse("a stroke is no tap", taps.up(90f, 40f, 700, 5f))
+        taps.down(60f, 11f, 3000); assertFalse("too late", taps.up(60f, 11f, 3050, 5f))
     }
 }

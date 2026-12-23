@@ -4,6 +4,7 @@ import app.inkloom.engine.v5.surface.PixelTileKey
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
 import app.inkloom.engine.v5.surface.TileBacking
+import app.inkloom.engine.v5.surface.TilePixels
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.AtomicMoveNotSupportedException
@@ -73,8 +74,8 @@ internal class PixelTileArchiveStore(
         val encoded = previousManifest?.let { previous ->
             val safePrevious = requireInside(manifestDirectory, previous)
             require(safePrevious.isFile) { "Incremental tile manifest does not exist" }
-            PixelTileArchiveCodec.encodeIncremental(snapshot, parsed(safePrevious), decodedTiles)
-        } ?: PixelTileArchiveCodec.encode(snapshot, decodedTiles)
+            PixelTileArchiveCodec.encodeIncremental(snapshot, parsed(safePrevious), decodedTiles, ::storedBlob)
+        } ?: PixelTileArchiveCodec.encode(snapshot, decodedTiles, ::storedBlob)
         var writtenBlobCount = 0
         encoded.blobs.forEach { (hash, bytes) ->
             require(hash == sha256(bytes)) { "Codec returned a mismatched tile hash" }
@@ -121,7 +122,12 @@ internal class PixelTileArchiveStore(
         }, decodedTiles, if (pageable) ::onDiskBacking else null)
     }
 
-    private fun blobBacking(hash: String, rawCrc32: String): TileBacking = BlobTileBacking(File(blobDirectory, "$hash.tile"), hash, rawCrc32)
+    private fun blobBacking(hash: String, rawCrc32: String): TileBacking = File(blobDirectory, "$hash.tile").let { blob ->
+        BlobTileBacking(blob, hash, rawCrc32, blob.length().toInt())
+    }
+
+    /** The blob of this store a tile comes back from, if it has one. */
+    private fun storedBlob(tile: TilePixels): PixelTileArchiveCodec.StoredBlob? = (tile.backing as? BlobTileBacking)?.storedIn(blobDirectory)
 
     /** A way back to a tile's blob, if the blob is there whole; else the tile is read now (and fails as before). */
     private fun onDiskBacking(entry: PixelTileArchiveCodec.TileEntry): TileBacking? {

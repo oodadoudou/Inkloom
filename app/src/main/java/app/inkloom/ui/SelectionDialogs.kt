@@ -4,6 +4,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +57,8 @@ internal object SelectionDialogState {
 
     /** Expand / Shrink selected area: width in page pixels and corner shape. */
     var modifyWidth: Float get() = values.modifyWidth; set(value) = change(values.copy(modifyWidth = value))
+    var modifyFromPageEdge: Boolean get() = values.modifyFromPageEdge; set(value) = change(values.copy(modifyFromPageEdge = value))
+    var modifyPreview: Boolean get() = values.modifyPreview; set(value) = change(values.copy(modifyPreview = value))
     var modifyRounded: Boolean get() = values.modifyRounded; set(value) = change(values.copy(modifyRounded = value))
     var gamutMargin: Float get() = values.gamutMargin; set(value) = change(values.copy(gamutMargin = value))
     var gamutMode: SelectionMode get() = values.gamutMode; set(value) = change(values.copy(gamutMode = value))
@@ -69,9 +74,7 @@ internal fun SelectionDialogLayer(settings: AppSettings, onSettingsChange: (AppS
     mainColor: Int, modifier: Modifier = Modifier) {
     SelectionDialogState.attach(androidx.compose.ui.platform.LocalContext.current)
     SelectionDialogState.modify?.let { modify ->
-        ModifySelectionDialog(modify, onApply = { width, rounded ->
-            if (modify == SelectionModify.EXPAND) canvas?.expandSelection(width, rounded) else canvas?.shrinkSelection(width, rounded)
-        }) { SelectionDialogState.modify = null }
+        ModifySelectionPanel(modify, canvas, modifier) { SelectionDialogState.modify = null }
     }
     if (SelectionDialogState.colorGamut) ColorGamutPanel(settings, canvas, modifier) { SelectionDialogState.colorGamut = false }
     if (SelectionDialogState.advancedFill) AdvancedFillDialog(settings, onSettingsChange, onApply = {
@@ -85,6 +88,9 @@ internal fun SelectionDialogLayer(settings: AppSettings, onSettingsChange: (AppS
 @Composable
 internal fun ModifySelectionFields() {
     SelectionDialogState.attach(androidx.compose.ui.platform.LocalContext.current)
+    // The bar covers the usual widths; the field below takes any.
+    PropertyBar(tr("Width", "宽度"), SelectionDialogState.modifyWidth.coerceIn(MODIFY_BAR_PX), MODIFY_BAR_PX,
+        { SelectionDialogState.modifyWidth = (it * 10f).roundToInt() / 10f }, {}, { "${(it * 10f).roundToInt() / 10f} px" })
     GridNumberField(tr("Width", "宽度"), SelectionDialogState.modifyWidth, "px", .1f..MAX_MODIFY_PX) { SelectionDialogState.modifyWidth = it }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         StudioFilterChip(selected = SelectionDialogState.modifyRounded, onClick = { SelectionDialogState.modifyRounded = true },
@@ -94,13 +100,52 @@ internal fun ModifySelectionFields() {
     }
 }
 
+/**
+ * Expand / Shrink over the canvas, whose selection shows the result while the width changes. OK makes
+ * it one undoable step; Cancel, and anything else that takes the panel away, puts the selection back.
+ */
 @Composable
-private fun ModifySelectionDialog(modify: SelectionModify, onApply: (Float, Boolean) -> Unit, onDismiss: () -> Unit) {
-    StudioDialog(onDismissRequest = onDismiss,
-        title = { Text(if (modify == SelectionModify.EXPAND) tr("Expand selected area", "扩大选择范围") else tr("Shrink selected area", "缩小选择范围")) },
-        text = { Column(Modifier.dialogContentWidth(300.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { ModifySelectionFields() } },
-        confirmButton = { TextButton(onClick = { onApply(SelectionDialogState.modifyWidth, SelectionDialogState.modifyRounded); onDismiss() }) { Text(tr("OK", "确定")) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel", "取消")) } })
+private fun ModifySelectionPanel(modify: SelectionModify, canvas: InkCanvasView?, modifier: Modifier, onClose: () -> Unit) {
+    val before = remember(canvas, modify) { canvas?.selectionSnapshot() }
+    val state = SelectionDialogState
+    val sign = if (modify == SelectionModify.EXPAND) 1f else -1f
+    fun show(pixels: Float) { if (before != null) canvas?.previewModifiedSelection(before, pixels, state.modifyRounded, state.modifyFromPageEdge) }
+    var shown by remember(canvas, modify) { mutableStateOf(false) }
+    fun restore() { if (shown) { shown = false; show(0f) } }
+    LaunchedEffect(before, state.modifyWidth, state.modifyRounded, state.modifyFromPageEdge, state.modifyPreview) {
+        if (!state.modifyPreview) restore() else {
+            // A dragged bar asks for the last width only.
+            kotlinx.coroutines.delay(40)
+            shown = true
+            show(sign * state.modifyWidth)
+        }
+    }
+    DisposableEffect(before) { onDispose { restore() } }
+    Box(modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
+        SelectionPanelSurface(Modifier.align(Alignment.TopCenter)) {
+            Text(if (modify == SelectionModify.EXPAND) tr("Expand selected area", "扩大选择范围") else tr("Shrink selected area", "缩小选择范围"))
+            ModifySelectionFields()
+            if (modify == SelectionModify.SHRINK) PropertySwitch(tr("Shrink from the canvas edge too", "应用到画布边界线"), state.modifyFromPageEdge, { state.modifyFromPageEdge = it })
+            PropertySwitch(tr("Preview", "预览"), state.modifyPreview, { state.modifyPreview = it })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { restore(); onClose() }) { Text(tr("Cancel", "取消")) }
+                TextButton(onClick = {
+                    restore()
+                    if (modify == SelectionModify.EXPAND) canvas?.expandSelection(state.modifyWidth, state.modifyRounded)
+                    else canvas?.shrinkSelection(state.modifyWidth, state.modifyRounded, state.modifyFromPageEdge)
+                    onClose()
+                }) { Text(tr("OK", "确定")) }
+            }
+        }
+    }
+}
+
+/** The card a selection dialog shows over the canvas; taps on it stay off the canvas. */
+@Composable
+private fun SelectionPanelSurface(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(modifier.padding(top = 28.dp).width(300.dp).pointerInput(Unit) { detectTapGestures { } }, shape = RoundedCornerShape(12.dp), color = Paper, shadowElevation = 8.dp) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(PropertyRowGap), content = content)
+    }
 }
 
 /**
@@ -147,3 +192,4 @@ private fun ColorGamutPanel(settings: AppSettings, canvas: InkCanvasView?, modif
 }
 
 private const val MAX_MODIFY_PX = 10_000f
+private val MODIFY_BAR_PX = 1f..25f

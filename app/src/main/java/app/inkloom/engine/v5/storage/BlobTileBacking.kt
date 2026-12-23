@@ -23,6 +23,10 @@ internal class BlobTileBacking(
         return PixelTileArchiveCodec.readTile(blob, rawCrc32, format, pixelCount)
     }
 
+    /** The blob as a manifest names it, if it lies in [directory] and is whole. */
+    fun storedIn(directory: File): PixelTileArchiveCodec.StoredBlob? = if (compressedBytes < 0 || file.parentFile != directory ||
+        file.length() != compressedBytes.toLong()) null else PixelTileArchiveCodec.StoredBlob(hash, rawCrc32, compressedBytes)
+
     override fun retain() = synchronized(users) { users[hash] = (users[hash] ?: 0) + 1 }
 
     override fun release() = synchronized(users) {

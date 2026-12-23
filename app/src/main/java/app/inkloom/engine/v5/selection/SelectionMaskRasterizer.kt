@@ -22,6 +22,7 @@ object SelectionMaskRasterizer {
         logicalWidth: Int,
         logicalHeight: Int,
         tileSize: Int = MaskTileSurface.DEFAULT_TILE_SIZE,
+        antiAlias: Boolean = true,
     ): MaskTileSurfaceSnapshot? {
         require(contour.closed) { "Only a finalized lasso can become selection truth" }
         require(documentWidth > 0f && documentHeight > 0f)
@@ -40,7 +41,8 @@ object SelectionMaskRasterizer {
             contour.points.drop(1).forEach { point -> lineTo(point.x * scaleX, point.y * scaleY) }
             close()
         }
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val paint = Paint().apply {
+            isAntiAlias = antiAlias
             color = Color.WHITE
             style = Paint.Style.FILL
         }

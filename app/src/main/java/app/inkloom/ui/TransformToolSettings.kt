@@ -10,7 +10,7 @@ import app.inkloom.ui.theme.MutedInk
 
 /** An open transform, for its Tool property: its mode and the commands the panel gives it. */
 internal class TransformSettingsInput(
-    val mode: SelectionTransformMode,
+    val mode: SelectionTransformMode?,
     val onMode: (SelectionTransformMode) -> Unit,
     /** OK (true) or Cancel (false). */
     val onFinish: (Boolean) -> Unit,
@@ -18,11 +18,17 @@ internal class TransformSettingsInput(
     val onFlip: (Boolean) -> Unit,
     /** Rotate 90° clockwise (true) or counterclockwise (false). */
     val onRotate90: (Boolean) -> Unit,
+    /** Off in the marquee's panel while no transform is open: OK and Cancel are greyed, a mode opens one. */
+    val open: Boolean = true,
+    /** The mesh's divisions along a side, and what sets them. */
+    val meshDivisions: Int = 3,
+    val onMeshDivisions: (Int) -> Unit = {},
 )
 
 /** The modes the transform panel lists, in the reference app's order. */
 internal val TransformPanelModes = listOf(
     SelectionTransformMode.FREEFORM, SelectionTransformMode.SCALE, SelectionTransformMode.DISTORT, SelectionTransformMode.ROTATE,
+    SelectionTransformMode.PERSPECTIVE, SelectionTransformMode.WARP,
 )
 
 internal fun transformPanelModeLabel(mode: SelectionTransformMode, language: UiLanguage): String = when (mode) {
@@ -70,7 +76,7 @@ internal fun transformSettings(input: ToolSettingsInput, transform: TransformSet
             TransformPanelModes.indexOf(transform.mode), pinnable = false) { transform.onMode(TransformPanelModes[it]) },
         commandSetting("transform.finish", listOf(
             language.text("OK", "确定") to { transform.onFinish(true) },
-            language.text("Cancel", "中止") to { transform.onFinish(false) })),
+            language.text("Cancel", "中止") to { transform.onFinish(false) }), enabled = transform.open),
         commandSetting("transform.flip", listOf(
             language.text("Flip horizontal", "水平翻转") to { transform.onFlip(true) },
             language.text("Flip vertical", "垂直翻转") to { transform.onFlip(false) })),
@@ -78,6 +84,13 @@ internal fun transformSettings(input: ToolSettingsInput, transform: TransformSet
             language.text("Rotate 90° left", "逆时针 90°") to { transform.onRotate90(false) },
             language.text("Rotate 90° right", "顺时针 90°") to { transform.onRotate90(true) })),
     )
+    if (transform.mode == SelectionTransformMode.WARP) {
+        val divisions = (1..8).toList()
+        result.add(1, ToolSetting("transform.mesh", language.text("Divisions", "分割数"), pinnable = false) { modifier ->
+            PropertyChoice(language.text("Divisions", "分割数"), divisions.map { "$it × $it" }, divisions.indexOf(transform.meshDivisions),
+                { transform.onMeshDivisions(divisions[it]) }, modifier)
+        })
+    }
     // Pixel art always moves whole pixels.
     if (input.pixelSizes) return result
     val methods = SelectionInterpolation.entries

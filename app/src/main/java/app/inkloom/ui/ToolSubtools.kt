@@ -5,6 +5,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -75,25 +81,26 @@ internal fun toolSubtools(tool: EditorTool, settings: AppSettings, onSettings: (
             // Erase selection: the selection pen taking away from the selection.
             val erasing = settings.selectionShape == SelectionShape.BRUSH && settings.selectionMode == app.inkloom.settings.SelectionMode.SUBTRACT
             val prefs = app.inkloom.settings.CanvasPreferences.decode(settings.canvasPreferences)
-            // Magnetic lasso: the lasso with its own Lasso settings, the magnet on.
-            fun magnetic(on: Boolean) {
+            // Magnetic lasso: the lasso with its own Lasso settings, the magnet on. The mixed lasso takes corners between freehand strokes.
+            fun lasso(magnetic: Boolean = false, mixed: Boolean = false) {
+                actions.onSelectionShape(SelectionShape.FREEFORM)
                 // The shape is set again: the canvas callback above saves its own copy of the settings.
-                if (prefs.magneticLasso != on) change { copy(selectionShape = SelectionShape.FREEFORM, canvasPreferences = prefs.copy(magneticLasso = on).encode()) }
+                if (prefs.magneticLasso != magnetic || settings.lassoMultipleInput != mixed) change { copy(selectionShape = SelectionShape.FREEFORM,
+                    lassoMultipleInput = mixed, canvasPreferences = prefs.copy(magneticLasso = magnetic).encode()) }
             }
+            val lassoing = settings.selectionShape == SelectionShape.FREEFORM
             SelectionSubtoolOrder.flatMap { shape ->
                 val entry = ToolSubtool(shape.name, selectionShapeIcon(shape), selectionShapeLabel(shape, language),
-                    settings.selectionShape == shape && !(shape == SelectionShape.BRUSH && erasing) && !(shape == SelectionShape.FREEFORM && prefs.magneticLasso),
+                    settings.selectionShape == shape && !(shape == SelectionShape.BRUSH && erasing) && !(lassoing && (prefs.magneticLasso || settings.lassoMultipleInput)),
                     selectionShapeDescription(shape, language)) {
-                    actions.onSelectionShape(shape)
-                    if (shape == SelectionShape.FREEFORM) magnetic(false)
+                    if (shape == SelectionShape.FREEFORM) lasso() else actions.onSelectionShape(shape)
                     if (shape == SelectionShape.BRUSH && erasing) change { copy(selectionShape = shape, selectionMode = app.inkloom.settings.SelectionMode.ADD) }
                 }
                 if (shape == SelectionShape.FREEFORM) return@flatMap listOf(entry,
                     ToolSubtool("MAGNETIC_LASSO", InkloomIcons.Magnet, language.text("Magnetic lasso", "磁性套索"),
-                        settings.selectionShape == SelectionShape.FREEFORM && prefs.magneticLasso) {
-                        actions.onSelectionShape(SelectionShape.FREEFORM)
-                        magnetic(true)
-                    })
+                        lassoing && prefs.magneticLasso) { lasso(magnetic = true) },
+                    ToolSubtool("MIXED_LASSO", InkloomIcons.MixedLasso, language.text("Polygon + freehand", "多边形＋手绘"),
+                        lassoing && settings.lassoMultipleInput && !prefs.magneticLasso) { lasso(mixed = true) })
                 // Auto select: three sub tools that differ in the layers they refer to.
                 if (shape == SelectionShape.MAGIC_WAND) return@flatMap AutoSelectSubtool.entries.map { sub ->
                     ToolSubtool(sub.key, sub.icon, sub.label(language), settings.selectionShape == shape && AutoSelectSubtool.of(settings.autoSelectReferenceTarget) == sub) {
@@ -172,6 +179,30 @@ internal fun currentSubtoolLabel(tool: EditorTool, settings: AppSettings, action
 /** The current sub tool's picture, for the tool chip. */
 internal fun currentSubtoolIcon(tool: EditorTool, settings: AppSettings, actions: ToolSubtoolActions): ImageVector =
     toolSubtools(tool, settings, {}, actions).firstOrNull(ToolSubtool::selected)?.icon ?: InkloomIcons.forTool(tool)
+
+/** Test tag of a sub tool button in Tool Settings, followed by its key. */
+internal const val ToolSubtoolIconTagPrefix = "tool-subtool-icon-"
+
+/**
+ * The current tool's sub tools as a grid of pictures at the top of its settings: one tap switches,
+ * the name shows on hover or a long press.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ToolSubtoolGrid(subtools: List<ToolSubtool>, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(6.dp)
+    FlowRow(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        subtools.forEach { subtool ->
+            HoverTooltip(subtool.label) {
+                Box(Modifier.size(width = 34.dp, height = 30.dp).clip(shape).background(if (subtool.selected) SageContainer else Color.Transparent)
+                    .selectable(subtool.selected, role = Role.RadioButton, onClick = subtool.onSelect)
+                    .testTag(ToolSubtoolIconTagPrefix + subtool.key), contentAlignment = Alignment.Center) {
+                    Icon(subtool.icon, subtool.description ?: subtool.label, Modifier.size(19.dp), tint = if (subtool.selected) Ink else MutedInk)
+                }
+            }
+        }
+    }
+}
 
 /** A sub tool: its picture and name, the current one filled. */
 @Composable

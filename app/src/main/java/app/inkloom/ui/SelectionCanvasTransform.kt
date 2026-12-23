@@ -154,6 +154,16 @@ internal class SelectionCanvasTransform(
         if (dragging) { dragging = false; pivotX = startPivotX; pivotY = startPivotY; replace(start); pivotChanged() }
     }
 
+    /** Takes over a drag that began at ([fromX], [fromY]) and is now at ([x], [y]), in view units, as a move of the box. */
+    fun beginMove(fromX: Float, fromY: Float, x: Float, y: Float, w: Int, h: Int) {
+        val scaleX = rasterWidth / w.coerceAtLeast(1).toFloat(); val scaleY = rasterHeight / h.coerceAtLeast(1).toFloat()
+        start = pose; startX = fromX * scaleX; startY = fromY * scaleY; dragging = true; navigating = false
+        startPivotX = pivotX; startPivotY = pivotY
+        pivotDragging = false; meshNode = -1; outsideTurn = false; outsideIdle = false
+        node = SelectionTransformNode.MOVE
+        nudge((x - fromX) * scaleX, (y - fromY) * scaleY)
+    }
+
     fun touch(event: MotionEvent, x: Float, y: Float, w: Int, h: Int, zoom: Float): Boolean {
         if (event.pointerCount > 1) { cancelGesture(); navigating = true; return false }
         if (navigating) {

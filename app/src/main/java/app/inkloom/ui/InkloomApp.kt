@@ -1961,6 +1961,8 @@ private fun EditorScreen(
     fun toggleBrushPanel() = setBrushPanelOpen(!panelState.isActive(EditorPanel.BRUSHES))
     val brushPopup = remember { BrushPopupState() }
     val toolPicks = remember { ToolPicks() }
+    val selectionToolMemory = remember { SelectionToolMemory() }
+    var selectionContourOpen by remember { mutableStateOf(false) }
     val toolPopup = remember { BrushPopupState() }
     /** Shows [brush]'s category in the brushes panel (the first one holding it), unfolding those above it. */
     fun showBrushCategory(brush: ImportedBrush?) {
@@ -3042,7 +3044,6 @@ private fun EditorScreen(
                                 tool = chosen
                                 canvasView?.tool = chosen
                                 when (chosen) {
-                                    EditorTool.SHAPE -> overlays.shapeInsertOpen = true
                                     EditorTool.TEXT -> { insertText = ""; overlays.textInsertOpen = true }
                                     EditorTool.NOTE -> { insertText = ""; overlays.stickyInsertOpen = true }
                                     EditorTool.LINK -> { insertLinkTitle = ""; insertLinkUrl = ""; overlays.linkInsertOpen = true }
@@ -3633,7 +3634,14 @@ private fun EditorScreen(
                 onMode = { canvasView?.setSelectionTransformMode(it) },
                 onFinish = { canvasView?.finishSelectionTransform(apply = it) },
                 onFlip = { canvasView?.flipSelection(it) },
-                onRotate90 = { canvasView?.rotateSelectionTransform90(it) }) },
+                onRotate90 = { canvasView?.rotateSelectionTransform90(it) },
+                meshDivisions = state.pose.meshColumns - 1, onMeshDivisions = { canvasView?.setSelectionMeshDensity(it + 1, it + 1) }) },
+            idleTransform = TransformSettingsInput(null,
+                onMode = { mode -> canvasView?.let { if (it.enterFreeTransform()) it.setSelectionTransformMode(mode) } }, onFinish = {},
+                onFlip = { horizontal -> canvasView?.let { if (it.enterFreeTransform()) it.flipSelection(horizontal) } },
+                onRotate90 = { clockwise -> canvasView?.let { if (it.enterFreeTransform()) it.rotateSelectionTransform90(clockwise) } }, open = false),
+            selectionContourOpen = selectionContourOpen,
+            onSelectionContour = { close -> if (close) canvasView?.commitSelectionContour() else canvasView?.cancelSelectionContour() },
         )
         fun chooseSelectionShape(shape: SelectionShape) { canvasView?.beginSelectionInput(shape); onSettingsChange(settings.copy(selectionShape = shape)) }
         fun toggleQuickMask() {
@@ -3666,9 +3674,19 @@ private fun EditorScreen(
                 modifier = modifier.toolPaletteLocked(selectionTransformState != null), topDivider = topDivider, headerAction = headerAction,
             )
         }
-        /** The current tool's settings: the Tool Settings palette, and the settings of the brush pop-up. */
+        /** The toolbox's selection buttons: a tap takes the tool up with the sub tool that button was last on. */
+        fun selectionTools(): SelectionTools {
+            val current = SelectionToolGroup.of(settings.selectionShape)
+            return SelectionTools(current) { group ->
+                val next = selectionToolMemory.pick(group, current, toolSubtools(EditorTool.SELECT, settings, onSettingsChange, subtoolActions()))
+                // Going from one selection button to another stays on the tool: picking it again would put it away.
+                if (tool != EditorTool.SELECT) toolPicks.tool(EditorTool.SELECT)
+                if (selectionTransformState == null) next?.onSelect?.invoke()
+            }
+        }
+        /** The current tool's settings: the Tool Settings palette, and the settings of the brush pop-up, which lists the sub tools itself. */
         @Composable
-        fun ToolPropertiesPane(modifier: Modifier = Modifier, topDivider: Boolean = true) {
+        fun ToolPropertiesPane(modifier: Modifier = Modifier, topDivider: Boolean = true, switchesSubtools: Boolean = false) {
             // An open transform takes the tool's place: its panel, not the brush's settings.
             val transforming = selectionTransformState != null
             val tool = if (transforming) EditorTool.SELECT else tool
@@ -3683,6 +3701,8 @@ private fun EditorScreen(
                 toolSettings = toolSettings(tool, toolSettingsInput()),
                 title = if (transforming) tr("Transform", "变换")
                     else currentSubtoolLabel(tool, settings, subtoolActions()).takeIf { tool != EditorTool.PEN && tool != EditorTool.ERASER },
+                subtools = if (!switchesSubtools || transforming) emptyList() else viewToolSubtools(ViewToolSelection.current, settings, onSettingsChange)
+                    ?: panelSubtools(tool, settings, toolSubtools(tool, settings, onSettingsChange, subtoolActions())),
                 vectorLayer = selectedPage.layers.any { it.id == activeLayerId && it.vector != null },
                 brushSettings = activeBrush?.takeIf { !transforming }?.takeIf { (tool in setOf(EditorTool.PEN, EditorTool.ERASER) && it.toolBinding.role in setOf(app.inkloom.model.BrushToolRole.PAINT, app.inkloom.model.BrushToolRole.ERASE)) ||
                     BrushPanelTools.ownsPanel(tool, it.toolBinding.role) }?.let { brush -> { popup ->
@@ -3805,6 +3825,7 @@ private fun EditorScreen(
                     .onGloballyPositioned { coordinates ->
                         viewportWidthPx = coordinates.size.width.toFloat()
                         viewportHeightPx = coordinates.size.height.toFloat()
+                        canvasView?.setVisibleArea(viewportWidthPx, viewportHeightPx)
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -3849,11 +3870,14 @@ private fun EditorScreen(
                     onLayerPickPreview = { layerPickPreviewId = it },
                     onView = { view ->
                         canvasView = view
+                        view.setVisibleArea(viewportWidthPx, viewportHeightPx)
                         canvasViewDocument = document.id
                         view.onHistoryChanged = { historyList = it }
                         view.onEditRecorded = { if (currentAppearancePage.infinite) growInfinitePage() }
                         historyList = view.historyList
                         view.onSelectionTransformChanged = { selectionTransformState = it }
+                        view.onSelectionContourChanged = { selectionContourOpen = it }
+                        selectionContourOpen = view.selectionContourOpen
                         view.onLayerMaskEditingChanged = { editingMaskId = it }
                         maskEditor.attach(view)
                         view.onLayerMaskStrokeCommitted = maskEditor::publishStroke
@@ -4147,7 +4171,7 @@ private fun EditorScreen(
                                 exitCanvasNavigation()
                                 if (tool == EditorTool.EYEDROPPER) restorePreviousDrawingTool() else { rememberDrawingSelection(); tool = EditorTool.EYEDROPPER }
                             }
-                            ShortcutAction.SHAPE_TOOL -> { exitCanvasNavigation(); tool = EditorTool.SHAPE; overlays.shapeInsertOpen = true }
+                            ShortcutAction.SHAPE_TOOL -> { exitCanvasNavigation(); tool = EditorTool.SHAPE }
                             ShortcutAction.TEXT_TOOL -> { exitCanvasNavigation(); tool = EditorTool.TEXT; insertText = ""; overlays.textInsertOpen = true }
                             ShortcutAction.NOTE_TOOL -> { exitCanvasNavigation(); tool = EditorTool.NOTE; insertText = ""; overlays.stickyInsertOpen = true }
                             ShortcutAction.LINK_TOOL -> { exitCanvasNavigation(); tool = EditorTool.LINK; insertLinkTitle = ""; insertLinkUrl = ""; overlays.linkInsertOpen = true }
@@ -4597,7 +4621,6 @@ private fun EditorScreen(
                                 brushOpacity = savedBrushOpacity(remembered, savedBrushOpacity(remembered, remembered?.defaultOpacity ?: settings.penOpacity, EditorTool.PEN), EditorTool.SHAPE)
                                 brushSize = savedBrushSize(remembered, savedBrushSize(remembered, remembered?.defaultSize ?: settings.penSize, EditorTool.PEN), EditorTool.SHAPE)
                             }
-                            overlays.shapeInsertOpen = true
                         }
                         EditorTool.TEXT -> { insertText = ""; overlays.textInsertOpen = true }
                         EditorTool.NOTE -> { insertText = ""; overlays.stickyInsertOpen = true }
@@ -4614,7 +4637,7 @@ private fun EditorScreen(
                     showBrushCategory(activeBrush)
                 }
                 toolPicks.tool = ::chooseTool; toolPicks.kind = ::pickBrushKind
-                if (settings.showToolbar) CompositionLocalProvider(LocalBrushKindRail provides BrushKindRail(BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds), ::pickBrushKind), LocalOpenBrushPopup provides ::openBrushPopup, LocalOpenToolPopup provides { _, anchor, side -> openToolPopup(anchor, side) }, LocalCustomizeToolRail provides { toolRailOrganizerOpen = true }) { ToolDock(tool = tool, toolPaletteLayout = settings.toolPaletteLayout, onTool = ::chooseTool, onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() }, referenceTarget = settings.referenceTarget, onReferenceTarget = { onSettingsChange(settings.copy(referenceTarget = it)) }, correctLineMode = settings.correctLineMode, correctLineAmount = settings.correctLineAmount, onCorrectLineMode = { onSettingsChange(settings.copy(correctLineMode = it)) }, onCorrectLineAmount = { onSettingsChange(settings.copy(correctLineAmount = it.coerceIn(0f, 1f))) }, eraserPreset = settings.eraserPreset, onEraserPreset = { preset -> onSettingsChange(settings.copy(eraserPreset = preset)) }, rulerEnabled = settings.rulerEnabled, rulerSnapDegrees = settings.rulerSnapDegrees, onToggleRuler = { onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) }, onRulerSnap = { onSettingsChange(settings.copy(rulerSnapDegrees = it)) }, onResetRuler = { onSettingsChange(settings.copy(rulerCenterX = .5f, rulerCenterY = .5f, rulerAngleDegrees = 0f)) }, gridSnapEnabled = viewSnapOn(CommandCatalog.SHOW_GRID, settings), gridSpacing = settings.gridSpacing, alignmentGuidesEnabled = settings.alignmentGuidesEnabled, onToggleGridSnap = { toggledViewSnap(CommandCatalog.SHOW_GRID, settings)?.let(onSettingsChange) }, onGridSpacing = { onSettingsChange(settings.copy(gridSpacing = it)) }, onToggleAlignmentGuides = { onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) }, onResetAlignmentGuides = { onSettingsChange(settings.copy(verticalGuideX = .5f, horizontalGuideY = .5f)) }, onDragStart = {
+                if (settings.showToolbar) CompositionLocalProvider(LocalSelectionTools provides selectionTools(), LocalBrushKindRail provides BrushKindRail(BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds), ::pickBrushKind), LocalOpenBrushPopup provides ::openBrushPopup, LocalOpenToolPopup provides { _, anchor, side -> openToolPopup(anchor, side) }, LocalCustomizeToolRail provides { toolRailOrganizerOpen = true }) { ToolDock(tool = tool, toolPaletteLayout = settings.toolPaletteLayout, onTool = ::chooseTool, onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() }, referenceTarget = settings.referenceTarget, onReferenceTarget = { onSettingsChange(settings.copy(referenceTarget = it)) }, correctLineMode = settings.correctLineMode, correctLineAmount = settings.correctLineAmount, onCorrectLineMode = { onSettingsChange(settings.copy(correctLineMode = it)) }, onCorrectLineAmount = { onSettingsChange(settings.copy(correctLineAmount = it.coerceIn(0f, 1f))) }, eraserPreset = settings.eraserPreset, onEraserPreset = { preset -> onSettingsChange(settings.copy(eraserPreset = preset)) }, rulerEnabled = settings.rulerEnabled, rulerSnapDegrees = settings.rulerSnapDegrees, onToggleRuler = { onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) }, onRulerSnap = { onSettingsChange(settings.copy(rulerSnapDegrees = it)) }, onResetRuler = { onSettingsChange(settings.copy(rulerCenterX = .5f, rulerCenterY = .5f, rulerAngleDegrees = 0f)) }, gridSnapEnabled = viewSnapOn(CommandCatalog.SHOW_GRID, settings), gridSpacing = settings.gridSpacing, alignmentGuidesEnabled = settings.alignmentGuidesEnabled, onToggleGridSnap = { toggledViewSnap(CommandCatalog.SHOW_GRID, settings)?.let(onSettingsChange) }, onGridSpacing = { onSettingsChange(settings.copy(gridSpacing = it)) }, onToggleAlignmentGuides = { onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) }, onResetAlignmentGuides = { onSettingsChange(settings.copy(verticalGuideX = .5f, horizontalGuideY = .5f)) }, onDragStart = {
                     toolbarDragOrigin = Triple(settings.toolbarDock, toolbarX, toolbarY)
                     toolbarDragTravel = 0f
                     if (settings.toolbarDock == ToolbarDock.FREE) {
@@ -5005,7 +5028,8 @@ private fun EditorScreen(
                         )),
                         selection = SelectionCommandHandlers({ settings }, onSettingsChange, { canvasView },
                             { commandHost.registry.run(CommandCatalog.OBJECT_TOOL) }, { en, zh -> Toast.makeText(context, settings.language.text(en, zh), Toast.LENGTH_SHORT).show() },
-                            toSelectionLayer = ::convertToSelectionLayer, fromSelectionLayer = ::convertSelectionLayerToSelection),
+                            toSelectionLayer = ::convertToSelectionLayer, fromSelectionLayer = ::convertSelectionLayerToSelection,
+                            pasteKeepingSelection = { clipboard().paste(atViewCenter = false, keepSelection = true) }),
                         target = EditorCommandWiring(commandHost, { canvasView }, { selectedPage }, { activeLayerId }, { secondaryLayers },
                             appearanceEditor, maskEditor,
                             toggleLock = { bridge?.shell?.toggleLayerLock?.invoke(document.id, selectedPage.id, it) },
@@ -5229,7 +5253,7 @@ private fun EditorScreen(
                     }
                     // One brush tree in every layout: its tabs, sub-categories and brushes.
                     EditorPanel.BRUSHES -> BrushTreePane(brushTreeHost(), Modifier.fillMaxSize())
-                    EditorPanel.TOOLBOX -> CompositionLocalProvider(
+                    EditorPanel.TOOLBOX -> CompositionLocalProvider(LocalSelectionTools provides selectionTools(),
                         LocalBrushKindRail provides BrushKindRail(BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds)) { toolPicks.kind(it) },
                         LocalOpenBrushPopup provides ::openBrushPopup, LocalOpenToolPopup provides { _, anchor, side -> openToolPopup(anchor, side) },
                         LocalCustomizeToolRail provides { toolRailOrganizerOpen = true }) {
@@ -5237,7 +5261,7 @@ private fun EditorScreen(
                             ::selectWorkspaceBrush, brushColor, ::changeBrushColor, locked = selectionTransformState != null))
                     }
                     EditorPanel.SUBTOOLS -> SubtoolsPane()
-                    EditorPanel.PROPERTIES -> ToolPropertiesPane()
+                    EditorPanel.PROPERTIES -> ToolPropertiesPane(switchesSubtools = EditorPanel.SUBTOOLS !in panelState.layout.open)
                     EditorPanel.NAVIGATOR -> NavigatorPanel(canvasView?.takeIf { it.width > 0 && it.height > 0 && viewportWidthPx > 0f && viewportHeightPx > 0f }?.let {
                         NavigatorTarget(selectedPage, ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically), it.width.toFloat(), it.height.toFloat(), viewportWidthPx, viewportHeightPx)
                     }, assets, settings.language, ::applyViewport, ::fitPage, ::actualSize,
@@ -5247,6 +5271,8 @@ private fun EditorScreen(
                         onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() },
                         onDeselect = { if (canvasView?.clearSelection() == true) selectionFeather = 0f },
                         onInvertSelection = { commandHost.registry.run(CommandCatalog.INVERT_SELECTION) },
+                        hasSelection = selectionActive, selectionBorder = settings.viewSnapSettings.selectionBorder,
+                        onSelectionBorder = { commandHost.registry.run(CommandCatalog.SELECTION_BORDER) },
                         target = canvasView?.takeIf { it.width > 0 && it.height > 0 && viewportWidthPx > 0f && viewportHeightPx > 0f }?.let {
                             NavigatorTarget(selectedPage, ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically), it.width.toFloat(), it.height.toFloat(), viewportWidthPx, viewportHeightPx)
                         },
@@ -5526,14 +5552,6 @@ private fun EditorScreen(
             }.getOrNull() } },
         )
 
-        if (overlays.shapeInsertOpen) StudioDialog(
-            onDismissRequest = { overlays.shapeInsertOpen = false },
-            title = { Text(tr("Draw shape", "绘制形状")) },
-            // Shape choices wrap instead of hiding in a sideways strip; the body scrolls at large fonts.
-            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) { ShapeToolDialogChoices(settings, document.kind.isPicture, insertShape, { insertShape = it }, onSettingsChange) } },
-            confirmButton = { Button(onClick = { overlays.shapeInsertOpen = false; tool = EditorTool.SHAPE; canvasView?.tool = EditorTool.SHAPE }) { Text(tr("Draw", "绘制")) } },
-            dismissButton = { TextButton(onClick = { overlays.shapeInsertOpen = false }) { Text(tr("Cancel", "取消")) } },
-        )
         if (overlays.imageInsertOpen) StudioDialog(
             onDismissRequest = { overlays.imageInsertOpen = false },
             title = { Text(tr("Add page image", "添加页面图片")) },

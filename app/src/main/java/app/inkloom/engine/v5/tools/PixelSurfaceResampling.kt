@@ -66,9 +66,10 @@ object PixelSurfaceResampling {
     }
 
     /**
-     * A canvas grown or cut by whole tiles at the same scale: every tile moves as it is, so the
-     * pixels are copied, never interpolated, and the work is one copy per drawn tile. Null when
-     * the change is anything else.
+     * A canvas grown or cut by whole tiles at the same scale: every tile moves as it is. A whole
+     * tile is shared with [source], neither copied nor read from disk, so a big page that grows
+     * takes no memory for it; only tiles the old or the new edge cuts are copied. Null when the
+     * change is anything else.
      */
     internal fun shiftedByWholeTiles(source: PixelTileSurfaceSnapshot, width: Int, height: Int, scaleX: Float, scaleY: Float,
                                      offsetX: Float, offsetY: Float, targetTileSize: Int): PixelTileSurface? {
@@ -78,9 +79,18 @@ object PixelSurfaceResampling {
         val dx = offsetX.toInt(); val dy = offsetY.toInt()
         if (dx % tile != 0 || dy % tile != 0) return null
         val shiftColumns = dx / tile; val shiftRows = dy / tile
-        val output = PixelTileSurface(width, height, tile, pixelFormat = source.pixelFormat)
-        output.beginWrite("shift canvas").use { write ->
-            source.tileInfo.forEach { info ->
+        fun whole(key: PixelTileKey, w: Int, h: Int) = key.column >= 0 && key.row >= 0 && (key.column + 1) * tile <= w && (key.row + 1) * tile <= h
+        val shared = HashMap<PixelTileKey, TilePixels>()
+        val cut = ArrayList<PixelTileInfo>()
+        source.tileInfo.forEach { info ->
+            val key = PixelTileKey(info.key.column + shiftColumns, info.key.row + shiftRows)
+            val pixels = source.tilePixelsAt(info.key)
+            if (pixels != null && info.generation >= 0L && whole(info.key, source.logicalWidth, source.logicalHeight) && whole(key, width, height)) shared[key] = pixels
+            else cut += info
+        }
+        val output = PixelTileSurface.restoreTiles(width, height, tile, java.util.UUID.randomUUID().toString(), 1L, source.pixelFormat, shared)
+        if (cut.isNotEmpty()) output.beginWrite("shift canvas").use { write ->
+            cut.forEach { info ->
                 val key = PixelTileKey(info.key.column + shiftColumns, info.key.row + shiftRows)
                 val left = key.column * tile; val top = key.row * tile
                 if (key.column < 0 || key.row < 0 || left >= width || top >= height) return@forEach

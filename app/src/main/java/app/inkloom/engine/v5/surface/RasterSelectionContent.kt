@@ -144,10 +144,32 @@ object RasterSelectionContent {
             }
             return coverage
         }
+        // A tile the fill covers completely comes out the same wherever it held the same pixels: with an
+        // opaque colour, or over tiles still empty, the inside of a fill is one shared tile. A page-wide
+        // fill then takes the memory of its edges, not of the page.
+        val sameSize = mask.logicalWidth == surface.logicalWidth && mask.logicalHeight == surface.logicalHeight && mask.tileSize == surface.tileSize
+        val rgba = surface.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888
+        val opaque = source ushr 24 == 255 && !blended && !preserveAlpha
+        val covered = java.util.IdentityHashMap<TilePixels?, TilePixels>()
+        fun coveredTile(before: TilePixels?): TilePixels = covered.getOrPut(if (opaque) null else before) {
+            val pixels = if (opaque || before == null) null else (before.buffer as Argb8888TileBuffer).values
+            TilePixels(Argb8888TileBuffer(IntArray(surface.tileSize * surface.tileSize) { index ->
+                val destination = pixels?.get(index) ?: 0
+                when {
+                    blended -> app.inkloom.engine.v5.composite.StrokeBlend.composite(destination, source, blendMode, preserveAlpha, blendScratch)
+                    preserveAlpha -> sourceAtopArgb(source, destination)
+                    else -> sourceOverArgb(source, destination)
+                }
+            }))
+        }
         val transaction = surface.beginWrite("fill raster region")
         try {
             visitSelectionTiles(mask, bounds, surface.logicalWidth, surface.logicalHeight, surface.tileSize, radius) { key, tileBounds, localDirty ->
-                when (surface.pixelFormat) {
+                if (rgba && sameSize && localDirty.width == surface.tileSize && localDirty.height == surface.tileSize && mask.uniformAlphaAt(key) == 255) {
+                    val before = surface.publishedTile(key)?.tile
+                    // Nothing to colour where the transparency is locked.
+                    if (!preserveAlpha || before != null) transaction.setSharedTile(key, coveredTile(before))
+                } else when (surface.pixelFormat) {
                     PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> transaction.editTile(key, localDirty) { values, stride ->
                         for (y in tileBounds.top until tileBounds.bottom) for (x in tileBounds.left until tileBounds.right) {
                             val index = (y - key.row * surface.tileSize) * stride + x - key.column * surface.tileSize

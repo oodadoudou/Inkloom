@@ -80,8 +80,8 @@ class ToolPopupWindowTest {
         openNote()
         compose.onNodeWithContentDescription("Paint bucket").performClick()
         compose.onAllNodesWithContentDescription("Advanced fill settings").fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
-        listOf("Close gap", "Tolerance", "Area scaling").forEach { compose.onNodeWithContentDescription(it).assertExists() }
-        compose.onNodeWithContentDescription("Close gap").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(12f) } // 1
+        listOf("Leak prevention", "Transparency tolerance", "Area scaling").forEach { compose.onNodeWithContentDescription(it).assertExists() }
+        compose.onNodeWithContentDescription("Leak prevention").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(12f) } // 1
         compose.waitUntil(5_000) { store.load().fillCloseGapPixels == 12f }
     }
 
@@ -121,7 +121,7 @@ class ToolPopupWindowTest {
 
     @Test fun selectionModeSitsInTheContextBarAndThePopupListsTheSubTools() {
         openNote()
-        compose.onNodeWithContentDescription("Select").performClick()
+        compose.onNodeWithContentDescription("Lasso").performClick()
         compose.waitUntil(5_000) { canvas().tool == EditorTool.SELECT }
         compose.onNodeWithContentDescription("Add to selection").performClick()                    // 1
         compose.waitUntil(5_000) { canvas().selectionMode == app.inkloom.settings.SelectionMode.ADD }

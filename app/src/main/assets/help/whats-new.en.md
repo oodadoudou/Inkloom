@@ -1,4 +1,14 @@
 # What's new
+## 1.5.0
+- The infinite canvas stays smooth: brushes no longer lag on a big canvas, on filled areas, with translucent layers or zoomed out, and a canvas that grows no longer runs out of memory and closes the app.
+- Pick a tool and its sub tools appear as icons at the top of Tool property: one tap switches. Rest the pen or mouse on an icon, or hold it with a finger, to see its name. Shape no longer opens a dialog first.
+- The selection tool is now four buttons, Marquee, Lasso, Magic wand and Selection pen, and each remembers the sub tool it was last on.
+- Marquee: the transform modes, flips and turns are in its panel, and dragging inside the selection moves what is selected.
+- Lasso: the new Polygon + freehand places a corner with a tap and draws freehand with a drag; a double tap closes it. Anti-aliasing can be turned off, and Select enclosed areas takes only what the lines inside the lasso close off.
+- Magic wand: two more modes, Transparent area (soft lines) and Drawn area, plus Fewer tiny misses, Expand width and Ignore what is selected. Each tap adds to the selection or takes away from it.
+- Expand and Shrink show the result while you adjust them. New commands expand or shrink by 1 pixel and paste without deselecting, and a view bar button shows or hides the selection outline.
+- New canvas sizes: 1000 × 1000, 1500 × 1500, and at 300 dpi A4 and 4000 × 3000.
+
 ## 1.4.5
 - The message about notebooks that could not be read now lists them and says why, and each can be exported or deleted permanently. Later, View in Trash opens the same list.
 - Once no unreadable notebook is left, Inkloom again clears pictures and ink nothing uses, so deleting notebooks frees their space.

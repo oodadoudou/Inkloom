@@ -33,6 +33,29 @@ class CanvasSizingTest {
         assertEquals(source.pixelAt(10, 20), rotated.pixelAt(43, 10))
     }
 
+    @Test fun aCanvasGrownByWholeTilesSharesItsPixelsInsteadOfCopyingThem() {
+        // Two whole tiles and one the page's right edge cuts.
+        val source = PixelTileSurface(160, 64, 64)
+        source.beginWrite("ink").use { it.setPixel(10, 20, 0xff402010.toInt()); it.setPixel(70, 5, 0xff102040.toInt()); it.setPixel(140, 9, 0xff00ff00.toInt()); it.commit().close() }
+        val before = source.snapshot()
+        val grown = PixelSurfaceResampling.resample(before, 288, 128, 1f, 1f, 64f, 64f).snapshot()
+        assertEquals(source.pixelAt(10, 20), grown.pixelAt(74, 84))
+        assertEquals(source.pixelAt(70, 5), grown.pixelAt(134, 69))
+        assertEquals(source.pixelAt(140, 9), grown.pixelAt(204, 73))
+        assertSame(before.tilePixelsAt(PixelTileKey(0, 0)), grown.tilePixelsAt(PixelTileKey(1, 1)))
+        assertSame(before.tilePixelsAt(PixelTileKey(1, 0)), grown.tilePixelsAt(PixelTileKey(2, 1)))
+        assertNotSame(before.tilePixelsAt(PixelTileKey(2, 0)), grown.tilePixelsAt(PixelTileKey(3, 1)))
+    }
+
+    @Test fun drawingOnAGrownCanvasLeavesTheOldOneAlone() {
+        val source = PixelTileSurface(64, 64, 64)
+        source.beginWrite("ink").use { it.setPixel(1, 1, 0xff402010.toInt()); it.commit().close() }
+        val grown = PixelSurfaceResampling.resample(source.snapshot(), 128, 64, 1f, 1f, 64f, 0f)
+        grown.beginWrite("more").use { it.setPixel(66, 1, 0xff00ff00.toInt()); it.commit().close() }
+        assertEquals(0xff00ff00.toInt(), grown.pixelAt(66, 1))
+        assertEquals(0, source.pixelAt(2, 1))
+    }
+
     @Test fun streamingPngHasValidCrcDensityDimensionsAndLosslessRgba() {
         val bytes = ByteArrayOutputStream()
         StreamingPng.write(bytes, 2, 2, 300f) { y, row -> row[0] = if (y == 0) 0x80ff0000.toInt() else 0xff00ff00.toInt(); row[1] = 0 }

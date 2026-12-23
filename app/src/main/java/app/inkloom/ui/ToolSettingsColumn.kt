@@ -61,8 +61,12 @@ internal class ToolSetting(
     val pinnable: Boolean = true,
     /** How the context bar shows it when pinned; settings without one stay in the palette. */
     val compact: (@Composable () -> Unit)? = null,
+    /** Shown in the palette whatever is pinned, in its place among the others like it: the options a tool's work rests on. */
+    val always: Boolean = false,
     val row: @Composable (Modifier) -> Unit,
-)
+) {
+    fun alwaysShown(): ToolSetting = ToolSetting(id, label, value, pinnable, compact, always = true, row)
+}
 
 /** A numeric setting as a [PropertyBar]: its row and its context-bar value from one description. */
 internal fun barSetting(id: String, label: String, value: ToolSettingValue): ToolSetting =
@@ -109,6 +113,12 @@ internal fun shownToolSettings(settings: List<ToolSetting>, pins: List<String>):
     return pinned + settings.filterNot(ToolSetting::pinnable)
 }
 
+/** What the palette lists before "More": the settings always shown, in list order, then the pinned ones as [shownToolSettings] has them. */
+internal fun paletteToolSettings(settings: List<ToolSetting>, pins: List<String>): List<ToolSetting> {
+    val (always, rest) = settings.partition(ToolSetting::always)
+    return always + shownToolSettings(rest, pins)
+}
+
 /** The width of a setting's bar in the context bar. */
 internal val ContextBarValueWidth = 150.dp
 
@@ -148,14 +158,14 @@ internal fun ToolSettingsColumn(
     modifier: Modifier = Modifier,
 ) {
     var more by rememberSaveable { mutableStateOf(false) }
-    val shown = shownToolSettings(settings, pins)
+    val shown = paletteToolSettings(settings, pins)
     val hidden = settings.filter { it.pinnable && it !in shown }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PropertyRowGap)) {
         shown.forEach { setting ->
-            if (more && setting.pinnable) PinnedToolSettingRow(setting, pinned = true, onPinned)
+            if (more && setting.pinnable && !setting.always) PinnedToolSettingRow(setting, pinned = true, onPinned)
             else setting.row(Modifier.fillMaxWidth())
         }
-        if (hidden.isNotEmpty() || shown.any(ToolSetting::pinnable)) MoreSettingsToggle(more) { more = !more }
+        if (hidden.isNotEmpty() || shown.any { it.pinnable && !it.always }) MoreSettingsToggle(more) { more = !more }
         if (more) hidden.forEach { setting -> PinnedToolSettingRow(setting, pinned = false, onPinned) }
     }
 }

@@ -415,9 +415,9 @@ class SelectionWindowRegressionTest {
         assertTrue("Commit and exit retains the selection for painting", view.hasActiveSelection())
         tapAt(toolbarCenter("Selection")); compose.waitForIdle()
         org.junit.Assert.assertFalse(view.hasActiveSelection())
-        tap("Select"); assertEquals(EditorTool.SELECT, view.tool)
+        tap("Lasso"); assertEquals(EditorTool.SELECT, view.tool)
         // Tapping the current tool again opens its pop-up; the launcher's check leaves the tool.
-        tap("Select"); compose.openToolPopup(); assertEquals(EditorTool.SELECT, view.tool)
+        tap("Lasso"); compose.openToolPopup(); assertEquals(EditorTool.SELECT, view.tool)
         compose.closeToolPopup(); tap("Exit selection tool"); assertEquals(EditorTool.PEN, view.tool)
     }
 

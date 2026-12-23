@@ -363,6 +363,37 @@ class PixelTileCanvasRendererTest {
         renderer.close()
     }
 
+    @Test fun aFrameDrawsOnlyTheVisibleTilesAtTheResolutionShown() {
+        val surface = PixelTileSurface(2048, 2048, tileSize = 128)
+        surface.beginWrite("painted page").use { write ->
+            for (row in 0..15) for (column in 0..15) write.editTile(PixelTileKey(column, row), PixelRect(0, 0, 128, 128)) { pixels, _ ->
+                pixels.fill(premultiplied(Color.rgb(column * 16, row * 16, 40)))
+            }
+            write.commit().close()
+        }
+        val output = Bitmap.createBitmap(2048, 2048, Bitmap.Config.ARGB_8888)
+        val page = RectF(0f, 0f, 2048f, 2048f)
+        PixelTileCanvasRenderer(maximumCacheBytes = 4L * 128 * 128 * 4).use { renderer ->
+            renderer.beginFrame(RectF(256f, 256f, 1024f, 1024f), 1f)
+            renderer.draw(Canvas(output), surface.snapshot(), page)
+            renderer.endFrame()
+            assertEquals("6 by 6 tiles show", 36, renderer.lastDrawnTileCount)
+            assertEquals("Tiles on the screen stay, however small the cache", 36, renderer.retainedTileCount)
+            assertEquals(Color.rgb(64, 64, 40), output.getPixel(600, 600))
+            assertEquals(Color.TRANSPARENT, output.getPixel(1500, 1500))
+
+            renderer.releaseSurface(surface.surfaceId)
+            output.eraseColor(Color.TRANSPARENT)
+            renderer.beginFrame(page, .25f)
+            renderer.draw(Canvas(output), surface.snapshot(), page)
+            renderer.endFrame()
+            assertEquals(256, renderer.lastDrawnTileCount)
+            assertEquals("A quarter of the resolution each way", 256L * 32 * 32 * 4, renderer.retainedBitmapByteSize)
+            for (at in listOf(5, 600, 1100, 2040)) assertEquals(surface.pixelAt(at, at), output.getPixel(at, at))
+        }
+        output.recycle()
+    }
+
     @Test fun changedGenerationReplacesOnlyItsCachedTile() {
         val surface = PixelTileSurface(256, 128, tileSize = 128)
         surface.beginWrite("initial").use { write ->

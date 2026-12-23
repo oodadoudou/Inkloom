@@ -9,6 +9,8 @@ sealed interface PixelTileBuffer {
     fun copyBuffer(): PixelTileBuffer
     fun contentEquals(other: PixelTileBuffer): Boolean
     fun nonTransparentPixelCount(): Int
+    /** No pixel lets anything below show. */
+    fun isOpaque(): Boolean
     fun premultipliedArgbAt(index: Int): Int
     fun premultipliedLinearAt(index: Int): LinearRgba
 
@@ -34,6 +36,7 @@ class Argb8888TileBuffer(val values: IntArray) : PixelTileBuffer {
     override fun nonTransparentPixelCount(): Int =
         NativeRasterOps.nonTransparentPixelCount(values).takeIf { it >= 0 }
             ?: values.count { it ushr 24 != 0 }
+    override fun isOpaque(): Boolean = values.all { it ushr 24 == 255 }
     override fun premultipliedArgbAt(index: Int): Int = values[index]
     override fun premultipliedLinearAt(index: Int): LinearRgba =
         PackedRgbaF16.premultiplied(PackedRgbaF16.fromPremultipliedArgb8888(values[index]))
@@ -46,6 +49,7 @@ class RgbaF16TileBuffer(val values: LongArray) : PixelTileBuffer {
     override fun contentEquals(other: PixelTileBuffer): Boolean =
         other is RgbaF16TileBuffer && values.contentEquals(other.values)
     override fun nonTransparentPixelCount(): Int = values.count { !PackedRgbaF16.isTransparent(it) }
+    override fun isOpaque(): Boolean = values.all { PackedRgbaF16.alpha(it) >= 1f }
     override fun premultipliedArgbAt(index: Int): Int = PackedRgbaF16.toPremultipliedArgb8888(values[index])
     override fun premultipliedLinearAt(index: Int): LinearRgba = PackedRgbaF16.premultiplied(values[index])
 }

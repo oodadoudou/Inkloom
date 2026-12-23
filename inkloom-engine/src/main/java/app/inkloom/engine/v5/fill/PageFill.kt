@@ -174,7 +174,7 @@ object PageFill {
         if (inside.isEmpty() || workingBytes(width, height) > BUDGET_BYTES) return null
         val differences = Differences(width, height, target(width, inside, targetColor, render) ?: return null)
         BandReader(differences, render).use { reader -> while (!differences.complete) if (!reader.next()) return null }
-        return coverage(differences, inside, tolerance, antiAlias, connectedOnly, underLinePixels, tileSize)
+        return coverage(differences, inside, tolerance, antiAlias, connectedOnly, underLinePixels, tileSize = tileSize)
     }
 
     /** The seeds inside a [width] × [height] page. */
@@ -185,6 +185,8 @@ object PageFill {
     fun coverage(differences: Differences, seeds: List<Long>, tolerance: Int, antiAlias: Boolean, connectedOnly: Boolean = true,
                  /** How far the area runs on under the pixels it cannot fill (see [BucketRegion.Options.underLinePixels]). */
                  underLinePixels: Int = 0,
+                 /** How far the area runs into partly covered pixels (see [BucketRegion.Options.tipPixels]). */
+                 tipPixels: Int = 0,
                  /** Tile size of the mask; a selection's is [MaskTileSurface.SELECTION_TILE_SIZE]. */
                  tileSize: Int = MaskTileSurface.DEFAULT_TILE_SIZE): MaskTileSurface? {
         check(differences.complete) { "the page is not fully read" }
@@ -198,13 +200,16 @@ object PageFill {
         if (connectedOnly) inside.forEach { area.from(x(it), y(it)) }
         else if (inside.any { values.get(x(it), y(it)) <= limit }) area.everything()
         if (area.isEmpty) return null
-        if (underLinePixels > 0) underLines(width, height, values, limit, covered, area, underLinePixels)
+        if (tipPixels > 0) {
+            val tip = BucketRegion.tipLimit(differences.target, limit)
+            growInto(width, height, covered, area, tipPixels) { values[it] in limit + 1..tip }
+        }
+        if (underLinePixels > 0) growInto(width, height, covered, area, underLinePixels) { values[it] > limit }
         return write(width, height, area, covered, values.takeIf { antiAlias && connectedOnly }, limit, tileSize)
     }
 
-    /** Grows [covered] [steps] steps into the pixels beyond [limit] only, as [MaskGrowth.grow] does with its allowed set. */
-    private fun underLines(width: Int, height: Int, values: DifferenceTiles, limit: Int, covered: LongArray, area: Flood, steps: Int) {
-        fun line(index: Int) = values[index] > limit
+    /** Grows [covered] [steps] steps into the pixels [line] allows only, as [MaskGrowth.grow] does with its allowed set. */
+    private inline fun growInto(width: Int, height: Int, covered: LongArray, area: Flood, steps: Int, line: (Int) -> Boolean) {
         var frontier = IntList(1024)
         for (y in area.top..area.bottom) for (x in area.left..area.right) {
             val index = y * width + x

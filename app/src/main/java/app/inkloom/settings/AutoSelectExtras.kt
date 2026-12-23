@@ -22,6 +22,27 @@ data class AutoSelectExtras(
     val shrinkTarget: AdvancedFillTarget = AdvancedFillTarget.ALL,
     val shrinkAreaScalingPixels: Float = 0f,
     val shrinkVectorPath: Boolean = false,
+    /** Magic wand, transparent area: the lines are read slightly blurred, so the area reaches further under them. */
+    val softLines: Boolean = false,
+    /** Magic wand: the touched drawing (what is not fully transparent) instead of an empty or a coloured area. */
+    val drawnArea: Boolean = false,
+    /** Fewer tiny misses at the tips where lines draw together. */
+    val fewerMisses: Boolean = false,
+    /** What is selected already bounds the area. */
+    val ignoreSelected: Boolean = false,
+    /** The lassos' own edge smoothing. */
+    val lassoAntiAlias: Boolean = true,
+    /** The lassos select only the areas lying wholly inside the outline, found as set below. */
+    val lassoEnclosed: Boolean = false,
+    val lassoSampling: RegionSampling = RegionSampling.ENCLOSED_TRANSPARENT,
+    /** 0..255: the most opaque pixel an enclosed transparent area takes. */
+    val lassoTransparencyTolerance: Int = 0,
+    /** 0..1 of 255: the colour difference within an enclosed area. */
+    val lassoColorTolerance: Float = .06f,
+    val lassoGapPixels: Float = 0f,
+    val lassoExpandPixels: Float = 0f,
+    val lassoFewerMisses: Boolean = false,
+    val lassoIgnoreSelected: Boolean = false,
 ) {
     /** The close gap in page pixels: the typed length, or the level's. */
     fun closeGap(level: Int): Float = closeGapPixels ?: app.inkloom.document.WandColorMatch.closeGapPixels(level)

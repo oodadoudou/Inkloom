@@ -73,7 +73,8 @@ internal class EditorClipboard(
             if (cut) "请先选择内容再剪切。" else "请先选择内容再复制。")
     }
 
-    fun paste(atViewCenter: Boolean, ontoNewCel: Boolean = false) {
+    /** [keepSelection] leaves the selection as it is; else the pasted pixels become the selection. */
+    fun paste(atViewCenter: Boolean, ontoNewCel: Boolean = false, keepSelection: Boolean = false) {
         when (val copied = ObjectClipboardStore.current(context)) {
             is ObjectClipboardContent.Elements -> {
                 clearElement()
@@ -99,7 +100,7 @@ internal class EditorClipboard(
                     newCel.invoke()
                     return
                 }
-                if (canvas?.pasteSelectionFromClipboard(atViewCenter) != true)
+                if (canvas?.pasteSelectionFromClipboard(atViewCenter, keepSelection) != true)
                     say("The clipboard has nothing to paste here.", "剪贴板中没有可粘贴的内容。")
             }
         }

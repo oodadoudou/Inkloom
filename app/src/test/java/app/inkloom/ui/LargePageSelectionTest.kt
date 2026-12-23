@@ -50,7 +50,7 @@ class LargePageSelectionTest {
             layout(0, 0, 400, 400); pageModelWidth = 8192f; pageModelHeight = 8192f
         }
         view.invertSelection()
-        view.shrinkSelection(3f)
+        view.shrinkSelection(3f, fromPageEdge = true)
         shadowOf(Looper.getMainLooper()).idle()
         val mask = requireNotNull(view.selectionMaskSurfaceSnapshot())
         // Full-resolution reference along the top-left corner: page pixels 0..2 leave, 3 and on stay.

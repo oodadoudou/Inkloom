@@ -3,6 +3,7 @@ package app.inkloom.ui
 import app.inkloom.settings.FillExpansionShape
 import app.inkloom.settings.FillTargetMode
 import app.inkloom.settings.ToolPropertyPins as Ids
+import app.inkloom.settings.RegionSampling
 import app.inkloom.settings.text
 
 /** The fill tool's settings, in palette order (Fill Tool property). */

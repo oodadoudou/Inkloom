@@ -22,6 +22,11 @@ import kotlin.math.floor
  * invalidates only the tiles whose generation changed, while pan/zoom merely changes their target
  * rectangles. This is the Android edge adapter for the V5 tile renderer; document truth remains in
  * [PixelTileSurfaceSnapshot].
+ *
+ * Between [beginFrame] and [endFrame] it draws for the screen: only the tiles in the visible window,
+ * from bitmaps of a half, a quarter or an eighth of the resolution when the page is shown that much
+ * smaller. What is visible then never needs more bitmaps than the screen has pixels for, however
+ * large the page, and is not let go before the frame is done.
  */
 class PixelTileCanvasRenderer(
     private val maximumCacheBytes: Long = DEFAULT_CACHE_BYTES,
@@ -34,12 +39,18 @@ class PixelTileCanvasRenderer(
         val surfaceId: String,
         val pixelFormat: PixelTileFormat,
         val tileKey: PixelTileKey,
-        val generation: Long,
+        /** The bitmap has one pixel for 2^level tile pixels each way. */
+        val level: Int,
     )
 
     private class CachedTile(
         val bitmap: Bitmap,
+        val generation: Long,
+        /** Tile pixels to one bitmap pixel, each way. */
+        val texel: Int = 1,
     ) {
+        /** The last [frame] this was drawn in. */
+        var frame = 0L
         val shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
 
         fun close() {
@@ -58,6 +69,18 @@ class PixelTileCanvasRenderer(
     // Only conversion work is reused. Bitmap.createBitmap copies these pixels synchronously;
     // immutable cached bitmaps and document generations never retain this mutable array.
     private var conversionScratch = IntArray(0)
+    // The frame being drawn for the screen: its number, what the window shows of the canvas, and how
+    // many screen pixels one canvas unit takes.
+    private var frame = 0L
+    private var frameOpen = false
+    private val frameWindow = RectF()
+    private var frameScale = 0f
+    private var levelNanos = 0L
+
+    /** The last frame showed some tiles at another resolution than its zoom asks for: draw again to finish. */
+    var refinementPending: Boolean = false
+        private set
+
     private val memoryRegistration = PixelMemoryPressureCoordinator.register(this)
 
     override val memoryTrimPriority: Int get() = 10
@@ -73,6 +96,26 @@ class PixelTileCanvasRenderer(
     var lastDrawnTileCount: Int = 0
         private set
 
+    /**
+     * Starts drawing a frame for the screen: [window] is what shows of the canvas, in the canvas's
+     * own units, each [screenPixelsPerUnit] pixels on screen.
+     */
+    @Synchronized
+    fun beginFrame(window: RectF, screenPixelsPerUnit: Float) {
+        frame++
+        frameOpen = true
+        frameWindow.set(window)
+        frameScale = screenPixelsPerUnit.takeIf { it.isFinite() && it > 0f } ?: 0f
+        levelNanos = 0L
+        refinementPending = false
+    }
+
+    @Synchronized
+    fun endFrame() {
+        frameOpen = false
+        trimToBytes(maximumCacheBytes)
+    }
+
     @Synchronized
     fun draw(
         canvas: Canvas,
@@ -85,6 +128,7 @@ class PixelTileCanvasRenderer(
         val clip = canvas.clipBounds
         val visibleDestination = RectF(destination).apply {
             if (!intersect(RectF(clip))) return
+            if (frameOpen && !intersect(frameWindow)) return
         }
         val scaleX = destination.width() / snapshot.logicalWidth
         val scaleY = destination.height() / snapshot.logicalHeight
@@ -96,6 +140,7 @@ class PixelTileCanvasRenderer(
             bottom = ceil((visibleDestination.bottom - destination.top) / scaleY).toInt().coerceIn(0, snapshot.logicalHeight),
         )
         if (visibleSource.isEmpty) return
+        val level = levelFor(snapshot, minOf(scaleX, scaleY))
 
         val firstColumn = visibleSource.left / snapshot.tileSize
         val lastColumn = (visibleSource.right - 1) / snapshot.tileSize
@@ -107,8 +152,7 @@ class PixelTileCanvasRenderer(
             val source = fullTile.intersect(visibleSource)
             if (source.isEmpty) return
             lastDrawnTileCount++
-            val cached = tileFor(snapshot, key, generation, fullTile)
-            val bitmap = cached.bitmap
+            val cached = tileFor(snapshot, key, generation, fullTile, level)
             val fullTarget = RectF(
                 destination.left + fullTile.left * scaleX,
                 destination.top + fullTile.top * scaleY,
@@ -120,7 +164,7 @@ class PixelTileCanvasRenderer(
             // tile; at fractional zoom those samples exposed the paper as a regular 128 px grid.
             // Rect edges are deliberately not anti-aliased so adjacent tile coverage is exact.
             shaderMatrix.reset()
-            shaderMatrix.setScale(fullTarget.width() / bitmap.width, fullTarget.height() / bitmap.height)
+            shaderMatrix.setScale(scaleX * cached.texel, scaleY * cached.texel)
             shaderMatrix.postTranslate(fullTarget.left, fullTarget.top)
             cached.shader.setLocalMatrix(shaderMatrix)
             shaderPaint.shader = cached.shader
@@ -189,39 +233,69 @@ class PixelTileCanvasRenderer(
         key: PixelTileKey,
         generation: Long,
         bounds: PixelRect,
+        level: Int,
     ): CachedTile {
-        val cacheKey = CacheKey(snapshot.surfaceId, snapshot.pixelFormat, key, generation)
-        cache[cacheKey]?.takeUnless { it.bitmap.isRecycled }?.let { return it }
-        removeObsoleteGeneration(snapshot.surfaceId, key, generation)
+        val cacheKey = CacheKey(snapshot.surfaceId, snapshot.pixelFormat, key, level)
+        cached(cacheKey, generation)?.let { return it }
+        // A zoom that changes the resolution would build every visible tile again in one frame:
+        // past its share of the frame, the bitmap at hand stands in and a later frame builds the rest.
+        if (frameOpen && levelNanos > LEVEL_NANOS_PER_FRAME) for (other in 0..COARSEST_LEVEL) {
+            if (other == level) continue
+            cached(CacheKey(snapshot.surfaceId, snapshot.pixelFormat, key, other), generation)?.let { refinementPending = true; return it }
+        }
+        val started = System.nanoTime()
+        for (other in 0..COARSEST_LEVEL) removeOtherGeneration(CacheKey(snapshot.surfaceId, snapshot.pixelFormat, key, other), generation)
+        if (level > 0) {
+            val bitmap = PixelTileBitmapAdapter.renderReduced(snapshot, key, bounds, level)
+            if (bitmap != null) return keep(cacheKey, CachedTile(bitmap, generation, 1 shl level)).also { levelNanos += System.nanoTime() - started }
+        }
         val scratch = if (snapshot.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888) {
             val required = Math.multiplyExact(bounds.width, bounds.height)
             if (conversionScratch.size < required) conversionScratch = IntArray(required)
             conversionScratch
         } else null
         val bitmap = PixelTileBitmapAdapter.render(snapshot, bounds, conversionScratch = scratch)
-        val cached = CachedTile(bitmap)
-        cache[cacheKey] = cached
-        retainedBytes += bitmap.allocationByteCount.toLong()
-        trimToBytes(maximumCacheBytes)
-        return cached
+        return keep(cacheKey, CachedTile(bitmap, generation)).also { levelNanos += System.nanoTime() - started }
     }
 
-    private fun removeObsoleteGeneration(surfaceId: String, key: PixelTileKey, generation: Long) {
-        val iterator = cache.entries.iterator()
-        while (iterator.hasNext()) {
-            val entry = iterator.next()
-            if (entry.key.surfaceId == surfaceId && entry.key.tileKey == key && entry.key.generation != generation) {
-                retainedBytes -= entry.value.bitmap.allocationByteCount.toLong()
-                entry.value.close()
-                iterator.remove()
-            }
+    /** The bitmap kept under [key], if it shows [generation]. */
+    private fun cached(key: CacheKey, generation: Long): CachedTile? =
+        cache[key]?.takeIf { it.generation == generation && !it.bitmap.isRecycled }?.also { if (frameOpen) it.frame = frame }
+
+    private fun keep(key: CacheKey, tile: CachedTile): CachedTile {
+        if (frameOpen) tile.frame = frame
+        cache.put(key, tile)?.let { old ->
+            retainedBytes -= old.bitmap.allocationByteCount.toLong()
+            old.close()
         }
+        retainedBytes += tile.bitmap.allocationByteCount.toLong()
+        trimToBytes(maximumCacheBytes)
+        return tile
+    }
+
+    private fun removeOtherGeneration(key: CacheKey, generation: Long) {
+        if (cache[key]?.generation.let { it == null || it == generation }) return
+        val old = cache.remove(key) ?: return
+        retainedBytes -= old.bitmap.allocationByteCount.toLong()
+        old.close()
+    }
+
+    /** How far below the page's resolution its tiles can be drawn without showing it. */
+    private fun levelFor(snapshot: PixelTileSurfaceSnapshot, unitsPerPixel: Float): Int {
+        if (!frameOpen || frameScale <= 0f || nearestNeighbor || snapshot.pixelFormat != PixelTileFormat.PREMULTIPLIED_SRGB_8888) return 0
+        var level = 0
+        var screenPixels = unitsPerPixel * frameScale
+        while (level < COARSEST_LEVEL && screenPixels <= .5f) { level++; screenPixels *= 2f }
+        return level
     }
 
     private fun trimToBytes(targetBytes: Long) {
         val iterator = cache.entries.iterator()
         while (retainedBytes > targetBytes && cache.isNotEmpty() && iterator.hasNext()) {
             val entry = iterator.next()
+            // Least recently drawn first: from here on the bitmaps are on the screen. Letting them go
+            // would only build them again for the next frame.
+            if (frame > 0L && entry.value.frame == frame && targetBytes >= maximumCacheBytes) break
             retainedBytes -= entry.value.bitmap.allocationByteCount.toLong()
             entry.value.close()
             iterator.remove()
@@ -248,5 +322,7 @@ class PixelTileCanvasRenderer(
 
     companion object {
         private const val DEFAULT_CACHE_BYTES = 64L * 1024L * 1024L
+        private const val COARSEST_LEVEL = 3
+        private const val LEVEL_NANOS_PER_FRAME = 5_000_000L
     }
 }

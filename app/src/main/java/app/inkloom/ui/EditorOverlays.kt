@@ -44,7 +44,6 @@ internal class EditorOverlays {
     var textInsertBalloon by mutableStateOf<app.inkloom.document.BalloonShape?>(null)
     var stickyInsertOpen by mutableStateOf(false)
     var linkInsertOpen by mutableStateOf(false)
-    var shapeInsertOpen by mutableStateOf(false)
     var imageInsertOpen by mutableStateOf(false)
     var notebookSwitcherOpen by mutableStateOf(false)
     /** Insert link: notebook page rather than web address. */

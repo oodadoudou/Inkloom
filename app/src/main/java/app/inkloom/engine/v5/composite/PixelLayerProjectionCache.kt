@@ -136,12 +136,15 @@ class PixelLayerProjectionCache(
             )
         }
 
-        // Where one layer, drawn as it is, is all there is at a tile, the projection shows that
+        // Where one layer, drawn as it is, is all that shows at a tile, the projection shows that
         // layer's own tile: a page-wide layer does not get a second copy of itself.
         val shared = linkedMapOf<PixelTileSurfaceSnapshot, MutableList<PixelTileKey>>()
-        dirtyKeys.forEach { key -> soleUnchangedLayer(prepared, key)?.let { shared.getOrPut(it.input.pixels) { mutableListOf() } += key } }
+        dirtyKeys.forEach { key -> soleUnchangedLayer(prepared, key, readPixels = work == null)?.let { shared.getOrPut(it.input.pixels) { mutableListOf() } += key } }
         val sharedKeys = shared.values.flatMapTo(hashSetOf()) { it }
-        if (work != null) return updateInBatches(prepared, dirtyKeys, nextSignatures, shared, sharedKeys, inputState, work)
+        // A layer shown or hidden changes the whole page: its tiles are published as they are made,
+        // so those that no longer fit in memory can leave it.
+        val batches = work ?: ProjectionWork(batchTiles = LARGE_UPDATE_TILES).takeIf { dirtyKeys.size - sharedKeys.size > LARGE_UPDATE_TILES }
+        if (batches != null) return updateInBatches(prepared, dirtyKeys, nextSignatures, shared, sharedKeys, inputState, batches)
         val write = projection.beginWrite("incremental layer projection")
         val scratch = FloatArray(4)
         try {
@@ -207,6 +210,7 @@ class PixelLayerProjectionCache(
                 write.cancel()
                 throw failure
             }
+            TileResidency.makeRoom()
             done += batch.size
             work.onProgress(done, total)
         }
@@ -247,8 +251,7 @@ class PixelLayerProjectionCache(
     private fun writeComposed(write: app.inkloom.engine.v5.surface.PixelTileWriteTransaction, key: PixelTileKey, pixels: IntArray) {
         val bounds = tileBounds(key)
         val size = projection.tileSize
-        write.editTile(key, PixelRect(0, 0, bounds.width, bounds.height)) { output, stride ->
-            output.fill(0)
+        write.overwriteTile(key, PixelRect(0, 0, bounds.width, bounds.height)) { output, stride ->
             for (row in 0 until bounds.height) System.arraycopy(pixels, row * size, output, row * stride, bounds.width)
         }
     }
@@ -263,30 +266,26 @@ class PixelLayerProjectionCache(
         val bounds = tileBounds(key)
         val dirtyLocal = PixelRect(0, 0, bounds.width, bounds.height)
         when (projection.pixelFormat) {
-            PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> write.editTile(key, dirtyLocal) { output, stride ->
-                output.fill(0)
+            PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> write.overwriteTile(key, dirtyLocal) { output, stride ->
                 compositeRgba8Layers(prepared, key, output, stride, bounds, scratch, nextSignatures[key])
             }
-            PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 -> write.editTileF16(key, dirtyLocal) { output, stride ->
-                output.fill(0L)
+            PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 -> write.overwriteTileF16(key, dirtyLocal) { output, stride ->
                 compositeF16Layers(prepared, key, output, stride, bounds, scratch)
             }
         }
     }
 
     /**
-     * The layer whose tile is the whole result at [key]: the only one with anything there, opaque,
-     * Normal, with no mask, clipping, colour change, texture or effect on it, and no live stroke
-     * over this tile.
+     * The layer whose tile is the whole result at [key]: the only one with anything there, or the
+     * top one covering all below it; at full opacity, Normal, with no mask, clipping, colour change,
+     * texture or effect on it, and no live stroke over this tile. Tiles on disk are read to see
+     * whether they cover only with [readPixels].
      */
-    private fun soleUnchangedLayer(layers: List<PreparedLayer>, key: PixelTileKey): PreparedLayer? {
-        var sole: PreparedLayer? = null
-        for (layer in layers) {
-            if (!layer.contributes(key)) continue
-            if (sole != null) return null
-            sole = layer
-        }
-        val layer = sole ?: return null
+    private fun soleUnchangedLayer(layers: List<PreparedLayer>, key: PixelTileKey, readPixels: Boolean): PreparedLayer? {
+        val top = layers.indexOfLast { it.contributes(key) }
+        if (top < 0) return null
+        val layer = layers[top]
+        val covers = (0 until top).any { layers[it].contributes(key) }
         val input = layer.input
         // A stroke with a live watercolor edge reads the tiles around it, so it keeps every tile composited.
         val strokeElsewhere = input.activeDelta == null ||
@@ -296,7 +295,8 @@ class PixelLayerProjectionCache(
             input.pixels.generationAt(key) != null
         // A tile that reaches past the page edge is composited, so nothing outside the page is carried over.
         val bounds = tileBounds(key)
-        return layer.takeIf { unchanged && bounds.width == projection.tileSize && bounds.height == projection.tileSize }
+        if (!unchanged || bounds.width != projection.tileSize || bounds.height != projection.tileSize) return null
+        return layer.takeIf { !covers || input.pixels.tilePixelsAt(key)?.isOpaque(readPixels) == true }
     }
 
     private fun compositeRgba8Layers(
@@ -847,15 +847,19 @@ class PixelLayerProjectionCache(
             val sourceGeneration = input.pixels.generationAt(key)
             val deltaGeneration = input.activeDelta?.generationAt(key)
             if (sourceGeneration == null && deltaGeneration == null) return null
+            // A stroke is part of a tile only where it has been: starting or ending one leaves the rest of the page as it is.
+            val edgeReach = ActiveDeltaComposite.neighbourhood(input.activeDelta, input.activeDeltaComposite.liveEdge, key)
+            val stroke = input.takeIf { deltaGeneration != null || edgeReach != null }
+            val baseStroke = clippingBase?.takeIf { it.activeDeltaComposite.liveEdge != null || it.activeDelta?.generationAt(key) != null }
             return LayerDependency(
                 layerId = input.layerId,
                 surfaceId = input.pixels.surfaceId,
                 sourceGeneration = sourceGeneration,
-                activeDeltaSurfaceId = input.activeDelta?.surfaceId,
+                activeDeltaSurfaceId = stroke?.activeDelta?.surfaceId,
                 activeDeltaGeneration = deltaGeneration,
-                activeDeltaBlend = input.activeDeltaBlend,
-                activeDeltaComposite = input.activeDeltaComposite,
-                activeDeltaNeighbourhood = ActiveDeltaComposite.neighbourhood(input.activeDelta, input.activeDeltaComposite.liveEdge, key),
+                activeDeltaBlend = stroke?.activeDeltaBlend,
+                activeDeltaComposite = stroke?.activeDeltaComposite,
+                activeDeltaNeighbourhood = edgeReach,
                 isClippingBase = input.isClippingBase,
                 visible = input.visible,
                 opacityBits = opacity.toRawBits(),
@@ -871,10 +875,10 @@ class PixelLayerProjectionCache(
                 baseLayerId = clippingBase?.layerId,
                 baseSurfaceId = clippingBase?.pixels?.surfaceId,
                 baseGeneration = clippingBase?.pixels?.generationAt(key),
-                baseActiveDeltaSurfaceId = clippingBase?.activeDelta?.surfaceId,
+                baseActiveDeltaSurfaceId = baseStroke?.activeDelta?.surfaceId,
                 baseActiveDeltaGeneration = clippingBase?.activeDelta?.generationAt(key),
-                baseActiveDeltaBlend = clippingBase?.activeDeltaBlend,
-                baseActiveDeltaComposite = clippingBase?.activeDeltaComposite,
+                baseActiveDeltaBlend = baseStroke?.activeDeltaBlend,
+                baseActiveDeltaComposite = baseStroke?.activeDeltaComposite,
                 baseVisible = clippingBase?.visible,
                 basePaper = clippingBase?.paper,
                 baseEffects = clippingBase?.effects,
@@ -902,8 +906,8 @@ class PixelLayerProjectionCache(
         val sourceGeneration: Long?,
         val activeDeltaSurfaceId: String?,
         val activeDeltaGeneration: Long?,
-        val activeDeltaBlend: PixelActiveDeltaBlend,
-        val activeDeltaComposite: StrokeComposite,
+        val activeDeltaBlend: PixelActiveDeltaBlend?,
+        val activeDeltaComposite: StrokeComposite?,
         val activeDeltaNeighbourhood: Long?,
         val isClippingBase: Boolean,
         val visible: Boolean,
@@ -987,6 +991,8 @@ class PixelLayerProjectionCache(
         private const val UNDERLAY_LAYER_THRESHOLD = 8
         private const val UNDERLAY_CHECKPOINT_INTERVAL = 8
         private const val MAX_CACHED_UNDERLAY_CHECKPOINTS = 64
+        /** An update of more tiles than this (4 MB of them) is published in parts of this size. */
+        private const val LARGE_UPDATE_TILES = 64
 
         /** Puts tiles of a page being opened together, one per processor core up to four. */
         private val COMPOSERS = java.util.concurrent.Executors.newFixedThreadPool(

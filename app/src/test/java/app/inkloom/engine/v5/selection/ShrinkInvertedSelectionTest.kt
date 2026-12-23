@@ -44,7 +44,7 @@ class ShrinkInvertedSelectionTest {
     @Test fun shrinkingPastTheSelectionsSizeDeselects() {
         val view = InkCanvasView(RuntimeEnvironment.getApplication()).apply { layout(0, 0, 400, 400) }
         view.invertSelection()
-        view.shrinkSelection(5000f)
+        view.shrinkSelection(5000f, fromPageEdge = true)
         shadowOf(Looper.getMainLooper()).idle()
         assertFalse("a selection is still there", view.clearSelection())
     }

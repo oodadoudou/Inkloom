@@ -39,6 +39,19 @@ class PixelTileArchiveStoreTest {
         assertEquals(1, File(root, "blobs").listFiles().orEmpty().size)
     }
 
+    @Test fun aLayerMovedToABiggerPageIsSavedFromTheBlobsItHas() {
+        val store = PixelTileArchiveStore(temporary.newFolder("grown"), pageable = true)
+        val source = PixelTileSurface(256, 128, tileSize = 128, surfaceId = "small")
+        source.beginWrite("ink").run { setPixel(3, 4, 0xff123456.toInt()); commit().close() }
+        store.save(source.snapshot())
+        val grown = app.inkloom.engine.v5.tools.PixelSurfaceResampling.resample(source.snapshot(), source.logicalWidth + source.tileSize, source.logicalHeight, 1f, 1f,
+            source.tileSize.toFloat(), 0f)
+        val reopened = store.load(store.save(grown.snapshot()))
+        assertEquals("nothing is compressed again", PixelTileArchiveStore.SaveMetrics(0, 1, 0), store.lastSaveMetrics)
+        assertEquals(0xff123456.toInt(), reopened.pixelAt(source.tileSize + 3, 4))
+        assertEquals(0, reopened.pixelAt(3, 4))
+    }
+
     @Test fun incrementalSaveEncodesOnlyChangedGenerationsAndPreservesRemovedTiles() {
         val root = temporary.newFolder("incremental-store")
         val store = PixelTileArchiveStore(root)

@@ -22,6 +22,14 @@ class DocumentKindsTest {
         assertEquals(PaperColorCatalog.WARM_IVORY, (canvas.pages.single().background as PageBackground.Paper).colorArgb)
     }
 
+    @Test fun theUsualLessonSizesAreAmongTheCanvasPresets() {
+        val sizes = DocumentKinds.canvasPresets.map { Triple(it.width, it.height, it.dpi) }
+        assertTrue(sizes.any { it.first == 1000 && it.second == 1000 })
+        assertTrue(sizes.any { it.first == 1500 && it.second == 1500 })
+        assertTrue(Triple(2480, 3508, 300) in sizes)
+        assertTrue(Triple(4000, 3000, 300) in sizes)
+    }
+
     @Test fun pictureSizesAreBoundedPerKind() {
         assertThrows(IllegalArgumentException::class.java) { DocumentKinds.picture("x", DocumentKind.PIXEL, 2048, 64, PaperColorCatalog.WHITE) }
         assertThrows(IllegalArgumentException::class.java) { DocumentKinds.picture("x", DocumentKind.CANVAS, 16, 64, PaperColorCatalog.WHITE) }

@@ -160,7 +160,7 @@ class InkloomPinchThenWriteTest {
         openEditor()
         composeRule.onNodeWithContentDescription("Selection").performClick()
         // This fixture turns the context bar off, so the pop-up opens from the rail's Select button.
-        composeRule.pickSubtool("Lasso selection", railTool = "Select")
+        composeRule.pickSubtool("Lasso selection", railTool = "Lasso")
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Selection studio").assertIsDisplayed()
 

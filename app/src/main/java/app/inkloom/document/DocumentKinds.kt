@@ -2,11 +2,15 @@ package app.inkloom.document
 
 /** Creating picture files and switching a file between notebook, canvas and pixel. */
 object DocumentKinds {
-    data class SizePreset(val key: String, val width: Int, val height: Int)
+    /** [dpi] is set for a size meant for one resolution: choosing it sets the resolution too. */
+    data class SizePreset(val key: String, val width: Int, val height: Int, val dpi: Int? = null)
 
     val canvasPresets = listOf(
-        SizePreset("a4", 2480, 3508),
+        SizePreset("a4", 2480, 3508, dpi = 300),
+        SizePreset("square1000", 1000, 1000),
+        SizePreset("square1500", 1500, 1500),
         SizePreset("square", 2048, 2048),
+        SizePreset("large", 4000, 3000, dpi = 300),
         SizePreset("screen", 2560, 1600),
     )
     val pixelPresets = listOf(16, 32, 64, 128, 256).map { SizePreset("$it", it, it) }
