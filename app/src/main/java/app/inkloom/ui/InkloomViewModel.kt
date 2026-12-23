@@ -36,7 +36,9 @@ data class LibraryUiState(
     val migratingLegacyFills: Boolean = false,
     val legacyFillMigrationError: String? = null,
     /** A notebook's file could not be read (damaged, or from a newer Inkloom): it is kept as it is, and the library says so once. */
-    val unreadableNotebooks: Boolean = false,
+    val unreadableNotice: Boolean = false,
+    /** How many notebooks' files cannot be read now. */
+    val unreadableCount: Int = 0,
 )
 
 data class PdfImportProgress(
@@ -1663,9 +1665,10 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     private fun refresh(recovered: Int = mutableState.value.recoveredOperations) {
         val documents=store.list()
         queueDocumentUpgrades(documents)
-        val unreadable = !unreadableNoticeDismissed && runCatching { unreadableNotice.shouldAnnounce(store.unreadableCheckpoints()) }.getOrDefault(false)
+        val unreadable = runCatching { store.unreadableCheckpoints() }.getOrDefault(emptySet())
         mutableState.value=mutableState.value.copy(documents=documents,folders=loadFolders(),recoveredOperations=recovered,
-            migratingLegacyFills=mutableState.value.selectedDocumentId in pendingDocumentUpgrades, unreadableNotebooks = unreadable)
+            migratingLegacyFills=mutableState.value.selectedDocumentId in pendingDocumentUpgrades, unreadableCount = unreadable.size,
+            unreadableNotice = !unreadableNoticeDismissed && unreadableNotice.shouldAnnounce(unreadable))
     }
 
     private var unreadableNoticeDismissed = false
@@ -1674,7 +1677,18 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     fun dismissUnreadableNotice(mute: Boolean) {
         unreadableNoticeDismissed = true
         if (mute) runCatching { unreadableNotice.mute(store.unreadableCheckpoints()) }
-        mutableState.value = mutableState.value.copy(unreadableNotebooks = false)
+        mutableState.value = mutableState.value.copy(unreadableNotice = false)
+    }
+
+    suspend fun unreadableNotebooks(): List<app.inkloom.document.UnreadableNotebook> = withContext(Dispatchers.IO) { store.unreadableNotebooks() }
+
+    /** A notebook that does not open, exported as it is, in the background. */
+    fun exportUnreadableNotebook(id: String, uri: Uri, onComplete: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            onComplete(withContext(Dispatchers.IO) {
+                runCatching { assets.exportUnreadable(store.unreadableSource(id) ?: error("This notebook is no longer available"), uri) }
+            })
+        }
     }
     private fun refreshSelection() {
         refresh()

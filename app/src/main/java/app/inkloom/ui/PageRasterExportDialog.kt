@@ -117,7 +117,7 @@ private fun exportedBytes(page: InkPage, options: PageRasterExportOptions?): Lon
     return bytes
 }
 
-private fun fileSize(bytes: Long): String = when {
+internal fun fileSize(bytes: Long): String = when {
     bytes >= 1_048_576L -> String.format(Locale.ROOT, "%.1f MB", bytes / 1_048_576.0)
     bytes >= 1024L -> String.format(Locale.ROOT, "%.0f KB", bytes / 1024.0)
     else -> "$bytes B"

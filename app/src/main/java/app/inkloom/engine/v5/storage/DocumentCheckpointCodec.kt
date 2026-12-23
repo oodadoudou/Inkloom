@@ -35,6 +35,8 @@ internal object DocumentCheckpointCodec {
     private const val SCHEMA_VERSION = 5
     /** Written only by documents with an infinite page, so builds without infinite canvases refuse them instead of misreading them. */
     private const val INFINITE_SCHEMA_VERSION = 6
+    const val OLDEST_SCHEMA_VERSION = SCHEMA_VERSION
+    const val NEWEST_SCHEMA_VERSION = INFINITE_SCHEMA_VERSION
     private const val ENGINE_VERSION = 5
     /** Fields only legacy engines wrote; a checkpoint without any of them skips the structural scan. */
     private val DOCUMENT_KEY = "\"document\":".encodeToByteArray()
@@ -132,6 +134,20 @@ internal object DocumentCheckpointCodec {
         val start = indexOf(bytes, bytes.size, DOCUMENT_KEY).takeIf { it >= 0 }?.plus(DOCUMENT_KEY.size) ?: return null
         val end = lastIndexOf(bytes, CHECKSUM_KEY).takeIf { it > start } ?: return null
         return CRC32().run { update(bytes, start, end - start); hex() }
+    }
+
+    /**
+     * The bytes of a checkpoint, readable or not, with [change] applied to its text. The checksum
+     * is renewed only when it was right before, so a damaged file never passes for a sound one.
+     */
+    fun rewritten(bytes: ByteArray, change: (String) -> String): ByteArray {
+        val crc = storedPayloadCrc(bytes)
+        val changed = change(bytes.decodeToString()).encodeToByteArray()
+        val end = lastIndexOf(bytes, CHECKSUM_KEY)
+        if (crc == null || bytes.decodeToString(end + CHECKSUM_KEY.size, minOf(end + CHECKSUM_KEY.size + crc.length, bytes.size)) != crc) return changed
+        val renewed = storedPayloadCrc(changed) ?: return changed
+        renewed.encodeToByteArray().copyInto(changed, lastIndexOf(changed, CHECKSUM_KEY) + CHECKSUM_KEY.size)
+        return changed
     }
 
     private fun lastIndexOf(haystack: ByteArray, needle: ByteArray): Int {

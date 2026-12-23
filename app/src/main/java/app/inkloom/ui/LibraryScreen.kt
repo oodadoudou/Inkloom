@@ -69,6 +69,9 @@ import kotlinx.coroutines.withContext
 internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.inkloom.document.ImagePaperDraft, onSaveImagePaper: (PageTemplate) -> PageTemplate, onCreateCustomTemplate: (String, Int, Int, PageBackground.Paper) -> PageTemplate?, documents: List<InkDocument>, folders: List<InkFolder>, pageTemplates: PageTemplateLibrary, layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit, onOpen: (InkDocument) -> Unit, onNewNote: (String, CoverStyle, String, Long, String?, app.inkloom.document.ComicStart?) -> Boolean, onNewPicture: (String, app.inkloom.document.DocumentKind, Int, Int, Long, app.inkloom.document.ComicStart?, Int?) -> Boolean, canvasPresets: List<app.inkloom.settings.CanvasPreset>, onCanvasPresets: (List<app.inkloom.settings.CanvasPreset>) -> Unit, templateMaterials: List<app.inkloom.document.Material>, onChangeKind: (String, app.inkloom.document.DocumentKind, Boolean) -> Unit, onImportCover: (Uri, String, PageCrop) -> NotebookCoverTemplate, onDeleteCover: (String) -> Unit, onChangeCover: (String, CoverStyle, String?) -> Boolean, onImport: () -> Unit, onFavorite: (String) -> Unit, onArchive: (String) -> Unit, onTags: (String, List<String>) -> Unit, onTrash: (String) -> Unit, onRestore: (String) -> Unit, onDelete: (String) -> Unit, onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onNotebookOutput: (InkDocument, NotebookOutput) -> Unit, onCreateFolder: (String, String?) -> Unit, onRenameFolder: (String, String) -> Unit, onMoveToFolder: (String, String?) -> Unit, onMoveNotesToFolder: (Set<String>, String?) -> Boolean, onRestoreFolder: (String) -> Boolean, onPurgeTrash: (Set<String>, Set<String>) -> Boolean, onDeleteFolder: (String) -> Unit, onMoveFolders: (Set<String>, String?) -> Boolean, onDeleteFolders: (Set<String>) -> Boolean, onSettings: () -> Unit,
     /** File > New from clipboard: the image on the clipboard as a new canvas of its size. */
     onNewFromClipboard: () -> Unit = {},
+    /** Notebooks whose files cannot be read; Trash lists them, so they can be exported or deleted there. */
+    unreadableCount: Int = 0,
+    onUnreadable: () -> Unit = {},
     /** New > Create from image: a painting canvas of the given size made from the image, which it closes; the result says how it went. */
     onNewPictureFromImage: (app.inkloom.document.ImageCanvasSource, String, Int, Int, Long, app.inkloom.document.ComicStart?, Int?, (Result<Unit>) -> Unit) -> Unit =
         { image, _, _, _, _, _, _, done -> image.close(); done(Result.failure(UnsupportedOperationException("Create from image is not available here"))) }) {
@@ -358,6 +361,11 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                         }
                     }
                 }
+            }
+            if (inTrash && !managingNotes && unreadableCount > 0) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(InkloomIcons.Alert, null)
+                Text(tr("Notebooks that could not be read: $unreadableCount", "有 $unreadableCount 本笔记无法读取"), Modifier.weight(1f).padding(horizontal = 8.dp))
+                TextButton(onUnreadable) { Text(tr("View", "查看")) }
             }
             if (trashedRoots.isNotEmpty()) {
                 Text(tr("Folders in Trash","废纸篓中的文件夹"),style=MaterialTheme.typography.titleSmall)

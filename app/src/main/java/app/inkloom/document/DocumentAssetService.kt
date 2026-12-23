@@ -1290,6 +1290,12 @@ class DocumentAssetService(private val context: Context) {
         }
     }
 
+    /** A notebook that does not open, as a package with everything its file still names. */
+    fun exportUnreadable(source: UnreadableNotebookSource, uri: Uri) {
+        requireNotNull(context.contentResolver.openOutputStream(uri)) { "Could not open package destination" }
+            .use { UnreadableNotebookExport(directory).write(source, it) }
+    }
+
     fun importBundle(uri: Uri, checkCancelled: () -> Unit = {}): InkDocument {
         return context.contentResolver.openInputStream(uri)?.use { importBundle(it, checkCancelled) }
             ?: error("Selected bundle is unreadable")

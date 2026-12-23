@@ -1,4 +1,8 @@
 # What's new
+## 1.4.5
+- The message about notebooks that could not be read now lists them and says why, and each can be exported or deleted permanently. Later, View in Trash opens the same list.
+- Once no unreadable notebook is left, Inkloom again clears pictures and ink nothing uses, so deleting notebooks frees their space.
+
 ## 1.4.4
 - Trash: Select now lets you choose folders and notebooks together, select all of them at once, and restore them or delete them permanently. Inkloom asks before it deletes, because this cannot be undone.
 - The library's actions for selected notebooks are icons; rest the pen or mouse on one, or hold it with a finger, to see its name.

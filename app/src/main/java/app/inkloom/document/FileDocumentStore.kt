@@ -42,8 +42,8 @@ class FileDocumentStore internal constructor(
     private val documents = linkedMapOf<String, InkDocument>()
     /** Notebooks with journal entries that their checkpoint does not include yet. */
     private val dirty = linkedSetOf<String>()
-    /** Checkpoint file names (without .json) that could not be read: their notebooks are not in [documents]. */
-    private val unreadable = linkedSetOf<String>()
+    /** Checkpoint file names (without .json) that could not be read, and why: their notebooks are not in [documents]. */
+    private val unreadable = linkedMapOf<String, String>()
     /** Checkpoint files the background writer is replacing right now. */
     private val ownWrites = mutableSetOf<String>()
     private var observedDocumentFiles = emptyMap<String, Pair<Long, Long>>()
@@ -85,10 +85,25 @@ class FileDocumentStore internal constructor(
     @Synchronized
     fun unreadableCheckpoints(): Set<String> {
         refreshExternalChanges()
-        return unreadable.toSet()
+        return unreadable.keys.toSet()
     }
 
     fun hasUnreadableCheckpoints(): Boolean = unreadableCheckpoints().isNotEmpty()
+
+    /** What can still be told about each notebook that does not open. */
+    fun unreadableNotebooks(): List<UnreadableNotebook> {
+        val found = synchronized(this) { refreshExternalChanges(); unreadable.toMap() }
+        return found.map { (id, detail) -> UnreadableNotebook.of(documentFile(id), detail) }.sortedByDescending { it.modifiedAt }
+    }
+
+    /** The file of a notebook that does not open, and its journaled ink; null when [id] is not one. */
+    @Synchronized
+    fun unreadableSource(id: String): UnreadableNotebookSource? {
+        refreshExternalChanges()
+        val detail = unreadable[id] ?: return null
+        return UnreadableNotebookSource(documentFile(id), detail,
+            readJournalRecords().filter { runCatching { safeId(it.documentId) }.getOrNull() == id }.map { it.line })
+    }
 
     /** Journal entries kept for notebooks whose checkpoint cannot be read now, so their ink comes back with it. */
     private fun unreadableIds(records: List<JournalRecord>): Set<String> =
@@ -324,7 +339,7 @@ class FileDocumentStore internal constructor(
         documentsDir.listFiles { file -> file.extension == "json" }
             ?.mapNotNull { file ->
                 runCatching { DocumentCheckpointCodec.read(file) }
-                    .onFailure { unreadable += file.nameWithoutExtension }
+                    .onFailure { unreadable[file.nameWithoutExtension] = it.message?.lineSequence()?.firstOrNull().orEmpty().ifBlank { it.javaClass.simpleName } }
                     .getOrNull()
             }
             ?.forEach { stored ->

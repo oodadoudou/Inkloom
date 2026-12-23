@@ -865,6 +865,13 @@ fun InkloomApp(initialIntent: Intent?) {
         val documentId = takeExportDocumentId()
         if (uri != null && documentId != null) viewModel.exportDocumentBundle(documentId, uri) { exportFinished(it) }
     }
+    var unreadableOpen by rememberSaveable { mutableStateOf(false) }
+    var pendingUnreadableExportId by rememberSaveable { mutableStateOf<String?>(null) }
+    val unreadableExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val id = pendingUnreadableExportId
+        pendingUnreadableExportId = null
+        if (uri != null && id != null) viewModel.exportUnreadableNotebook(id, uri) { exportFinished(it) }
+    }
     fun shareNotebookPdf(document: InkDocument) {
         Toast.makeText(context, settings.language.text("Preparing PDF…", "正在准备 PDF…"), Toast.LENGTH_SHORT).show()
         val file = ShareSheet.newFile(context, document.title, "pdf")
@@ -1259,6 +1266,8 @@ fun InkloomApp(initialIntent: Intent?) {
             onMoveNotesToFolder = viewModel::moveNotesToFolder,
             onRestoreFolder = viewModel::restoreFolder,
             onPurgeTrash = viewModel::purgeTrash,
+            unreadableCount = libraryState.unreadableCount,
+            onUnreadable = { unreadableOpen = true },
             onDeleteFolder = viewModel::deleteFolder,
             onMoveFolders = viewModel::moveFolders,
             onDeleteFolders = viewModel::deleteFolders,
@@ -1416,7 +1425,13 @@ fun InkloomApp(initialIntent: Intent?) {
         ) }
     }
     }
-    if (libraryState.unreadableNotebooks && destination == AppDestination.LIBRARY) UnreadableNotebookDialog(viewModel::dismissUnreadableNotice)
+    if (destination == AppDestination.LIBRARY && libraryState.unreadableCount > 0 && (libraryState.unreadableNotice || unreadableOpen)) {
+        val notebooks by produceState(emptyList<app.inkloom.document.UnreadableNotebook>(), libraryState.unreadableCount) { value = viewModel.unreadableNotebooks() }
+        UnreadableNotebooksDialog(notebooks, offerMute = !unreadableOpen,
+            onExport = { pendingUnreadableExportId = it.id; unreadableExportPicker.launch(app.inkloom.document.ShareFileName.of(it.title.orEmpty(), "inkloom.zip")) },
+            onDelete = { deletionFailed = !viewModel.deletePermanently(it.id) },
+            onDismiss = { mute -> unreadableOpen = false; viewModel.dismissUnreadableNotice(mute) })
+    }
     libraryState.legacyFillMigrationError?.let { reason ->
         StudioDialog(onDismissRequest = viewModel::dismissLegacyFillMigrationError,
             title = { Text(tr("Some old fills could not be converted", "部分旧填充暂时无法转换")) },
