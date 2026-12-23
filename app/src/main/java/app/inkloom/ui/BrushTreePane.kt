@@ -61,6 +61,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -271,19 +273,16 @@ internal fun BrushTreePane(host: BrushTreeHost, modifier: Modifier = Modifier) {
                 {
                     Box {
                         BarIcon(InkloomIcons.More, tr("More for this brush", "此笔刷的更多操作")) { moreMenu = true }
-                        DropdownMenu(moreMenu, { moreMenu = false }) {
-                            @Composable fun item(text: String, enabled: Boolean = true, action: () -> Unit) =
-                                StudioMenuItem(text = { Text(text) }, enabled = enabled, onClick = { moreMenu = false; action() })
-                            val own = brush.format != BrushFormat.SYSTEM
-                            val place = selection.single()
-                            item(tr("Settings…", "设置…")) { host.onOpenSettings(brush) }
-                            item(tr("Duplicate", "复制笔刷")) { duplicate(place, brush); leaveSelection() }
-                            item(tr("Rename…", "重命名…"), enabled = own) { renameBrush = brush }
-                            item(tr("Icon…", "图标…")) { SubToolSettingsState.brush = brush }
-                            item(tr("Export…", "导出…")) { host.onExport(brush) }
-                            HorizontalDivider(color = OutlineSoft)
-                            item(tr("Delete brush…", "删除笔刷…"), enabled = own) { deleteBrush = brush }
-                        }
+                        val own = brush.format != BrushFormat.SYSTEM
+                        val place = selection.single()
+                        IconMenu(moreMenu, { moreMenu = false }, listOf(
+                            IconAction(InkloomIcons.Sliders, tr("Settings", "设置")) { host.onOpenSettings(brush) },
+                            IconAction(InkloomIcons.Copy, tr("Duplicate", "复制笔刷")) { duplicate(place, brush); leaveSelection() },
+                            IconAction(InkloomIcons.Rename, tr("Rename", "重命名"), own) { renameBrush = brush },
+                            IconAction(InkloomIcons.Image, tr("Icon", "图标")) { SubToolSettingsState.brush = brush },
+                            IconAction(InkloomIcons.Upload, tr("Export", "导出")) { host.onExport(brush) },
+                            IconAction(InkloomIcons.Trash, tr("Delete brush", "删除笔刷"), own) { deleteBrush = brush },
+                        ))
                     }
                 }
             })
@@ -311,26 +310,22 @@ internal fun BrushTreePane(host: BrushTreeHost, modifier: Modifier = Modifier) {
                             onUpdate = ::update)
                     }
                 }
-                Box(Modifier.size(PanelMetrics.BrushPageTagHeight).clip(RoundedCornerShape(4.dp))
-                    .clickable { naming = NameRequest(newTabTitle) { name -> addAndOpen(null, name) } }
-                    .semantics { contentDescription = newTabTitle }, contentAlignment = Alignment.Center) {
-                    Icon(InkloomIcons.Plus, null, Modifier.size(15.dp), tint = MutedInk)
-                }
+                BarIcon(InkloomIcons.Plus, newTabTitle, PanelMetrics.BrushPageTagHeight) { naming = NameRequest(newTabTitle) { name -> addAndOpen(null, name) } }
             }
             Box {
                 BarIcon(InkloomIcons.More, tr("Brushes menu", "笔刷菜单")) { paneMenu = true }
-                DropdownMenu(paneMenu, { paneMenu = false }) {
-                    @Composable fun item(text: String, action: () -> Unit) = StudioMenuItem(text = { Text(text) }, onClick = { paneMenu = false; action() })
-                    val here = tree.openCategory?.name.orEmpty()
-                    item(tr("Import brushes or a pack into \"$here\"…", "导入笔刷或笔刷包到「$here」…"), host.onImportFiles)
-                    item(tr("Import a folder into \"$here\"…", "导入文件夹到「$here」…"), host.onImportFolder)
-                    item(tr("New category in \"$here\"…", "在「$here」中新建分类…")) {
+                val here = tree.openCategory?.name.orEmpty()
+                IconMenu(paneMenu, { paneMenu = false }, listOfNotNull(
+                    IconAction(InkloomIcons.Download, tr("Import brushes or a pack into \"$here\"", "导入笔刷或笔刷包到「$here」"), run = host.onImportFiles),
+                    IconAction(InkloomIcons.FolderImport, tr("Import a folder into \"$here\"", "导入文件夹到「$here」"), run = host.onImportFolder),
+                    IconAction(InkloomIcons.FolderAdd, tr("New category in \"$here\"", "在「$here」中新建分类")) {
                         val parent = tree.openCategory?.id ?: BrushTree.MINE
                         naming = NameRequest(newCategoryTitle) { name -> addAndOpen(parent, name) }
-                    }
-                    item(tr("Add from library…", "从笔刷库添加…")) { pickFromLibrary = true }
-                    if (host.importFailureCount > 0) item(tr("Import failures (${host.importFailureCount})…", "导入失败（${host.importFailureCount}）…"), host.onOpenImportFailures)
-                }
+                    },
+                    IconAction(InkloomIcons.Brushes, tr("Add from library", "从笔刷库添加")) { pickFromLibrary = true },
+                    if (host.importFailureCount == 0) null
+                    else IconAction(InkloomIcons.Alert, tr("Import failures (${host.importFailureCount})", "导入失败（${host.importFailureCount}）"), run = host.onOpenImportFailures),
+                ))
             }
         }
         HorizontalDivider(color = OutlineSoft)
@@ -500,27 +495,49 @@ private fun SelectionBar(
     count: Int, onNewCategory: () -> Unit, onMove: () -> Unit, onCopy: () -> Unit, onRemove: () -> Unit, onExport: () -> Unit,
     onDone: () -> Unit, more: (@Composable () -> Unit)?,
 ) {
+    val actions = listOf(
+        IconAction(InkloomIcons.FolderAdd, tr("New category", "新建分类"), run = onNewCategory),
+        IconAction(InkloomIcons.FolderMove, tr("Move to", "移动到"), run = onMove),
+        IconAction(InkloomIcons.FolderCopy, tr("Copy to", "复制到"), run = onCopy),
+        IconAction(InkloomIcons.FolderRemove, tr("Remove from this category", "从此分类移除"), run = onRemove),
+        IconAction(InkloomIcons.Upload, tr("Export as brush pack", "导出为笔刷包"), run = onExport),
+    )
+    val counted = tr("$count selected", "已选 $count 支")
     Row(Modifier.fillMaxWidth().height(34.dp).background(SageContainer).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr("$count selected", "已选 $count 支"), color = Ink, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            @Composable fun action(label: String, onClick: () -> Unit) = Text(label, Modifier.clip(RoundedCornerShape(4.dp)).clickable(onClick = onClick)
-                .padding(horizontal = 7.dp, vertical = 6.dp), color = Ink, fontSize = 12.sp, maxLines = 1)
-            action(tr("New category", "新建分类"), onNewCategory)
-            action(tr("Move to…", "移动到…"), onMove)
-            action(tr("Copy to…", "复制到…"), onCopy)
-            action(tr("Remove from this category", "从此分类移除"), onRemove)
-            action(tr("Export as brush pack", "导出为笔刷包"), onExport)
-            more?.invoke()
+        HoverTooltip(counted) {
+            Text("$count", Modifier.padding(horizontal = 5.dp).semantics { contentDescription = counted }, color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
-        Text(tr("Done", "完成"), Modifier.clip(RoundedCornerShape(4.dp)).clickable(onClick = onDone).padding(horizontal = 8.dp, vertical = 6.dp),
-            color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        // Equal shares of the bar, so the narrowest panel still shows every one.
+        @Composable fun slot(content: @Composable () -> Unit) =
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { content() }
+        actions.forEach { slot { BarIcon(it.icon, it.label, tint = Ink, onClick = it.run) } }
+        more?.let { slot(it) }
+        slot { BarIcon(InkloomIcons.Check, tr("Done", "完成"), tint = Accent, onClick = onDone) }
     }
 }
 
+/** One thing to do, shown as its icon and named by [label] on hover and to a screen reader. */
+private class IconAction(val icon: ImageVector, val label: String, val enabled: Boolean = true, val run: () -> Unit)
+
+/** A pop-up of [actions] as icons, four to a row. */
 @Composable
-private fun BarIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    Box(Modifier.size(28.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = onClick).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(16.dp), tint = MutedInk) }
+private fun IconMenu(expanded: Boolean, onDismiss: () -> Unit, actions: List<IconAction>) {
+    DropdownMenu(expanded, onDismiss) {
+        actions.chunked(4).forEach { row ->
+            Row(Modifier.padding(horizontal = 4.dp)) {
+                row.forEach { action -> BarIcon(action.icon, action.label, 38.dp, if (action.enabled) Ink else MutedInk.copy(alpha = .35f), action.enabled) { onDismiss(); action.run() } }
+            }
+        }
+    }
+}
+
+/** An icon-only button that shows its name while the pen or mouse rests on it, or a finger holds it. */
+@Composable
+private fun BarIcon(icon: ImageVector, label: String, size: Dp = 28.dp, tint: Color = MutedInk, enabled: Boolean = true, onClick: () -> Unit) {
+    HoverTooltip(label) {
+        Box(Modifier.size(size).clip(RoundedCornerShape(4.dp)).clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label },
+            contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(if (size > 30.dp) 20.dp else 16.dp), tint = tint) }
+    }
 }
 
 /** A sub-category's header: it folds, opens (imports and new brushes go to the open one) and holds its menu. */
@@ -542,37 +559,33 @@ private fun CategoryHeader(category: BrushCategory, count: Int, depth: Int, open
         Text(category.name, Modifier.weight(1f), color = if (open) Ink else MutedInk, fontSize = 12.sp,
             fontWeight = if (open) FontWeight.Medium else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (count > 0) Text("$count", color = MutedInk, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 4.dp))
-        BarIcon(InkloomIcons.More, "${category.name} menu", onMenu)
+        BarIcon(InkloomIcons.More, tr("${category.name} menu", "${category.name} 菜单"), onClick = onMenu)
     }
 }
 
-/** What can be done with a category: new sub-category, rename, reorder, move, export and delete. */
+/** What can be done with a category, as icons: new sub-category, rename, reorder, move, export and delete. */
 @Composable
 private fun CategoryMenu(category: BrushCategory, expanded: Boolean, tree: BrushTree, onDismiss: () -> Unit,
                          onNewSub: () -> Unit, onRename: () -> Unit, onMoveTo: () -> Unit, onExport: () -> Unit, onDelete: () -> Unit,
                          onUpdate: (BrushTree) -> Unit) {
-    DropdownMenu(expanded, onDismiss) {
-        @Composable fun item(text: String, enabled: Boolean = true, action: () -> Unit) =
-            StudioMenuItem(text = { Text(text) }, enabled = enabled, onClick = { onDismiss(); action() })
-        val fixed = category.id == BrushTree.BASIC || category.id == BrushTree.MINE
-        val parent = tree.parentId(category.id)
-        val siblings = parent?.let { tree.find(it)?.children } ?: tree.tops
-        val index = siblings.indexOfFirst { it.id == category.id }
-        val firstMovable = if (parent == null) 1 else 0
-        val lastMovable = if (parent == null) siblings.lastIndex - 1 else siblings.lastIndex
-        item(tr("New sub-category…", "新建子分类…"), enabled = tree.depth(category.id) < BrushTree.MAX_DEPTH, action = onNewSub)
-        item(tr("Rename…", "重命名…"), action = onRename)
-        item(if (parent == null) tr("Move left", "左移") else tr("Move up", "上移"), enabled = !fixed && index > firstMovable) {
-            onUpdate(tree.move(category.id, parent, index - 1))
-        }
-        item(if (parent == null) tr("Move right", "右移") else tr("Move down", "下移"), enabled = !fixed && index < lastMovable) {
-            onUpdate(tree.move(category.id, parent, index + 1))
-        }
-        item(tr("Move to…", "移动到…"), enabled = !fixed, action = onMoveTo)
-        item(tr("Export as brush pack…", "导出为笔刷包…"), action = onExport)
-        HorizontalDivider(color = OutlineSoft)
-        item(tr("Delete category…", "删除分类…"), enabled = !fixed, action = onDelete)
-    }
+    val fixed = category.id == BrushTree.BASIC || category.id == BrushTree.MINE
+    val parent = tree.parentId(category.id)
+    val siblings = parent?.let { tree.find(it)?.children } ?: tree.tops
+    val index = siblings.indexOfFirst { it.id == category.id }
+    val tab = parent == null
+    val firstMovable = if (tab) 1 else 0
+    val lastMovable = if (tab) siblings.lastIndex - 1 else siblings.lastIndex
+    IconMenu(expanded, onDismiss, listOf(
+        IconAction(InkloomIcons.FolderAdd, tr("New sub-category", "新建子分类"), tree.depth(category.id) < BrushTree.MAX_DEPTH, onNewSub),
+        IconAction(InkloomIcons.Rename, tr("Rename", "重命名"), run = onRename),
+        IconAction(if (tab) InkloomIcons.ChevronLeft else InkloomIcons.ChevronUp, if (tab) tr("Move left", "左移") else tr("Move up", "上移"),
+            !fixed && index > firstMovable) { onUpdate(tree.move(category.id, parent, index - 1)) },
+        IconAction(if (tab) InkloomIcons.ChevronRight else InkloomIcons.ChevronDown, if (tab) tr("Move right", "右移") else tr("Move down", "下移"),
+            !fixed && index < lastMovable) { onUpdate(tree.move(category.id, parent, index + 1)) },
+        IconAction(InkloomIcons.FolderMove, tr("Move to", "移动到"), !fixed, onMoveTo),
+        IconAction(InkloomIcons.Upload, tr("Export as brush pack", "导出为笔刷包"), run = onExport),
+        IconAction(InkloomIcons.Trash, tr("Delete category", "删除分类"), !fixed, onDelete),
+    ))
 }
 
 /**
@@ -650,15 +663,17 @@ private fun AddTile(onNew: () -> Unit, onImport: () -> Unit, onLibrary: () -> Un
     var menu by remember { mutableStateOf(false) }
     val label = tr("Add brush", "添加笔刷")
     Box {
-        Box(Modifier.fillMaxWidth().height(PanelMetrics.BrushTileHeight).clip(TreeTileShape).border(1.dp, OutlineSoft, TreeTileShape)
-            .clickable { menu = true }.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-            Icon(InkloomIcons.Plus, null, Modifier.size(18.dp), tint = MutedInk)
+        HoverTooltip(label) {
+            Box(Modifier.fillMaxWidth().height(PanelMetrics.BrushTileHeight).clip(TreeTileShape).border(1.dp, OutlineSoft, TreeTileShape)
+                .clickable { menu = true }.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+                Icon(InkloomIcons.Plus, null, Modifier.size(18.dp), tint = MutedInk)
+            }
         }
-        DropdownMenu(menu, { menu = false }) {
-            StudioMenuItem(text = { Text(tr("New brush", "新建笔刷")) }, onClick = { menu = false; onNew() })
-            StudioMenuItem(text = { Text(tr("Import from files…", "从文件导入…")) }, onClick = { menu = false; onImport() })
-            StudioMenuItem(text = { Text(tr("Add from library…", "从笔刷库添加…")) }, onClick = { menu = false; onLibrary() })
-        }
+        IconMenu(menu, { menu = false }, listOf(
+            IconAction(InkloomIcons.Brush, tr("New brush", "新建笔刷"), run = onNew),
+            IconAction(InkloomIcons.Download, tr("Import from files", "从文件导入"), run = onImport),
+            IconAction(InkloomIcons.Brushes, tr("Add from library", "从笔刷库添加"), run = onLibrary),
+        ))
     }
 }
 

@@ -1,4 +1,8 @@
 # What's new
+## 1.4.3
+- The brush panel now uses icons for its actions: new category, move, copy, remove and export for selected brushes, plus the category menu, the brushes menu and Add brush. Rest the pen or mouse on an icon, or hold it with a finger, to see its name.
+- Favorite brushes and Import brushes above a notebook are icons too.
+
 ## 1.4.2
 - Imported .sut and .sutg brushes look much closer to the original. Tips and paper textures now come from the full-size images in the file instead of small previews, and a texture keeps its size and place however large the brush is.
 - Pressure, tilt and speed graphs are read the way they were drawn. Some brushes had no pressure at all or changed abruptly; they now respond as they should. Faster strokes get thinner, not thicker.

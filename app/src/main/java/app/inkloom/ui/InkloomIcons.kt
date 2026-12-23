@@ -172,6 +172,10 @@ internal object InkloomIcons {
     val Folder by lazy { icon("Folder", "M3.5 6.5a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1Z") }
     val FolderAdd by lazy { icon("FolderAdd", "M3.5 6.5a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1Z", "M12 11v5", "M9.5 13.5h5") }
     val FolderMove by lazy { icon("FolderMove", "M3.5 6.5a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1Z", "M9 13.5h6", "M13 11.5l2 2-2 2") }
+    val FolderRemove by lazy { icon("FolderRemove", "M3.5 6.5a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1Z", "M9.5 13.5h5") }
+    val FolderImport by lazy { icon("FolderImport", "M3.5 6.5a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1Z", "M12 10.5v5.5", "M9.8 13.8 12 16l2.2-2.2") }
+    val FolderCopy by lazy { icon("FolderCopy", "M3.5 9.5a1 1 0 0 1 1-1h3.5l2 2h5.5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1Z", "M7.5 5.5h4l2 2h6a1 1 0 0 1 1 1v7.5") }
+    val Rename by lazy { icon("Rename", "M12.5 8h-9v8h9", "M16 5v14", "M14 5h4", "M14 19h4", "M19.5 8h1v8h-1") }
     val Download by lazy { icon("Download", "M12 4v11", "M7.5 10.5 12 15l4.5-4.5", "M5 19.5h14") }
     val Upload by lazy { icon("Upload", "M12 15V4", "M7.5 8.5 12 4l4.5 4.5", "M5 19.5h14") }
     val Archive by lazy { icon("Archive", "M4 5h16v4H4Z", "M5.5 9v10h13V9", "M10 13h4") }

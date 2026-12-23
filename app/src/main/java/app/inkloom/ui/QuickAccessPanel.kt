@@ -303,13 +303,8 @@ internal fun NotebookBrushBar(
         }
         val manage = tr("Favorite brushes", "收藏笔刷")
         val importLabel = tr("Import brushes", "导入笔刷")
-        if (favorites.isEmpty()) {
-            TextButton(onClick = { picking = true }, enabled = enabled) { Text(manage) }
-            TextButton(onClick = onImport, enabled = enabled) { Text(importLabel) }
-        } else {
-            IconButton(onClick = { picking = true }, enabled = enabled) { Icon(InkloomIcons.Star, manage) }
-            IconButton(onClick = onImport, enabled = enabled) { Icon(InkloomIcons.Download, importLabel) }
-        }
+        HoverTooltip(manage) { IconButton(onClick = { picking = true }, enabled = enabled) { Icon(InkloomIcons.Star, manage) } }
+        HoverTooltip(importLabel) { IconButton(onClick = onImport, enabled = enabled) { Icon(InkloomIcons.Download, importLabel) } }
     }
     if (picking) BrushPickerDialog(brushes.filter { !it.hidden && it.toolBinding.isSupported }, onPick = { brush ->
         val item = QuickAccessItem.brush(brush.id)

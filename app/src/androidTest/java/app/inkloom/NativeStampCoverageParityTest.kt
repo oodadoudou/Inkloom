@@ -47,6 +47,7 @@ class NativeStampCoverageParityTest {
             val gc = cos(grainAngle)
             val gs = sin(grainAngle)
             val wavelength = 1f + random.nextFloat() * 73f
+            val wavelengthY = 1f + random.nextFloat() * 73f
             val movement = random.nextFloat()
             val phaseX = random.nextFloat() * 8f - 4f
             val phaseY = random.nextFloat() * 8f - 4f
@@ -65,7 +66,7 @@ class NativeStampCoverageParityTest {
                     val gx = x + .5f - cx * (1f - movement)
                     val gy = y + .5f - cy * (1f - movement)
                     val u = (gc * gx + gs * gy) / wavelength + phaseX
-                    val v = (-gs * gx + gc * gy) / wavelength + phaseY
+                    val v = (-gs * gx + gc * gy) / wavelengthY + phaseY
                     val sampled = grain.coverageAt(u - floor(u), v - floor(v))
                     coverage *= 1f - density + sampled * density
                 }
@@ -89,7 +90,7 @@ class NativeStampCoverageParityTest {
                 cx, cy, rx, ry, cosine, sine, alpha,
                 nativeTip.coverage, nativeTip.width, nativeTip.height,
                 if (hasGrain) nativeGrain.coverage else null, nativeGrain.width, nativeGrain.height,
-                density, gc, gs, wavelength, movement, phaseX, phaseY,
+                density, gc, gs, wavelength, wavelengthY, movement, phaseX, phaseY,
             ))
             assertArrayEquals("Byte-exact dual coverage case $case", expected, actual)
             assertTrue(NativeRasterOps.depositUniformStamp(
@@ -97,7 +98,7 @@ class NativeStampCoverageParityTest {
                 cx, cy, rx, ry, cosine, sine, alpha,
                 nativeTip.coverage, nativeTip.width, nativeTip.height,
                 if (hasGrain) nativeGrain.coverage else null, nativeGrain.width, nativeGrain.height,
-                density, gc, gs, wavelength, movement, phaseX, phaseY, color,
+                density, gc, gs, wavelength, wavelengthY, movement, phaseX, phaseY, color,
             ))
             assertArrayEquals("Byte-exact uniform stamp case $case", expectedPaint, actualPaint)
         }
@@ -142,7 +143,7 @@ class NativeStampCoverageParityTest {
                 actual, 2, 0, 0, 0, 0, if (invalid == 0) 3 else 2, 2,
                 if (invalid == 1) Float.NaN else 1f, 1f, 1f, 1f, 1f, 0f, 1f,
                 byteArrayOf(-1), if (invalid == 2) 2 else 1, 1,
-                byteArrayOf(-1), 1, 1, 1f, 1f, 0f, if (invalid == 3) 0f else 1f, 0f, 0f, 0f,
+                byteArrayOf(-1), 1, 1, 1f, 1f, 0f, if (invalid == 3) 0f else 1f, 1f, 0f, 0f, 0f,
             ))
             assertArrayEquals(original, actual)
         }

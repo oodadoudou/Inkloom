@@ -10,6 +10,8 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
@@ -36,7 +38,6 @@ import app.inkloom.model.SystemBrushCatalog
 import app.inkloom.settings.BrushTree
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import app.inkloom.ui.ContextBarToolTag
@@ -144,14 +145,14 @@ class BrushToolKindsWindowTest {
         val before = BrushMetadataStore(context).load().size
         revealBrushCategory(compose, "Brush preset G Pen"); compose.waitForIdle()
         compose.onAllNodes(inBrushTree(hasContentDescription("Brush preset G Pen"))).onFirst().performTouchInput { longClick() }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("1 selected").fetchSemanticsNodes().isNotEmpty() }
-        listOf("New category", "Move to…", "Copy to…", "Remove from this category", "Export as brush pack").forEach { action ->
-            assertTrue("$action is offered", compose.onAllNodesWithText(action).fetchSemanticsNodes().isNotEmpty())
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("1 selected").fetchSemanticsNodes().isNotEmpty() }
+        listOf("New category", "Move to", "Copy to", "Remove from this category", "Export as brush pack").forEach { action ->
+            assertTrue("$action is offered", compose.onAllNodesWithContentDescription(action).fetchSemanticsNodes().isNotEmpty())
         }
-        compose.onNode(hasContentDescription("More for this brush")).performScrollTo().performClick()
-        compose.onNodeWithText("Duplicate").performClick()
+        compose.onNode(hasContentDescription("More for this brush")).performClick()
+        compose.onNodeWithContentDescription("Duplicate").performClick()
         compose.waitUntil(5_000) { BrushMetadataStore(context).load().size > before }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("1 selected").fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("1 selected").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun aRailSavedBeforeTheSplitGetsTheNewToolsWherePenWas() {

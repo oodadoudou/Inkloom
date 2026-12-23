@@ -60,7 +60,7 @@ class BrushVersionHistoryStoreTest {
 
             store.delete(persisted.first().versionId)
             assertEquals(19, store.versions(original.id).size)
-            store.clear(original.id)
+            store.clear(setOf(original.id))
             assertTrue(store.versions(original.id).isEmpty())
         } finally {
             context.getSharedPreferences(preferences, Context.MODE_PRIVATE).edit().clear().commit()
