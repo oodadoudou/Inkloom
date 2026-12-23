@@ -475,11 +475,8 @@ internal fun DeleteCategoryDialog(name: String, brushCount: Int, onDismiss: () -
                         "分类、子分类和里面的笔刷都会删除，不能撤销。同时放在其他分类里的笔刷和自带笔刷会保留。")
                     else tr("The category and its sub-categories are deleted. Their brushes stay in the library; your own brushes that sit nowhere else go to My brushes.",
                         "分类及其子分类会被删除。其中的笔刷仍保留在笔刷库中；不在其他分类里的自己的笔刷会放进「我的笔刷」。"))
-                if (brushCount > 0) Row(Modifier.fillMaxWidth().padding(top = 8.dp)
-                    .toggleable(withBrushes, role = Role.Checkbox) { withBrushes = it }, verticalAlignment = Alignment.CenterVertically) {
-                    StudioCheckbox(withBrushes, null)
-                    Text(tr("Also delete the brushes in it ($brushCount)", "连同里面的 $brushCount 支笔刷一起删除"))
-                }
+                if (brushCount > 0) StudioCheckRow(tr("Also delete the brushes in it ($brushCount)", "连同里面的 $brushCount 支笔刷一起删除"),
+                    withBrushes, Modifier.padding(top = 8.dp)) { withBrushes = it }
             }
         },
         confirmButton = { TextButton(onClick = { onDelete(withBrushes) }) { Text(tr("Delete", "删除")) } },
@@ -533,7 +530,7 @@ private fun IconMenu(expanded: Boolean, onDismiss: () -> Unit, actions: List<Ico
 
 /** An icon-only button that shows its name while the pen or mouse rests on it, or a finger holds it. */
 @Composable
-private fun BarIcon(icon: ImageVector, label: String, size: Dp = 28.dp, tint: Color = MutedInk, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun BarIcon(icon: ImageVector, label: String, size: Dp = 28.dp, tint: Color = MutedInk, enabled: Boolean = true, onClick: () -> Unit) {
     HoverTooltip(label) {
         Box(Modifier.size(size).clip(RoundedCornerShape(4.dp)).clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label },
             contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(if (size > 30.dp) 20.dp else 16.dp), tint = tint) }

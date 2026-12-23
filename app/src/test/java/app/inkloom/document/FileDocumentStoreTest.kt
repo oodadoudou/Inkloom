@@ -44,6 +44,7 @@ class FileDocumentStoreTest {
         val opened = FileDocumentStore(root)
         // Its pixels are referenced only from the checkpoint, so they must not be collected as unreferenced.
         assertTrue(opened.hasUnreadableCheckpoints())
+        assertEquals(setOf(document.id), opened.unreadableCheckpoints())
         opened.recover()
         // Once the checkpoint reads again (repaired, or by a newer version), the ink drawn before is there.
         checkpoint.writeBytes(good)

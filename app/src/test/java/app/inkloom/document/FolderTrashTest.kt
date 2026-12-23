@@ -44,4 +44,14 @@ class FolderTrashTest {
         assertEquals("notebooks trashed on their own stay in Trash",setOf("inside"),purge.documentIds)
         assertNull("an active folder cannot be purged",LibraryFolderOperations.purge(folders,notes,"other"))
     }
+    @Test fun trashListsOneFolderForEachTimeFoldersWereTrashed(){
+        val folders=listOf(InkFolder(id="a",name="Art"),InkFolder(id="b",name="Child",parentId="a"),InkFolder(id="c",name="Inner",parentId="b"),InkFolder(id="active",name="Active"))
+        val together=LibraryFolderOperations.trashMany(folders,emptyList(),setOf("a"))!!
+        assertEquals(listOf("a"),LibraryFolderOperations.trashedRoots(together.folders).map{it.id})
+        val inner=LibraryFolderOperations.trashMany(folders,emptyList(),setOf("b"))!!
+        val apart=LibraryFolderOperations.trashMany(inner.folders,emptyList(),setOf("a"))!!
+        assertEquals(listOf("a","b"),LibraryFolderOperations.trashedRoots(apart.folders).map{it.id})
+        val purge=LibraryFolderOperations.purge(apart.folders,emptyList(),"a")!!
+        assertEquals("a folder trashed on its own stays listed after its parent is gone",listOf("b"),LibraryFolderOperations.trashedRoots(purge.folders).map{it.id})
+    }
 }

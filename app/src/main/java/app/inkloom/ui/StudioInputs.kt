@@ -187,6 +187,15 @@ internal fun StudioCheckbox(checked: Boolean, onCheckedChange: ((Boolean) -> Uni
     }
 }
 
+/** A [StudioCheckbox] with its [text]; the whole row toggles it. */
+@Composable
+internal fun StudioCheckRow(text: String, checked: Boolean, modifier: Modifier = Modifier, onCheckedChange: (Boolean) -> Unit) {
+    Row(modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox, onValueChange = onCheckedChange), verticalAlignment = Alignment.CenterVertically) {
+        StudioCheckbox(checked, null)
+        Text(text)
+    }
+}
+
 /** A 16 dp radio dot with a 36 dp touch target; replaces Material's RadioButton. */
 @Composable
 internal fun StudioRadioButton(selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true,

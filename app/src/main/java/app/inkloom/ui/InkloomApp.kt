@@ -1258,7 +1258,7 @@ fun InkloomApp(initialIntent: Intent?) {
             onMoveToFolder = viewModel::moveToFolder,
             onMoveNotesToFolder = viewModel::moveNotesToFolder,
             onRestoreFolder = viewModel::restoreFolder,
-            onPurgeFolder = viewModel::purgeFolder,
+            onPurgeTrash = viewModel::purgeTrash,
             onDeleteFolder = viewModel::deleteFolder,
             onMoveFolders = viewModel::moveFolders,
             onDeleteFolders = viewModel::deleteFolders,
@@ -1416,10 +1416,7 @@ fun InkloomApp(initialIntent: Intent?) {
         ) }
     }
     }
-    if (libraryState.unreadableNotebooks && destination == AppDestination.LIBRARY) StudioDialog(onDismissRequest = viewModel::dismissUnreadableNotice,
-        title = { Text(tr("A notebook could not be read", "有笔记无法读取")) },
-        text = { Text(tr("Its file is kept unchanged. A newer Inkloom may open it.", "其文件保持原样，较新版本的 Inkloom 或可打开。")) },
-        confirmButton = { TextButton(onClick = viewModel::dismissUnreadableNotice) { Text(tr("OK", "确定")) } })
+    if (libraryState.unreadableNotebooks && destination == AppDestination.LIBRARY) UnreadableNotebookDialog(viewModel::dismissUnreadableNotice)
     libraryState.legacyFillMigrationError?.let { reason ->
         StudioDialog(onDismissRequest = viewModel::dismissLegacyFillMigrationError,
             title = { Text(tr("Some old fills could not be converted", "部分旧填充暂时无法转换")) },

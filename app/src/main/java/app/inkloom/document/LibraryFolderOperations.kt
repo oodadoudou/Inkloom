@@ -85,6 +85,12 @@ object LibraryFolderOperations {
         })
     }
 
+    /** The folders Trash lists: one for each time folders were trashed, not the ones that went along inside it. */
+    fun trashedRoots(folders: List<InkFolder>): List<InkFolder> {
+        val byId = folders.associateBy(InkFolder::id)
+        return folders.filter { it.trashedAt != null && byId[it.parentId]?.trashBatchId != it.trashBatchId }
+    }
+
     /** A trashed folder deleted for good: the folders trashed with it go, and so do the notebooks they took to Trash. */
     data class Purge(val folders: List<InkFolder>, val documentIds: Set<String>)
 

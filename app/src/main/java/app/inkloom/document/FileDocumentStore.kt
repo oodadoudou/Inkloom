@@ -79,14 +79,16 @@ class FileDocumentStore internal constructor(
     }
 
     /**
-     * Whether a notebook's checkpoint could not be read (damaged, or written by a newer version).
+     * The notebooks whose checkpoint could not be read (damaged, or written by a newer version).
      * Its assets are referenced only from that file, so nothing may be collected as unreferenced.
      */
     @Synchronized
-    fun hasUnreadableCheckpoints(): Boolean {
+    fun unreadableCheckpoints(): Set<String> {
         refreshExternalChanges()
-        return unreadable.isNotEmpty()
+        return unreadable.toSet()
     }
+
+    fun hasUnreadableCheckpoints(): Boolean = unreadableCheckpoints().isNotEmpty()
 
     /** Journal entries kept for notebooks whose checkpoint cannot be read now, so their ink comes back with it. */
     private fun unreadableIds(records: List<JournalRecord>): Set<String> =

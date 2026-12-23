@@ -66,6 +66,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     private val backupService = LibraryBackupService(application.filesDir)
     private val pageTemplateStore = PageTemplateStore(application.filesDir)
     private val notebookResumeStore = NotebookResumeStore(application)
+    private val unreadableNotice = app.inkloom.document.UnreadableNoticeStore(application)
     val assets = DocumentAssetService(application)
     internal val automation = DocumentAutomation(application, store, assets, viewModelScope)
     val selectionRuntime = DocumentSelectionRuntime()
@@ -584,15 +585,22 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     fun trash(documentId: String) = update(documentId) { it.copy(trashedAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()) }
     fun restore(documentId: String) = update(documentId) { document -> document.copy(trashedAt=null,folderTrashBatchId=null,
         folderId=document.folderId?.takeIf{id->mutableState.value.folders.any{it.id==id && it.trashedAt==null}},updatedAt=System.currentTimeMillis()) }
-    fun deletePermanently(documentId: String): Boolean {
-        if (!store.deletePermanently(documentId)) return false
-        notebookResumeStore.forget(documentId)
-        selectionRuntime.releaseDocument(documentId)
-        DrawingColorStore(getApplication()).remove(documentId)
-        automation.forget(documentId)
-        refreshSelection()
-        scheduleAssetGarbageCollection()
-        return true
+    fun deletePermanently(documentId: String): Boolean = deletePermanently(listOf(documentId))
+
+    /** Deletes every one of [documentIds] it can; false if any of them is still there. */
+    private fun deletePermanently(documentIds: Collection<String>): Boolean {
+        val deleted = documentIds.filter(store::deletePermanently)
+        if (deleted.isNotEmpty()) {
+            deleted.forEach { documentId ->
+                notebookResumeStore.forget(documentId)
+                selectionRuntime.releaseDocument(documentId)
+                DrawingColorStore(getApplication()).remove(documentId)
+                automation.forget(documentId)
+            }
+            refreshSelection()
+            scheduleAssetGarbageCollection()
+        }
+        return deleted.size == documentIds.size
     }
     /** A new canvas or pixel file, opened at once. */
     fun createPicture(title: String, kind: app.inkloom.document.DocumentKind, width: Int, height: Int, paperColorArgb: Long, dpi: Int? = null): InkDocument {
@@ -805,8 +813,15 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     /** Deletes a trashed folder for good, with the notebooks it took to Trash; false if any could not be deleted. */
     fun purgeFolder(folderId: String): Boolean {
         val purge = LibraryFolderOperations.purge(mutableState.value.folders, store.list(), folderId) ?: return false
-        if (!purge.documentIds.all(::deletePermanently)) { refresh(); return false }
+        if (!deletePermanently(purge.documentIds)) { refresh(); return false }
         return runCatching { saveFolders(purge.folders); refresh(); true }.getOrElse { refresh(); false }
+    }
+
+    /** Deletes the chosen folders and notebooks in Trash for good; what is no longer in Trash stays. False if any could not be deleted. */
+    fun purgeTrash(folderIds: Set<String>, documentIds: Set<String>): Boolean {
+        val foldersGone = folderIds.count(::purgeFolder) == folderIds.size
+        val notebooksGone = deletePermanently(documentIds.filter { store.get(it)?.trashedAt != null })
+        return foldersGone && notebooksGone
     }
 
     fun deleteFolder(folderId: String) {
@@ -1648,15 +1663,17 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     private fun refresh(recovered: Int = mutableState.value.recoveredOperations) {
         val documents=store.list()
         queueDocumentUpgrades(documents)
-        val unreadable = !unreadableNoticeDismissed && runCatching { store.hasUnreadableCheckpoints() }.getOrDefault(false)
+        val unreadable = !unreadableNoticeDismissed && runCatching { unreadableNotice.shouldAnnounce(store.unreadableCheckpoints()) }.getOrDefault(false)
         mutableState.value=mutableState.value.copy(documents=documents,folders=loadFolders(),recoveredOperations=recovered,
             migratingLegacyFills=mutableState.value.selectedDocumentId in pendingDocumentUpgrades, unreadableNotebooks = unreadable)
     }
 
     private var unreadableNoticeDismissed = false
 
-    fun dismissUnreadableNotice() {
+    /** Closes the notice for this run, or with [mute] for good as far as these notebooks go. */
+    fun dismissUnreadableNotice(mute: Boolean) {
         unreadableNoticeDismissed = true
+        if (mute) runCatching { unreadableNotice.mute(store.unreadableCheckpoints()) }
         mutableState.value = mutableState.value.copy(unreadableNotebooks = false)
     }
     private fun refreshSelection() {

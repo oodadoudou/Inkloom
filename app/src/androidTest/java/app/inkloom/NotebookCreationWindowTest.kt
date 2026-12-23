@@ -257,12 +257,12 @@ class NotebookCreationWindowTest {
         assertEquals(2, selected.size)
         compose.onAllNodesWithText("Select").onLast().performClick()
         selected.forEach { compose.onNodeWithText(it.title).performClick() }
-        compose.onNodeWithContentDescription("Trash selected notebooks").performClick()
+        compose.onNodeWithContentDescription("Move selected to Trash").performClick()
         compose.waitUntil(5_000) { selected.all { documents.get(it.id)?.trashedAt != null } }
         compose.onNodeWithText("Trash").performClick()
         compose.onAllNodesWithText("Select").onLast().performClick()
         selected.forEach { compose.onNodeWithText(it.title).performClick() }
-        compose.onNodeWithContentDescription("Restore selected notebooks").performClick()
+        compose.onNodeWithContentDescription("Restore selected").performClick()
         compose.waitUntil(5_000) { selected.all { documents.get(it.id)?.trashedAt == null } }
     }
 

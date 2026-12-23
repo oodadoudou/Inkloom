@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.selection.toggleable
 import app.inkloom.document.*
 import app.inkloom.model.*
 import app.inkloom.settings.LibraryLayout
@@ -65,7 +66,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.inkloom.document.ImagePaperDraft, onSaveImagePaper: (PageTemplate) -> PageTemplate, onCreateCustomTemplate: (String, Int, Int, PageBackground.Paper) -> PageTemplate?, documents: List<InkDocument>, folders: List<InkFolder>, pageTemplates: PageTemplateLibrary, layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit, onOpen: (InkDocument) -> Unit, onNewNote: (String, CoverStyle, String, Long, String?, app.inkloom.document.ComicStart?) -> Boolean, onNewPicture: (String, app.inkloom.document.DocumentKind, Int, Int, Long, app.inkloom.document.ComicStart?, Int?) -> Boolean, canvasPresets: List<app.inkloom.settings.CanvasPreset>, onCanvasPresets: (List<app.inkloom.settings.CanvasPreset>) -> Unit, templateMaterials: List<app.inkloom.document.Material>, onChangeKind: (String, app.inkloom.document.DocumentKind, Boolean) -> Unit, onImportCover: (Uri, String, PageCrop) -> NotebookCoverTemplate, onDeleteCover: (String) -> Unit, onChangeCover: (String, CoverStyle, String?) -> Boolean, onImport: () -> Unit, onFavorite: (String) -> Unit, onArchive: (String) -> Unit, onTags: (String, List<String>) -> Unit, onTrash: (String) -> Unit, onRestore: (String) -> Unit, onDelete: (String) -> Unit, onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onNotebookOutput: (InkDocument, NotebookOutput) -> Unit, onCreateFolder: (String, String?) -> Unit, onRenameFolder: (String, String) -> Unit, onMoveToFolder: (String, String?) -> Unit, onMoveNotesToFolder: (Set<String>, String?) -> Boolean, onRestoreFolder: (String) -> Boolean, onPurgeFolder: (String) -> Boolean, onDeleteFolder: (String) -> Unit, onMoveFolders: (Set<String>, String?) -> Boolean, onDeleteFolders: (Set<String>) -> Boolean, onSettings: () -> Unit,
+internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.inkloom.document.ImagePaperDraft, onSaveImagePaper: (PageTemplate) -> PageTemplate, onCreateCustomTemplate: (String, Int, Int, PageBackground.Paper) -> PageTemplate?, documents: List<InkDocument>, folders: List<InkFolder>, pageTemplates: PageTemplateLibrary, layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit, onOpen: (InkDocument) -> Unit, onNewNote: (String, CoverStyle, String, Long, String?, app.inkloom.document.ComicStart?) -> Boolean, onNewPicture: (String, app.inkloom.document.DocumentKind, Int, Int, Long, app.inkloom.document.ComicStart?, Int?) -> Boolean, canvasPresets: List<app.inkloom.settings.CanvasPreset>, onCanvasPresets: (List<app.inkloom.settings.CanvasPreset>) -> Unit, templateMaterials: List<app.inkloom.document.Material>, onChangeKind: (String, app.inkloom.document.DocumentKind, Boolean) -> Unit, onImportCover: (Uri, String, PageCrop) -> NotebookCoverTemplate, onDeleteCover: (String) -> Unit, onChangeCover: (String, CoverStyle, String?) -> Boolean, onImport: () -> Unit, onFavorite: (String) -> Unit, onArchive: (String) -> Unit, onTags: (String, List<String>) -> Unit, onTrash: (String) -> Unit, onRestore: (String) -> Unit, onDelete: (String) -> Unit, onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onNotebookOutput: (InkDocument, NotebookOutput) -> Unit, onCreateFolder: (String, String?) -> Unit, onRenameFolder: (String, String) -> Unit, onMoveToFolder: (String, String?) -> Unit, onMoveNotesToFolder: (Set<String>, String?) -> Boolean, onRestoreFolder: (String) -> Boolean, onPurgeTrash: (Set<String>, Set<String>) -> Boolean, onDeleteFolder: (String) -> Unit, onMoveFolders: (Set<String>, String?) -> Boolean, onDeleteFolders: (Set<String>) -> Boolean, onSettings: () -> Unit,
     /** File > New from clipboard: the image on the clipboard as a new canvas of its size. */
     onNewFromClipboard: () -> Unit = {},
     /** New > Create from image: a painting canvas of the given size made from the image, which it closes; the result says how it went. */
@@ -87,7 +88,9 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
     var selectedNoteIds by remember { mutableStateOf(emptySet<String>()) }
     var batchMoveOpen by remember { mutableStateOf(false) }
     var batchMoveError by remember { mutableStateOf(false) }
-    var purgingFolder by remember { mutableStateOf<InkFolder?>(null) }
+    var selectedFolderIds by remember { mutableStateOf(emptySet<String>()) }
+    var purging by remember { mutableStateOf<TrashChoice?>(null) }
+    fun endSelection() { selectedNoteIds = emptySet(); selectedFolderIds = emptySet(); managingNotes = false }
     var draggingDocumentId by remember { mutableStateOf<String?>(null) }
     var documentDragPosition by remember { mutableStateOf<Offset?>(null) }
     val documentCardBounds = remember { mutableStateMapOf<String, Rect>() }
@@ -131,6 +134,8 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
         customNoteTemplatesSelected = true
     } else null
     LaunchedEffect(activeFolders,folderId){if(folderId!=null && activeFolders.none{it.id==folderId})folderId=null}
+    // What is chosen is always on screen, so nothing hidden is moved or deleted along with it.
+    LaunchedEffect(filter, folderId, search) { selectedNoteIds = emptySet(); selectedFolderIds = emptySet() }
     val visible = remember(documents, filter, folderId, search) {
         LibraryDocumentQuery.visible(documents, filter, folderId, search)
     }
@@ -221,7 +226,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                 // Wide windows keep Settings in the sidebar; only compact windows, whose sidebar is
                 // folded away, need it here.
                 if (compact) IconButton(onClick = onSettings) { Icon(InkloomIcons.Actions, tr("Settings", "设置")) }
-                TextButton(onClick = { managingNotes = !managingNotes; selectedNoteIds = emptySet() }) {
+                TextButton(onClick = { val start = !managingNotes; endSelection(); managingNotes = start }) {
                     Text(if (managingNotes) tr("Done", "完成") else tr("Select", "选择"))
                 }
                 if(compact) {
@@ -320,30 +325,56 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                 }
             }
             Spacer(Modifier.height(12.dp))
-            if(filter==LibraryFilter.TRASH) {
-                val trashedRoots=folders.filter{f->f.trashedAt!=null && folders.firstOrNull{it.id==f.parentId}?.trashBatchId!=f.trashBatchId}
-                if(trashedRoots.isNotEmpty()) {
-                    Text(tr("Folders in Trash","废纸篓中的文件夹"),style=MaterialTheme.typography.titleSmall)
-                    LazyColumn(Modifier.fillMaxWidth().heightIn(max=180.dp)){
-                        items(trashedRoots,key={it.id}){f->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                            Icon(InkloomIcons.Folder,null);Text(f.name,Modifier.weight(1f).padding(horizontal=8.dp),maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            TextButton({if(!onRestoreFolder(f.id))Toast.makeText(folderContext,libraryLanguage.text("Could not restore folder","无法恢复文件夹"),Toast.LENGTH_LONG).show()},modifier=Modifier.semantics{contentDescription="Restore folder ${f.name}"}){Text(tr("Restore","恢复"))}
-                            IconButton({ purgingFolder = f }) { Icon(InkloomIcons.Trash, tr("Delete permanently", "永久删除"), tint = MutedInk) }
-                        }}
+            val inTrash = filter == LibraryFilter.TRASH
+            val trashedRoots = if (inTrash) remember(folders) { LibraryFolderOperations.trashedRoots(folders) } else emptyList()
+            if (managingNotes) {
+                val all = selectedNoteIds.size == visible.size && selectedFolderIds.size == trashedRoots.size
+                val chosen = selectedNoteIds.isNotEmpty() || selectedFolderIds.isNotEmpty()
+                val tint = if (chosen) Ink else MutedInk.copy(alpha = .38f)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val count = selectedNoteIds.size + selectedFolderIds.size
+                    Text(tr("$count selected", if (inTrash) "已选择 $count 项" else "已选择 $count 本"), Modifier.weight(1f))
+                    BarIcon(if (all && chosen) InkloomIcons.Deselect else InkloomIcons.Checklist,
+                        if (all && chosen) tr("Deselect all", "取消全选") else tr("Select all", "全选"), 44.dp, Ink) {
+                        val clear = all && chosen
+                        selectedNoteIds = if (clear) emptySet() else visible.mapTo(linkedSetOf(), InkDocument::id)
+                        selectedFolderIds = if (clear) emptySet() else trashedRoots.mapTo(linkedSetOf(), InkFolder::id)
+                    }
+                    if (inTrash) {
+                        BarIcon(InkloomIcons.Undo, tr("Restore selected", "恢复所选"), 44.dp, tint, chosen) {
+                            // Folders first: a notebook then finds the folder it was in.
+                            if (selectedFolderIds.count(onRestoreFolder) != selectedFolderIds.size)
+                                Toast.makeText(folderContext, libraryLanguage.text("Could not restore folder", "无法恢复文件夹"), Toast.LENGTH_LONG).show()
+                            selectedNoteIds.forEach(onRestore)
+                            endSelection()
+                        }
+                        BarIcon(InkloomIcons.Trash, tr("Delete selected permanently", "彻底删除所选"), 44.dp,
+                            if (chosen) MaterialTheme.colorScheme.error else tint, chosen) { purging = TrashChoice(selectedFolderIds, selectedNoteIds) }
+                    } else {
+                        BarIcon(InkloomIcons.FolderMove, tr("Move selected to a folder", "移动所选到文件夹"), 44.dp, tint, chosen) { batchMoveError = false; batchMoveOpen = true }
+                        BarIcon(InkloomIcons.Trash, tr("Move selected to Trash", "将所选移到废纸篓"), 44.dp, tint, chosen) {
+                            selectedNoteIds.forEach(onTrash)
+                            endSelection()
+                        }
                     }
                 }
             }
-            if (managingNotes) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("${selectedNoteIds.size} selected", "已选择 ${selectedNoteIds.size} 本"), Modifier.weight(1f))
-                    TextButton(onClick = { selectedNoteIds = visible.mapTo(linkedSetOf(), InkDocument::id) }) { Text(tr("All", "全选")) }
-                    TextButton(enabled = selectedNoteIds.isNotEmpty() && filter != LibraryFilter.TRASH, onClick = { batchMoveError = false; batchMoveOpen = true }) { Text(tr("Move", "移动")) }
-                    TextButton(enabled = selectedNoteIds.isNotEmpty(), modifier = Modifier.semantics { contentDescription = if (filter == LibraryFilter.TRASH) "Restore selected notebooks" else "Trash selected notebooks" }, onClick = {
-                        selectedNoteIds.forEach { id ->
-                            if (filter == LibraryFilter.TRASH) onRestore(id) else onTrash(id)
+            if (trashedRoots.isNotEmpty()) {
+                Text(tr("Folders in Trash","废纸篓中的文件夹"),style=MaterialTheme.typography.titleSmall)
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max=180.dp)){
+                    items(trashedRoots,key={it.id}){f->
+                        val chosen = f.id in selectedFolderIds
+                        Row(Modifier.fillMaxWidth().then(if (managingNotes) Modifier.heightIn(min = 48.dp).toggleable(chosen, role = androidx.compose.ui.semantics.Role.Checkbox) {
+                            selectedFolderIds = if (it) selectedFolderIds + f.id else selectedFolderIds - f.id
+                        } else Modifier),verticalAlignment=Alignment.CenterVertically){
+                            Icon(InkloomIcons.Folder,null);Text(f.name,Modifier.weight(1f).padding(horizontal=8.dp),maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            if (managingNotes) SelectionMark(chosen, null, Modifier.padding(8.dp))
+                            else {
+                                TextButton({if(!onRestoreFolder(f.id))Toast.makeText(folderContext,libraryLanguage.text("Could not restore folder","无法恢复文件夹"),Toast.LENGTH_LONG).show()},modifier=Modifier.semantics{contentDescription="Restore folder ${f.name}"}){Text(tr("Restore","恢复"))}
+                                IconButton({ purging = TrashChoice(setOf(f.id), emptySet()) }) { Icon(InkloomIcons.Trash, tr("Delete permanently", "永久删除"), tint = MutedInk) }
+                            }
                         }
-                        selectedNoteIds = emptySet(); managingNotes = false
-                    }) { Text(if (filter == LibraryFilter.TRASH) tr("Restore", "恢复") else tr("Trash", "废纸篓")) }
+                    }
                 }
             }
             if (visible.isEmpty()) LibraryEmptyState(libraryEmptyReason(filter, folderId != null, search.isNotBlank()), search)
@@ -386,20 +417,27 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
             }
         }
     }
-    purgingFolder?.let { folder ->
-        val notebooks = documents.count { it.trashedAt != null && it.folderTrashBatchId == folder.trashBatchId }
-        val notebooksLine: (@Composable () -> Unit)? = if (notebooks > 0) {
-            { Text(tr("Its $notebooks notebooks are deleted too.", "其中 $notebooks 本笔记本也会删除。")) }
-        } else null
+    purging?.let { choice ->
+        val chosenFolders = folders.filter { it.id in choice.folders && it.trashedAt != null }
+        val batches = chosenFolders.mapNotNullTo(hashSetOf(), InkFolder::trashBatchId)
+        val inFolders = documents.filter { it.trashedAt != null && it.folderTrashBatchId in batches }.mapTo(hashSetOf(), InkDocument::id)
+        val notebooks = (choice.notebooks + inFolders).size
+        val single = (chosenFolders.singleOrNull()?.name ?: documents.firstOrNull { it.id in choice.notebooks }?.title)
+            .takeIf { choice.folders.size + choice.notebooks.size == 1 }
         StudioDialog(
-            onDismissRequest = { purgingFolder = null },
-            title = { Text(tr("Delete “${folder.name}” permanently?", "永久删除「${folder.name}」？")) },
-            text = notebooksLine,
+            onDismissRequest = { purging = null },
+            title = { Text(if (single != null) tr("Delete “$single” permanently?", "永久删除「$single」？") else tr("Delete the selected items permanently?", "彻底删除所选的内容？")) },
+            text = { Text(when {
+                chosenFolders.isEmpty() -> tr("Notebooks: $notebooks. This cannot be undone.", "共 $notebooks 本笔记本，删除后无法恢复。")
+                else -> tr("Folders: ${chosenFolders.size}, notebooks: $notebooks. This cannot be undone.", "共 ${chosenFolders.size} 个文件夹、$notebooks 本笔记本，删除后无法恢复。")
+            }) },
             confirmButton = { TextButton(onClick = {
-                purgingFolder = null
-                if (!onPurgeFolder(folder.id)) Toast.makeText(folderContext, libraryLanguage.text("Could not delete folder", "无法删除文件夹"), Toast.LENGTH_LONG).show()
-            }) { Text(tr("Delete", "删除")) } },
-            dismissButton = { TextButton(onClick = { purgingFolder = null }) { Text(tr("Cancel", "取消")) } },
+                purging = null
+                if (!onPurgeTrash(choice.folders, choice.notebooks))
+                    Toast.makeText(folderContext, libraryLanguage.text("Some items could not be deleted", "有些内容无法删除"), Toast.LENGTH_LONG).show()
+                endSelection()
+            }) { Text(tr("Delete", "删除"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { purging = null }) { Text(tr("Cancel", "取消")) } },
         )
     }
     if (batchMoveOpen) StudioDialog(
@@ -822,6 +860,16 @@ private fun BrandMark() {
     }
 }
 
+/** Folders and notebooks in Trash chosen to be deleted for good. */
+private data class TrashChoice(val folders: Set<String>, val notebooks: Set<String>)
+
+/** The round mark of an item while several are being chosen. */
+@Composable
+private fun SelectionMark(selected: Boolean, description: String?, modifier: Modifier = Modifier, outlined: Boolean = true) =
+    Surface(modifier, shape = CircleShape, color = if (selected) Ink else Paper, border = if (outlined) androidx.compose.foundation.BorderStroke(1.dp, OutlineSoft) else null) {
+        Icon(if (selected) InkloomIcons.Check else InkloomIcons.Circle, description, Modifier.padding(4.dp), tint = if (selected) Paper else Ink)
+    }
+
 @Composable
 private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (InkDocument) -> Unit, onFavorite: (String) -> Unit, onArchive: (String) -> Unit, onTags: (String, List<String>) -> Unit, onTrash: (String) -> Unit, onRestore: (String) -> Unit, onDelete: (String) -> Unit, onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onOutput: (InkDocument, NotebookOutput) -> Unit, folders: List<InkFolder>, onMoveToFolder: (String, String?) -> Unit, selectionMode: Boolean = false, selected: Boolean = false, row: Boolean = false, compact: Boolean = false, onEditCover: (InkDocument) -> Unit, onChangeKind: (String, app.inkloom.document.DocumentKind, Boolean) -> Unit = { _, _, _ -> }) {
     var menu by remember { mutableStateOf(false) }
@@ -834,9 +882,8 @@ private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (Ink
     // Shared by the cover card and the list row so both expose the same actions.
     @Composable
     fun Actions(modifier: Modifier, overlay: Boolean) {
-        if (selectionMode) Surface(modifier.padding(8.dp), shape = CircleShape, color = if (selected) Ink else Paper, border = if (overlay) null else androidx.compose.foundation.BorderStroke(1.dp, OutlineSoft)) {
-            Icon(if (selected) InkloomIcons.Check else InkloomIcons.Circle, tr("Select notebook", "选择笔记本"), Modifier.padding(4.dp), tint = if (selected) Paper else Ink)
-        } else Box(modifier) {
+        if (selectionMode) SelectionMark(selected, tr("Select notebook", "选择笔记本"), modifier.padding(8.dp), outlined = !overlay)
+        else Box(modifier) {
             IconButton(
                 onClick = { menu = true },
                 modifier = Modifier.padding(4.dp),

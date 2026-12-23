@@ -1,4 +1,9 @@
 # What's new
+## 1.4.4
+- Trash: Select now lets you choose folders and notebooks together, select all of them at once, and restore them or delete them permanently. Inkloom asks before it deletes, because this cannot be undone.
+- The library's actions for selected notebooks are icons; rest the pen or mouse on one, or hold it with a finger, to see its name.
+- The message about a notebook that could not be read has a "Don't remind me again" box. If another notebook cannot be read later, Inkloom still tells you.
+
 ## 1.4.3
 - The brush panel now uses icons for its actions: new category, move, copy, remove and export for selected brushes, plus the category menu, the brushes menu and Add brush. Rest the pen or mouse on an icon, or hold it with a finger, to see its name.
 - Favorite brushes and Import brushes above a notebook are icons too.
