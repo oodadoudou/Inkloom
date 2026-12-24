@@ -77,4 +77,21 @@ class LayerPropertyEffectsTest {
         assertTrue(plan.resultPrototype.propertyEffects.isEmpty)
         assertEquals(effects, plan.renderPage.layers.single { it.id == "upper" }.propertyEffects)
     }
+
+    @Test fun pigmentOptionsAreOffInOlderDocumentsAndRoundTrip() {
+        assertFalse((Json.decodeFromString<LayerBorderEffect>("""{"type":"watercolor","rangePx":8}""") as LayerBorderEffect.Watercolor).vivid)
+        assertEquals(0f, Json.decodeFromString<LayerPaperTexture>("""{"strength":0.4,"scalePercent":120}""").granulation, 0f)
+        val layer = InkLayer(id = "ink", name = "Ink").withPropertyEffects(LayerPropertyEffects(
+            border = LayerBorderEffect.Watercolor(vivid = true), paper = LayerPaperTexture(.3f, 80f, .6f)))
+        assertEquals(layer, Json.decodeFromString<InkLayer>(Json.encodeToString(layer)))
+    }
+
+    @Test fun theOtherSwitchesKeepThePigmentOptions() {
+        val on = LayerSwitches.toggleVividEdge(LayerSwitches.toggleWatercolorEdge(LayerPropertyEffects()))
+        assertTrue((LayerSwitches.watercolorEdge(on, 20f, .7f).border as LayerBorderEffect.Watercolor).vivid)
+        assertFalse((LayerSwitches.toggleVividEdge(on).border as LayerBorderEffect.Watercolor).vivid)
+        val grained = LayerSwitches.texture(LayerPropertyEffects(), .5f, 100f, granulation = .8f)
+        assertEquals(LayerPaperTexture(.2f, 60f, .8f), LayerSwitches.texture(grained, .2f, 60f).paper)
+        assertNull("no watercolor edge, nothing to make vivid", LayerSwitches.toggleVividEdge(LayerPropertyEffects()).border)
+    }
 }

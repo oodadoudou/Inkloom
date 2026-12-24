@@ -166,16 +166,12 @@ object ColorMixing {
 
     private fun toLms(c: MixColor): List<Float> {
         val r = linear(c.r); val g = linear(c.g); val b = linear(c.b)
-        return listOf(.4122214708f * r + .5363325363f * g + .0514459929f * b,
-            .2119034982f * r + .6806995451f * g + .1073969566f * b,
-            .0883024619f * r + .2817188376f * g + .6299787005f * b)
+        return listOf(OkLab.coneL(r, g, b), OkLab.coneM(r, g, b), OkLab.coneS(r, g, b))
     }
 
     private fun fromLms(lms: FloatArray): MixColor {
         val (l, m, s) = Triple(lms[0], lms[1], lms[2])
-        return MixColor(gamma(4.0767416621f * l - 3.3077115913f * m + .2309699292f * s),
-            gamma(-1.2684380046f * l + 2.6097574011f * m - .3413193965f * s),
-            gamma(-.0041960863f * l - .7034186147f * m + 1.7076147010f * s), 1f)
+        return MixColor(gamma(OkLab.red(l, m, s)), gamma(OkLab.green(l, m, s)), gamma(OkLab.blue(l, m, s)), 1f)
     }
 
     private fun Float.pow(exponent: Float): Float = Math.pow(toDouble(), exponent.toDouble()).toFloat()

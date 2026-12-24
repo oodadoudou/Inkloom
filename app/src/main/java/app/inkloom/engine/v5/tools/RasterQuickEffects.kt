@@ -53,7 +53,7 @@ internal object RasterQuickEffects {
         }
 
     private fun glow(source: PixelTileSurfaceSnapshot, p: GlowParameters, selection: MaskTileSurfaceSnapshot?, cancelled: () -> Boolean): PixelTileSurface {
-        val radius = boxRadius(p.blur / 2f); val reach = radius * 3 + 1
+        val box = BoxGaussian.ofSigma(p.blur / 2f); val reach = box.halo + 1
         val threshold = 1f - p.area / 100f * .98f
         val gain = p.strength / 100f
         return RasterEffectFilter.render(source, selection, RasterEffectFilter.haloKeys(source, reach), cancelled) { left, top, w, h, out ->
@@ -67,7 +67,7 @@ internal object RasterQuickEffects {
                 val k = (((.2126f * r + .7152f * g + .0722f * b) - threshold) / max(1e-3f, 1f - threshold)).coerceIn(0f, 1f) * a
                 light[i * 4] = r * k; light[i * 4 + 1] = g * k; light[i * 4 + 2] = b * k; light[i * 4 + 3] = k
             }
-            blur(light, rw, rh, 4, radius)
+            box.blur(light, rw, rh, 4)
             val c = FloatArray(4)
             for (y in 0 until h) for (x in 0 until w) {
                 val j = ((y + reach) * rw + x + reach) * 4; val o = (y * w + x) * 4
@@ -88,8 +88,8 @@ internal object RasterQuickEffects {
 
     private fun inflate(source: PixelTileSurfaceSnapshot, p: InflateParameters, selection: MaskTileSurfaceSnapshot?, cancelled: () -> Boolean): PixelTileSurface {
         val dome = 2f + p.height / 100f * 38f
-        val smooth = p.smoothness.roundToInt()
-        val reach = ceil(dome).toInt() + smooth * 3 + 2
+        val smooth = BoxGaussian.ofRadius(p.smoothness)
+        val reach = ceil(dome).toInt() + smooth.halo + 2
         val azimuth = p.lightAngle * PI.toFloat() / 180f
         val elevation = PI.toFloat() / 4f
         val lx = cos(elevation) * cos(azimuth); val ly = -cos(elevation) * sin(azimuth); val lz = sin(elevation)
@@ -105,7 +105,7 @@ internal object RasterQuickEffects {
                 val d = (sqrt(height[i]) / dome).coerceAtMost(1f)
                 height[i] = dome * sqrt(1f - (1f - d) * (1f - d)) * region.rgba[i * 4 + 3]
             }
-            if (smooth > 0) blur(height, rw, rh, 1, smooth)
+            smooth.blur(height, rw, rh, 1)
             val c = FloatArray(4)
             for (y in 0 until h) for (x in 0 until w) {
                 val rx = x + reach; val ry = y + reach; val o = (y * w + x) * 4
@@ -128,7 +128,7 @@ internal object RasterQuickEffects {
     private fun dropShadow(source: PixelTileSurfaceSnapshot, p: DropShadowParameters, selection: MaskTileSurfaceSnapshot?, cancelled: () -> Boolean): PixelTileSurface {
         val angle = p.angle * PI.toFloat() / 180f
         val dx = cos(angle) * p.distance; val dy = -sin(angle) * p.distance
-        val radius = if (p.blur < .5f) 0 else boxRadius(p.blur / 2f); val reach = radius * 3 + 2
+        val box = BoxGaussian.ofSigma(p.blur / 2f); val reach = box.halo + 2
         val shadow = floatArrayOf((p.colorArgb ushr 16 and 255) / 255f, (p.colorArgb ushr 8 and 255) / 255f, (p.colorArgb and 255) / 255f)
         val strength = p.opacity / 100f * (p.colorArgb ushr 24 and 255) / 255f
         return RasterEffectFilter.render(source, selection, shadowKeys(source, dx, dy, reach), cancelled) { left, top, w, h, out ->
@@ -137,7 +137,7 @@ internal object RasterQuickEffects {
             val rw = w + reach * 2 + 2; val rh = h + reach * 2 + 2
             val region = RasterEffectFilter.region(source, sx, sy, rw, rh)
             val alpha = FloatArray(rw * rh) { region.rgba[it * 4 + 3] }
-            if (radius > 0) blur(alpha, rw, rh, 1, radius)
+            box.blur(alpha, rw, rh, 1)
             fun sample(x: Float, y: Float): Float {
                 val fx = x - sx; val fy = y - sy
                 val x0 = floor(fx).toInt().coerceIn(0, rw - 2); val y0 = floor(fy).toInt().coerceIn(0, rh - 2)
@@ -196,35 +196,5 @@ internal object RasterQuickEffects {
                 for (column in max(0, floor(left / tile).toInt())..min(lastColumn, floor(right / tile).toInt())) keys += PixelTileKey(column, row)
         }
         return keys
-    }
-
-    /** Box radius whose three passes approximate a Gaussian of [sigma]. */
-    private fun boxRadius(sigma: Float): Int = max(1, ((sqrt(4f * sigma * sigma + 1f) - 1f) / 2f).roundToInt())
-
-    /** Three box blurs of radius [radius] over a [channels]-interleaved plane, zero outside it. */
-    private fun blur(plane: FloatArray, width: Int, height: Int, channels: Int, radius: Int) {
-        val scratch = FloatArray(plane.size)
-        repeat(3) {
-            pass(plane, scratch, width, height, channels, radius, horizontal = true)
-            pass(scratch, plane, width, height, channels, radius, horizontal = false)
-        }
-    }
-
-    private fun pass(from: FloatArray, to: FloatArray, width: Int, height: Int, channels: Int, radius: Int, horizontal: Boolean) {
-        val extent = if (horizontal) width else height; val lines = if (horizontal) height else width
-        val step = (if (horizontal) 1 else width) * channels; val scale = 1f / (radius * 2 + 1)
-        val sums = FloatArray(channels)
-        for (line in 0 until lines) {
-            val start = (if (horizontal) line * width else line) * channels
-            sums.fill(0f)
-            for (k in 0..min(radius, extent - 1)) for (c in 0 until channels) sums[c] += from[start + k * step + c]
-            for (position in 0 until extent) {
-                val at = start + position * step
-                for (c in 0 until channels) to[at + c] = sums[c] * scale
-                val leaving = position - radius; val entering = position + radius + 1
-                if (leaving >= 0) for (c in 0 until channels) sums[c] -= from[start + leaving * step + c]
-                if (entering < extent) for (c in 0 until channels) sums[c] += from[start + entering * step + c]
-            }
-        }
     }
 }

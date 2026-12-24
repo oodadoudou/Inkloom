@@ -149,8 +149,8 @@ private fun LayerColorToggle(layer: InkLayer?, enabled: Boolean, language: UiLan
 
 /**
  * Layer effects under the switches: Texture (paper grain over the layer) and Watercolor edge (the
- * rim of the layer's paint darkens), each a labelled switch; when on, its two settings show as value
- * bars. Both are worked out when the page is shown or composited; the layer's pixels never change.
+ * rim of the layer's paint darkens), each a labelled switch; when on, its settings show below it as
+ * value bars. Both are worked out when the page is shown or composited; the layer's pixels never change.
  */
 @Composable
 internal fun LayerEffectRows(layer: InkLayer?, editable: Boolean, language: UiLanguage,
@@ -164,11 +164,13 @@ internal fun LayerEffectRows(layer: InkLayer?, editable: Boolean, language: UiLa
         if (allowed && paper != null) {
             var strength by remember(paper) { mutableFloatStateOf(paper.strength) }
             var scale by remember(paper) { mutableFloatStateOf(paper.scalePercent) }
-            val commit = { onEffects(LayerSwitches.texture(effects, strength, scale)) }
+            var granulation by remember(paper) { mutableFloatStateOf(paper.granulation) }
+            val commit = { onEffects(LayerSwitches.texture(effects, strength, scale, granulation)) }
             LayerEffectBar(language.text("Strength", "强度"), strength, 0f..1f, { strength = it }, commit) { "${(it * 100).roundToInt()}%" }
             LayerEffectBar(language.text("Scale", "缩放"), scale,
                 app.inkloom.document.LayerPaperTexture.MIN_SCALE..app.inkloom.document.LayerPaperTexture.MAX_SCALE,
                 { scale = it }, commit) { "${it.roundToInt()}%" }
+            LayerEffectBar(language.text("Granulation", "颜料沉积"), granulation, 0f..1f, { granulation = it }, commit) { "${(it * 100).roundToInt()}%" }
         }
         LayerSwitchRow(language.text("Watercolor edge", "水彩边缘"), allowed, edge != null) { onEffects(LayerSwitches.toggleWatercolorEdge(effects)) }
         if (allowed && edge != null) {
@@ -178,6 +180,9 @@ internal fun LayerEffectRows(layer: InkLayer?, editable: Boolean, language: UiLa
             LayerEffectBar(language.text("Width", "宽度"), width, 1f..app.inkloom.document.LayerPropertyEffects.MAX_BORDER_PX,
                 { width = it }, commit) { "${it.roundToInt()} px" }
             LayerEffectBar(language.text("Strength", "强度"), strength, 0f..1f, { strength = it }, commit) { "${(it * 100).roundToInt()}%" }
+            Box(Modifier.padding(start = 15.dp)) {
+                LayerSwitchRow(language.text("Vivid edge", "边缘颜色鲜艳"), allowed, edge.vivid) { onEffects(LayerSwitches.toggleVividEdge(effects)) }
+            }
         }
     }
 }

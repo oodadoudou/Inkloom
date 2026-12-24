@@ -106,6 +106,7 @@ private fun BorderControls(border: LayerBorderEffect?, onChange: (LayerBorderEff
             StudioSliderRow(tr("Opacity", "透明度影响"), border.opacity * 100f, 0f..100f, { onChange(border.copy(opacity = it.roundToInt() / 100f)) }, unit = "%")
             StudioSliderRow(tr("Darkness", "明度影响"), border.darkness * 100f, 0f..100f, { onChange(border.copy(darkness = it.roundToInt() / 100f)) }, unit = "%")
             StudioSliderRow(tr("Blur width", "模糊宽度"), border.blurPx, 0f..max, { onChange(border.copy(blurPx = (it * 10f).roundToInt() / 10f)) }, unit = "px", decimals = 1)
+            PropertySwitch(tr("Vivid edge", "边缘颜色鲜艳"), border.vivid, { onChange(border.copy(vivid = it)) })
         }
         null -> Unit
     }

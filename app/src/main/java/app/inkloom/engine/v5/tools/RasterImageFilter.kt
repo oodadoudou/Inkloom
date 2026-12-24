@@ -6,9 +6,7 @@ import app.inkloom.engine.v5.surface.PixelTileFormat
 import app.inkloom.engine.v5.surface.PixelTileKey
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
-import kotlin.math.floor
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 /**
  * Bounded, tile-aware image filters. The input is immutable and every output tile reads its
@@ -138,9 +136,9 @@ internal object RasterImageFilter {
 
         // Three separable box passes approximate a Gaussian while keeping work linear in image
         // area even at the largest supported radius. Their total support is the per-tile halo.
-        val radii = boxRadii(effect.sigma)
+        val box = BoxGaussian.ofSigma(effect.sigma)
         val radius = when (effect) {
-            is Effect.GaussianBlur, is Effect.UnsharpMask -> radii.sum()
+            is Effect.GaussianBlur, is Effect.UnsharpMask -> box.halo
             is Effect.Denoise -> effect.sigma.roundToInt().coerceIn(1, 3)
             is Effect.CleanLineArt -> 1
             is Effect.AdjustLineWidth -> effect.sigma.roundToInt().coerceIn(1, 3)
@@ -201,11 +199,7 @@ internal object RasterImageFilter {
                         current[base + 2] = (color ushr 8 and 255).toFloat()
                         current[base + 3] = (color and 255).toFloat()
                     }
-                    val alternate = FloatArray(current.size)
-                    for (boxRadius in radii) {
-                        boxPass(current, alternate, paddedWidth, paddedHeight, boxRadius, horizontal = true)
-                        boxPass(alternate, current, paddedWidth, paddedHeight, boxRadius, horizontal = false)
-                    }
+                    box.blur(current, paddedWidth, paddedHeight, 4)
                 }
                 val local = PixelRect(0, 0, tile.width, tile.height)
                 write.editTile(key, local) { pixels, stride ->
@@ -315,44 +309,5 @@ internal object RasterImageFilter {
             throw error
         }
         return result
-    }
-
-    private fun boxRadii(sigma: Float): IntArray {
-        val ideal = sqrt(4f * sigma * sigma + 1f)
-        val lowerWidth = floor(ideal).toInt().let { if (it % 2 == 0) it - 1 else it }.coerceAtLeast(1)
-        val upperWidth = lowerWidth + 2
-        val lowerCount = ((12f * sigma * sigma - 3f * lowerWidth * lowerWidth -
-            12f * lowerWidth - 9f) / (-4f * lowerWidth - 4f)).roundToInt().coerceIn(0, 3)
-        return IntArray(3) { if (it < lowerCount) lowerWidth / 2 else upperWidth / 2 }
-    }
-
-    private fun boxPass(source: FloatArray, target: FloatArray, width: Int, height: Int,
-        radius: Int, horizontal: Boolean) {
-        val extent = if (horizontal) width else height
-        val lines = if (horizontal) height else width
-        val step = if (horizontal) 1 else width
-        val divisor = (radius * 2 + 1).toFloat()
-        for (line in 0 until lines) {
-            val start = if (horizontal) line * width else line
-            val sums = FloatArray(4)
-            for (offset in 0..radius.coerceAtMost(extent - 1)) {
-                val base = (start + offset * step) * 4
-                for (channel in 0..3) sums[channel] += source[base + channel]
-            }
-            for (position in 0 until extent) {
-                val base = (start + position * step) * 4
-                for (channel in 0..3) target[base + channel] = sums[channel] / divisor
-                val leaving = position - radius
-                if (leaving >= 0) {
-                    val oldBase = (start + leaving * step) * 4
-                    for (channel in 0..3) sums[channel] -= source[oldBase + channel]
-                }
-                val entering = position + radius + 1
-                if (entering < extent) {
-                    val newBase = (start + entering * step) * 4
-                    for (channel in 0..3) sums[channel] += source[newBase + channel]
-                }
-            }
-        }
     }
 }

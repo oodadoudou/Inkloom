@@ -90,7 +90,8 @@ class LayerEffectPixelsTest {
     @Test fun edgeIsScaledToTheProjection() {
         val effects = PixelLayerEffects(border = LayerBorderEffect.Edge(4f, 0xFFFF0000), scale = .5f)
         assertEquals(2f, effects.borderPx, 1e-4f)
-        assertEquals(4, effects.haloPx)
+        // 2 + 1.5 px of outline, and the pixel beside the nearest paint that says where its edge runs.
+        assertEquals(5, effects.haloPx)
         assertTrue(effects.grows)
         val result = LayerEffectPixels.apply(square(40, 15, 25), 40, 40, 0, 0, effects)
         assertEquals(red, result[20 * 40 + 13])

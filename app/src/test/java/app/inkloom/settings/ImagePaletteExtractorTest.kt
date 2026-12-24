@@ -36,4 +36,17 @@ class ImagePaletteExtractorTest {
         assertTrue(kotlin.math.abs(channel(expected, 8) - channel(actual, 8)) <= 8)
         assertTrue(kotlin.math.abs(channel(expected, 0) - channel(actual, 0)) <= 8)
     }
+
+    @Test fun aSmallVividAccentIsFoundAmongManyGreys() {
+        val pixels = IntArray(20_000) { index ->
+            if (index % 100 == 0) 0xffd02090.toInt() else { val v = 40 + index * 7 % 180; (0xff shl 24) or (v shl 16) or (v shl 8) or v }
+        }
+        val colors = ImagePaletteExtractor.extract(pixels, 5)
+        assertTrue("the accent has its own swatch", colors.any { (it ushr 16 and 255) > 180 && (it ushr 8 and 255) < 60 })
+    }
+
+    @Test fun plainAndNearlyBlackImagesStillGiveAPalette() {
+        assertEquals(listOf(0xff000000.toInt()), ImagePaletteExtractor.extract(IntArray(500) { 0xff000000.toInt() }, 8))
+        assertTrue(ImagePaletteExtractor.extract(IntArray(500) { 0xff000000.toInt() or (it % 12) }, 8).isNotEmpty())
+    }
 }

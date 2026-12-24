@@ -114,8 +114,9 @@ class WatercolorEdgeFilter(val edge: WatercolorEdge) {
         }
     }
 
-    private companion object {
-        const val MAX_RADIUS = 256
+    companion object {
+        private const val MAX_RADIUS = 256
+        /** A vivid edge deepens its own colour: at full darkness the colour is laid 1 + this many times. */
         const val VIVID_GAMMA = 2f
     }
 }

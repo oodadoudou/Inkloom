@@ -3,12 +3,16 @@ package app.inkloom.engine.v5.composite
 import app.inkloom.document.LayerBorderEffect
 import app.inkloom.document.LayerExpressionColor
 import app.inkloom.document.LayerExpressionMode
+import app.inkloom.document.LayerPaperTexture
 import app.inkloom.document.LayerPropertyEffects
 import app.inkloom.document.LayerToneEffect
 import app.inkloom.document.ToneDensitySource
+import app.inkloom.engine.v5.material.PaperRelief
+import app.inkloom.engine.v5.surface.PackedRgbaF16
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -31,7 +35,7 @@ data class PixelLayerEffects(
     /** Extract line: the layer is shown as its lines, before every other effect. */
     val lines: app.inkloom.document.LayerLineExtract? = null,
     /** Texture: paper grain over the result, anchored to the page. */
-    val paper: app.inkloom.document.LayerPaperTexture? = null,
+    val paper: LayerPaperTexture? = null,
 ) {
     /** [lines] at this projection's scale. */
     val lineParameters: app.inkloom.engine.v5.tools.LineExtractionParameters? get() = lines?.parameters(safeScale)
@@ -56,7 +60,7 @@ data class PixelLayerEffects(
         ?.coerceIn(0f, LayerPropertyEffects.MAX_BORDER_PX)?.times(safeScale) ?: 0f
 
     /** How far a pixel's result reads neighbouring pixels. */
-    val haloPx: Int get() = maxOf(if (border == null) 0 else ceil(borderPx + EDGE_REACH + blurPx / 2f).toInt(), grayRadius) +
+    val haloPx: Int get() = maxOf(if (border == null) 0 else ceil(borderPx + EDGE_REACH + blurPx / 2f).toInt() + 1, grayRadius) +
         (lineParameters?.let(app.inkloom.engine.v5.tools.RasterLineExtraction::halo) ?: 0)
 
     /** Half the averaging window of [grayCellPx], in projection pixels. */
@@ -103,7 +107,7 @@ object LayerEffectPixels {
         when (val border = effects.border) {
             is LayerBorderEffect.Edge -> result = edge(result, width, height, effects.borderPx, border.colorArgb.toInt(), border.antiAlias)
             is LayerBorderEffect.Watercolor -> result = watercolor(result, width, height, effects.borderPx,
-                border.opacity.coerceIn(0f, 1f), border.darkness.coerceIn(0f, 1f), effects.blurPx)
+                border.opacity.coerceIn(0f, 1f), border.darkness.coerceIn(0f, 1f), effects.blurPx, border.vivid)
             null -> Unit
         }
         effects.paper?.let { result = paper(result, width, originX, originY, it, effects.scale) }
@@ -111,7 +115,7 @@ object LayerEffectPixels {
     }
 
     /** Texture over a region whose top-left is projection pixel ([originX], [originY]); see [PixelPaperTexture]. */
-    fun paper(pixels: IntArray, width: Int, originX: Int, originY: Int, paper: app.inkloom.document.LayerPaperTexture, scale: Float): IntArray =
+    fun paper(pixels: IntArray, width: Int, originX: Int, originY: Int, paper: LayerPaperTexture, scale: Float): IntArray =
         PixelPaperTexture(paper, scale).rgba8(pixels, width, originX, originY)
 
     fun luminance(argb: Int): Float {
@@ -247,16 +251,17 @@ object LayerEffectPixels {
     }
 
     /**
-     * Edge: an outline of [color] full out to [widthPx] + 0.5 px from the layer's pixel centres,
-     * fading to nothing over the next pixel (hard at the middle of that pixel without [antiAlias]).
+     * Edge: an outline of [color] full out to [widthPx] + 0.5 px from the layer's pixel centres
+     * (measured from where the paint really ends, see [distanceToShape]), fading to nothing over the
+     * next pixel (hard at the middle of that pixel without [antiAlias]).
      * The layer stays on top and the outline only fills the alpha up to its own: alpha = max(layer, edge).
      */
     fun edge(pixels: IntArray, width: Int, height: Int, widthPx: Float, color: Int, antiAlias: Boolean = true): IntArray {
         if (widthPx <= 0f) return pixels.copyOf()
-        val distance = squaredDistanceToSeeds(BooleanArray(width * height) { (pixels[it] ushr 24 and 255) >= SEED_ALPHA }, width, height)
+        val distance = distanceToShape(pixels, width, height, outside = false, limit = widthPx + PixelLayerEffects.EDGE_REACH)
         val colorAlpha = color ushr 24 and 255
         return IntArray(width * height) { index ->
-            val soft = (widthPx + PixelLayerEffects.EDGE_REACH - sqrt(distance[index])).coerceIn(0f, 1f)
+            val soft = (widthPx + PixelLayerEffects.EDGE_REACH - distance[index]).coerceIn(0f, 1f)
             val coverage = if (antiAlias) soft else if (soft >= .5f) 1f else 0f
             val edgeAlpha = (coverage * colorAlpha + .5f).toInt()
             val source = pixels[index]
@@ -268,18 +273,28 @@ object LayerEffectPixels {
         }
     }
 
-    /** Darkens the inner rim, [rangePx] wide, and lowers the inside to [opacity]; [blurPx] spreads the rim's falloff. */
-    fun watercolor(pixels: IntArray, width: Int, height: Int, rangePx: Float, opacity: Float, darkness: Float, blurPx: Float = 0f): IntArray {
+    /**
+     * Darkens the inner rim, [rangePx] wide, and lowers the inside to [opacity]; [blurPx] spreads the
+     * rim's falloff. [vivid] raises the paint's own colour to a power, as more layers of the same
+     * pigment do (Montesdeoca et al. 2017), the brushes' vivid edge; without it the rim turns black.
+     */
+    fun watercolor(pixels: IntArray, width: Int, height: Int, rangePx: Float, opacity: Float, darkness: Float, blurPx: Float = 0f,
+                   vivid: Boolean = false): IntArray {
         if (rangePx <= 0f) return pixels.copyOf()
-        val distance = squaredDistanceToSeeds(BooleanArray(width * height) { (pixels[it] ushr 24 and 255) < SEED_ALPHA }, width, height)
+        val distance = distanceToShape(pixels, width, height, outside = true, limit = rangePx + 1f + blurPx / 2f)
         return IntArray(width * height) { index ->
             val argb = pixels[index]
             val alpha = argb ushr 24 and 255
             if (alpha == 0) return@IntArray 0
-            val rim = rimAt(sqrt(distance[index]), rangePx, blurPx)
+            val rim = rimAt(distance[index], rangePx, blurPx)
             val keep = opacity + (1f - opacity) * rim
             val shade = 1f - darkness * rim
-            fun channel(shift: Int) = ((argb ushr shift and 255) * shade * keep + .5f).toInt()
+            val gamma = 1f + WatercolorEdgeFilter.VIVID_GAMMA * darkness * rim
+            fun channel(shift: Int): Int {
+                val value = (argb ushr shift and 255).toFloat()
+                val shaded = if (vivid) (value / alpha).coerceAtMost(1f).pow(gamma) * alpha else value * shade
+                return (shaded * keep + .5f).toInt()
+            }
             val newAlpha = (alpha * keep + .5f).toInt().coerceIn(0, 255)
             (newAlpha shl 24) or (channel(16).coerceAtMost(newAlpha) shl 16) or
                 (channel(8).coerceAtMost(newAlpha) shl 8) or channel(0).coerceAtMost(newAlpha)
@@ -296,30 +311,92 @@ object LayerEffectPixels {
     }
 
     /**
-     * Exact squared Euclidean distance from each pixel to the nearest seed (Felzenszwalb and
-     * Huttenlocher). Pixels with no seed in the region get [Float.MAX_VALUE].
+     * How far each pixel's centre is from the layer's shape ([outside] false) or from the empty
+     * space around it ([outside] true), counted so that the first pixel past a straight edge between
+     * two pixels is 1 away. A half-covered pixel on an anti-aliased edge says where between two pixel
+     * centres the edge runs, so a slanted edge is followed smoothly instead of in steps; the idea is
+     * Gustavson and Strand's anti-aliased distance transform (2011). Values past [limit] are only
+     * lower-bounded by it. Soft paint without a clear edge keeps its half-opacity outline.
      */
-    fun squaredDistanceToSeeds(seeds: BooleanArray, width: Int, height: Int): FloatArray {
+    fun distanceToShape(pixels: IntArray, width: Int, height: Int, outside: Boolean, limit: Float): FloatArray {
+        // What each pixel lacks to be a full seed: 0 for a whole one, above 1 for none.
+        val lack = FloatArray(width * height) { index ->
+            val inside = insideShare(pixels, width, height, index)
+            val share = if (outside) 1f - inside else inside
+            if (share <= 0f) NO_SEED else 1f - share
+        }
+        val nearest = IntArray(width * height)
+        val squared = squaredDistanceToSeeds(BooleanArray(lack.size) { lack[it] <= 1f }, width, height, nearest)
+        val cutoff = (limit + 1f) * (limit + 1f)
+        return FloatArray(lack.size) { index ->
+            if (lack[index] == 0f) return@FloatArray 0f
+            if (squared[index] > cutoff) return@FloatArray if (squared[index] == Float.MAX_VALUE) Float.MAX_VALUE else sqrt(squared[index])
+            if (lack[nearest[index]] == 0f) return@FloatArray sqrt(squared[index])
+            // The nearest seed is only partly covered: one beside it may hold more of the shape and so lie closer.
+            val x = index % width; val y = index / width
+            val seedX = nearest[index] % width; val seedY = nearest[index] / width
+            var best = Float.MAX_VALUE
+            for (sy in maxOf(0, seedY - 1)..minOf(height - 1, seedY + 1)) for (sx in maxOf(0, seedX - 1)..minOf(width - 1, seedX + 1)) {
+                val missing = lack[sy * width + sx]
+                if (missing > 1f) continue
+                val dx = (x - sx).toFloat(); val dy = (y - sy).toFloat()
+                best = minOf(best, sqrt(dx * dx + dy * dy) + missing)
+            }
+            best
+        }
+    }
+
+    /**
+     * How much of a pixel lies inside the layer's shape. On an anti-aliased edge, where paint of at
+     * least half opacity meets an empty pixel, that is its alpha against the paint beside it, so a
+     * translucent layer has the same edge as an opaque one; anywhere else it is all or nothing.
+     */
+    private fun insideShare(pixels: IntArray, width: Int, height: Int, index: Int): Float {
+        val alpha = pixels[index] ushr 24 and 255
+        if (alpha == 0) return 0f
+        if (alpha == 255) return 1f
+        val x = index % width; val y = index / width
+        var most = alpha; var least = alpha
+        for (ny in maxOf(0, y - 1)..minOf(height - 1, y + 1)) for (nx in maxOf(0, x - 1)..minOf(width - 1, x + 1)) {
+            val other = pixels[ny * width + nx] ushr 24 and 255
+            if (other > most) most = other
+            if (other < least) least = other
+        }
+        return if (least <= EMPTY_ALPHA && most >= SEED_ALPHA) alpha / most.toFloat() else if (alpha >= SEED_ALPHA) 1f else 0f
+    }
+
+    /**
+     * Exact squared Euclidean distance from each pixel to the nearest seed (Felzenszwalb and
+     * Huttenlocher). Pixels with no seed in the region get [Float.MAX_VALUE]. [nearest] receives
+     * the index of that seed.
+     */
+    fun squaredDistanceToSeeds(seeds: BooleanArray, width: Int, height: Int, nearest: IntArray? = null): FloatArray {
         val far = 1e20f
         val grid = FloatArray(width * height) { if (seeds[it]) 0f else far }
         val line = FloatArray(maxOf(width, height))
         val out = FloatArray(maxOf(width, height))
         val hull = IntArray(maxOf(width, height))
         val bounds = FloatArray(maxOf(width, height) + 1)
+        val from = IntArray(maxOf(width, height))
         for (x in 0 until width) {
             for (y in 0 until height) line[y] = grid[y * width + x]
-            transform1d(line, height, out, hull, bounds)
-            for (y in 0 until height) grid[y * width + x] = out[y]
+            transform1d(line, height, out, hull, bounds, from)
+            for (y in 0 until height) { grid[y * width + x] = out[y]; nearest?.set(y * width + x, from[y] * width + x) }
         }
+        val rows = IntArray(width)
         for (y in 0 until height) {
             for (x in 0 until width) line[x] = grid[y * width + x]
-            transform1d(line, width, out, hull, bounds)
+            transform1d(line, width, out, hull, bounds, from)
             for (x in 0 until width) grid[y * width + x] = out[x]
+            if (nearest != null) {
+                for (x in 0 until width) rows[x] = nearest[y * width + from[x]]
+                rows.copyInto(nearest, y * width)
+            }
         }
         return FloatArray(grid.size) { if (grid[it] >= far / 2f) Float.MAX_VALUE else grid[it] }
     }
 
-    private fun transform1d(f: FloatArray, n: Int, d: FloatArray, v: IntArray, z: FloatArray) {
+    private fun transform1d(f: FloatArray, n: Int, d: FloatArray, v: IntArray, z: FloatArray, from: IntArray) {
         fun intersection(q: Int, p: Int) = ((f[q] + q.toFloat() * q) - (f[p] + p.toFloat() * p)) / (2f * (q - p))
         var k = 0
         v[0] = 0
@@ -338,26 +415,39 @@ object LayerEffectPixels {
             while (z[k + 1] < q) k++
             val p = v[k]
             d[q] = (q - p).toFloat() * (q - p) + f[p]
+            from[q] = p
         }
     }
 
     private const val SEED_ALPHA = 128
+    /** At most this alpha is as good as empty beside an anti-aliased edge. */
+    private const val EMPTY_ALPHA = 8
+    private const val NO_SEED = 2f
     private const val BLUR_SAMPLES = 9
 }
 
 /**
  * Layer property "Texture" as the compositor applies it: each pixel keeps the paper's coverage at
- * its page position, so paint thins out in the pits. The grain is the brushes' document paper;
+ * its page position, so paint thins out in the pits. The grain is the brushes' document paper.
+ * Granulation then lays pigment of density d as colour^d, d above 1 in the pits of a finer relief and
+ * below 1 on its tops (Montesdeoca et al. 2017); it leaves opacity alone. Both are anchored to the page:
  * [scale] is projection pixels per page pixel, which keeps the grain fixed on the page at any zoom.
  * Only the pixels read for compositing change; the layer's own pixels never do.
  */
-data class PixelPaperTexture(val paper: app.inkloom.document.LayerPaperTexture, val scale: Float) {
+data class PixelPaperTexture(val paper: LayerPaperTexture, val scale: Float) {
     private val strength = paper.strength.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f
     private val perPage = if (scale.isFinite() && scale > 0f) 1f / scale else 1f
+    private val scalePercent = paper.scalePercent.takeIf(Float::isFinite)
+        ?.coerceIn(LayerPaperTexture.MIN_SCALE, LayerPaperTexture.MAX_SCALE) ?: 100f
     private val grain = app.inkloom.engine.v5.material.DocumentPaperGrain(
-        scale = paper.scalePercent.takeIf(Float::isFinite)?.coerceIn(app.inkloom.document.LayerPaperTexture.MIN_SCALE,
-            app.inkloom.document.LayerPaperTexture.MAX_SCALE) ?: 100f,
-        density = PixelLayerEffects.PAPER_DENSITY, strength = strength, seed = PixelLayerEffects.PAPER_SEED)
+        scale = scalePercent, density = PixelLayerEffects.PAPER_DENSITY, strength = strength, seed = PixelLayerEffects.PAPER_SEED)
+    private val granulation = paper.granulation.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f
+    private val relief = if (granulation > 0f) PaperRelief(scalePercent) else null
+
+    /** Pigment density at a projection pixel, 1 where granulation changes nothing. */
+    private fun densityAt(x: Int, y: Int): Float = relief?.let {
+        (1f - granulation * GRANULATION_SPREAD * it.heightAt((x + .5f) * perPage, (y + .5f) * perPage)).coerceIn(MIN_DENSITY, MAX_DENSITY)
+    } ?: 1f
 
     /** How much of a pixel at projection pixel ([x], [y]) stays, 1 on the paper's tooth. */
     fun keepAt(x: Int, y: Int): Float =
@@ -365,10 +455,11 @@ data class PixelPaperTexture(val paper: app.inkloom.document.LayerPaperTexture, 
 
     /** A premultiplied ARGB8888 region [width] wide whose top-left is projection pixel ([originX], [originY]). */
     fun rgba8(pixels: IntArray, width: Int, originX: Int, originY: Int): IntArray {
-        if (strength <= 0f) return pixels.copyOf()
+        if (strength <= 0f && relief == null) return pixels.copyOf()
         return IntArray(pixels.size) { index ->
-            val argb = pixels[index]
+            var argb = pixels[index]
             if (argb ushr 24 == 0) return@IntArray argb
+            if (relief != null) argb = granulated(argb, densityAt(originX + index % width, originY + index / width))
             val keep = keepAt(originX + index % width, originY + index / width)
             if (keep >= 1f) argb else {
                 fun channel(shift: Int) = ((argb ushr shift and 255) * keep + .5f).toInt().coerceIn(0, 255)
@@ -377,18 +468,55 @@ data class PixelPaperTexture(val paper: app.inkloom.document.LayerPaperTexture, 
         }
     }
 
+    private fun granulated(argb: Int, density: Float): Int {
+        val alpha = argb ushr 24 and 255
+        val row = ((density - MIN_DENSITY) / (MAX_DENSITY - MIN_DENSITY) * (DENSITY_STEPS - 1) + .5f).toInt() * 256
+        fun channel(shift: Int): Int {
+            val straight = ((argb ushr shift and 255) * 255 + alpha / 2) / alpha
+            return (POWERS[row + straight.coerceAtMost(255)] * alpha + .5f).toInt().coerceIn(0, alpha)
+        }
+        return (alpha shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+    }
+
     /** The same for a premultiplied F16 region. */
     fun f16(pixels: LongArray, width: Int, originX: Int, originY: Int): LongArray {
-        if (strength <= 0f) return pixels.copyOf()
+        if (strength <= 0f && relief == null) return pixels.copyOf()
         return LongArray(pixels.size) { index ->
-            val value = pixels[index]
+            var value = pixels[index]
             if (value == 0L) return@LongArray value
+            if (relief != null) value = granulated(value, densityAt(originX + index % width, originY + index / width))
             val keep = keepAt(originX + index % width, originY + index / width)
-            if (keep >= 1f) value else app.inkloom.engine.v5.surface.PackedRgbaF16.packPremultiplied(
-                app.inkloom.engine.v5.surface.PackedRgbaF16.premultipliedRed(value) * keep,
-                app.inkloom.engine.v5.surface.PackedRgbaF16.premultipliedGreen(value) * keep,
-                app.inkloom.engine.v5.surface.PackedRgbaF16.premultipliedBlue(value) * keep,
-                app.inkloom.engine.v5.surface.PackedRgbaF16.alpha(value) * keep)
+            if (keep >= 1f) value else PackedRgbaF16.packPremultiplied(
+                PackedRgbaF16.premultipliedRed(value) * keep,
+                PackedRgbaF16.premultipliedGreen(value) * keep,
+                PackedRgbaF16.premultipliedBlue(value) * keep,
+                PackedRgbaF16.alpha(value) * keep)
+        }
+    }
+
+    /** Light behaves nearly as a power of the shown value, so the same exponent serves linear light; light past white stays. */
+    private fun granulated(value: Long, density: Float): Long {
+        val alpha = PackedRgbaF16.alpha(value)
+        if (alpha <= 0f) return value
+        fun channel(premultiplied: Float): Float {
+            val straight = premultiplied / alpha
+            return if (straight <= 0f || straight >= 1f) premultiplied else straight.pow(density) * alpha
+        }
+        return PackedRgbaF16.packPremultiplied(channel(PackedRgbaF16.premultipliedRed(value)),
+            channel(PackedRgbaF16.premultipliedGreen(value)), channel(PackedRgbaF16.premultipliedBlue(value)), alpha)
+    }
+
+    private companion object {
+        /** How much density a relief one spread high takes away at full granulation. */
+        const val GRANULATION_SPREAD = .5f
+        const val MIN_DENSITY = .25f
+        const val MAX_DENSITY = 3f
+        const val DENSITY_STEPS = 256
+        /** Straight 8-bit value to its density's power, 0–1: one row of 256 per density step. */
+        val POWERS: FloatArray by lazy {
+            FloatArray(DENSITY_STEPS * 256) {
+                (it % 256 / 255f).pow(MIN_DENSITY + (MAX_DENSITY - MIN_DENSITY) * (it / 256) / (DENSITY_STEPS - 1))
+            }
         }
     }
 }

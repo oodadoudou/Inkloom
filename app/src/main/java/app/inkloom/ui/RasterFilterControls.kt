@@ -167,7 +167,7 @@ internal fun RasterFilterEffectControls(state: RasterFilterPreset, onState: (Ras
                 if (state.artProcess != 2) {
                     percent(tr("Color blending", "颜色融合"), state.colorBlending) { onState(state.copy(colorBlending = it)) }
                     percent(tr("Color blur", "颜色模糊"), state.colorBlur) { onState(state.copy(colorBlur = it)) }
-                    StudioSliderRow(tr("Number of colors", "颜色数"), state.colorCount.toFloat(), 2f..64f, { onState(state.copy(colorCount = it.roundToInt())) })
+                    StudioSliderRow(tr("Brightness steps", "明暗级数"), state.colorCount.toFloat(), 2f..64f, { onState(state.copy(colorCount = it.roundToInt())) })
                 }
             }
             4 -> {

@@ -15,9 +15,13 @@ sealed interface LayerBorderEffect {
         }
     }
 
-    /** The inner rim, [rangePx] wide, is darkened by [darkness]; the inside keeps [opacity]; [blurPx] softens the rim. */
+    /**
+     * The inner rim, [rangePx] wide, is darkened by [darkness]; the inside keeps [opacity]; [blurPx] softens
+     * the rim. [vivid] deepens the paint's own colour at the rim instead of mixing it with black.
+     */
     @Serializable @SerialName("watercolor")
-    data class Watercolor(val rangePx: Float = 6f, val opacity: Float = .8f, val darkness: Float = .5f, val blurPx: Float = 0f) : LayerBorderEffect {
+    data class Watercolor(val rangePx: Float = 6f, val opacity: Float = .8f, val darkness: Float = .5f, val blurPx: Float = 0f,
+                          val vivid: Boolean = false) : LayerBorderEffect {
         companion object {
             /** Watercolor edge when first chosen: range 5, opacity 50, darkness 20, blur width 10. */
             val STANDARD = Watercolor(rangePx = 5f, opacity = .5f, darkness = .2f, blurPx = 10f)
@@ -134,9 +138,10 @@ data class LayerTextureOverlay(val strength: Float = 1f)
 /**
  * Layer property "Texture": paper grain laid over the layer's own pixels, which thin out in the
  * paper's pits by [strength] (0–1). [scalePercent] sizes the grain as the brushes' paper grain does.
+ * [granulation] (0–1) lets pigment settle in a finer relief: deeper colour in its pits, paler on top.
  */
 @Serializable
-data class LayerPaperTexture(val strength: Float = .5f, val scalePercent: Float = 100f) {
+data class LayerPaperTexture(val strength: Float = .5f, val scalePercent: Float = 100f, val granulation: Float = 0f) {
     companion object {
         const val MIN_SCALE = 25f
         const val MAX_SCALE = 400f

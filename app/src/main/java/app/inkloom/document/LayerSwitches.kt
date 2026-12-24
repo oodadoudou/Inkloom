@@ -62,12 +62,17 @@ object LayerSwitches {
     fun toggleWatercolorEdge(effects: LayerPropertyEffects): LayerPropertyEffects =
         effects.copy(border = if (effects.border is LayerBorderEffect.Watercolor) null else WATERCOLOR_EDGE)
 
-    /** Texture at [strength] (0–1) and [scalePercent], kept in their ranges. */
-    fun texture(effects: LayerPropertyEffects, strength: Float, scalePercent: Float): LayerPropertyEffects =
+    /** Texture at [strength] (0–1), [scalePercent] and [granulation] (0–1), kept in their ranges. */
+    fun texture(effects: LayerPropertyEffects, strength: Float, scalePercent: Float,
+                granulation: Float = effects.paper?.granulation ?: 0f): LayerPropertyEffects =
         effects.copy(paper = LayerPaperTexture(strength.coerceIn(0f, 1f),
-            scalePercent.coerceIn(LayerPaperTexture.MIN_SCALE, LayerPaperTexture.MAX_SCALE)))
+            scalePercent.coerceIn(LayerPaperTexture.MIN_SCALE, LayerPaperTexture.MAX_SCALE), granulation.coerceIn(0f, 1f)))
 
     /** Watercolor edge [widthPx] wide (page pixels) at [strength] (0–1). */
     fun watercolorEdge(effects: LayerPropertyEffects, widthPx: Float, strength: Float): LayerPropertyEffects =
         effects.copy(border = edgeAt(widthPx, strength, (effects.border as? LayerBorderEffect.Watercolor) ?: WATERCOLOR_EDGE))
+
+    /** Whether the watercolor edge deepens the paint's own colour instead of darkening it with black. */
+    fun toggleVividEdge(effects: LayerPropertyEffects): LayerPropertyEffects =
+        effects.copy(border = (effects.border as? LayerBorderEffect.Watercolor)?.let { it.copy(vivid = !it.vivid) } ?: effects.border)
 }

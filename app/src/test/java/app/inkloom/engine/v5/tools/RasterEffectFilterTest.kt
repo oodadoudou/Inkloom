@@ -54,13 +54,36 @@ class RasterEffectFilterTest {
         assertTrue("Y down flips the green channel", (green(map, 60, 40) - 128) * (green(down, 60, 40) - 128) < 0)
     }
 
-    @Test fun artisticExtractsLinesAndLimitsColours() {
+    @Test fun artisticExtractsLinesAndStepsOnlyTheBrightness() {
         val lines = apply(square(), RasterImageFilter.Effect.Artistic(ArtisticParameters(ArtisticProcess.LINES_ONLY)))
         assertTrue("an outline is drawn", (lines.pixelAt(40, 60) ushr 24) > 128)
         assertEquals("flat areas carry no line", 0, lines.pixelAt(64, 64) ushr 24)
         val gradient = surface { x, y -> (0xFF shl 24) or ((x * 2) shl 16) or ((y * 2) shl 8) or 128 }
         val colours = apply(gradient, RasterImageFilter.Effect.Artistic(ArtisticParameters(ArtisticProcess.COLOR_ONLY, colors = 8, colorBlur = 0f)))
-        assertTrue((0 until 128).flatMap { x -> (0 until 128 step 8).map { y -> colours.pixelAt(x, y) } }.toSet().size <= 27)
+        val lab = FloatArray(3); val before = FloatArray(3)
+        fun perceived(pixel: Int, out: FloatArray) {
+            fun light(shift: Int) = app.inkloom.engine.v5.composite.ExtendedSrgb.decode((pixel ushr shift and 255) / 255f)
+            app.inkloom.document.OkLab.fromLinear(light(16), light(8), light(0), out)
+        }
+        for (x in 0 until 128 step 3) for (y in 0 until 128 step 5) {
+            perceived(colours.pixelAt(x, y), lab); perceived(gradient.pixelAt(x, y), before)
+            val step = lab[0] * 7f
+            assertEquals("brightness lies on one of 8 steps", Math.round(step).toFloat(), step, .06f)
+            // The hue never turns; a colour the screen can't show at its step only gets paler.
+            assertTrue("($x, $y) keeps its hue", abs(before[1] * lab[2] - before[2] * lab[1]) < .004f)
+            assertTrue(lab[1] * before[1] + lab[2] * before[2] >= -1e-4f)
+        }
+    }
+
+    @Test fun drawnLinesDoNotFrameThePage() {
+        fun framed(effect: RasterImageFilter.Effect, line: (Int) -> Boolean) {
+            for (tile in listOf(64, 128)) {
+                val shown = apply(surface(tile) { _, _ -> grey(60) }, effect)
+                assertFalse("$effect", (0 until 128).any { i -> listOf(0 to i, 127 to i, i to 0, i to 127, 2 to i, i to 125).any { (x, y) -> line(shown.pixelAt(x, y)) } })
+            }
+        }
+        framed(RasterImageFilter.Effect.Artistic(ArtisticParameters(ArtisticProcess.LINES_ONLY, lineWidth = 4f))) { it ushr 24 != 0 }
+        framed(RasterImageFilter.Effect.PencilDrawing(PencilParameters(hatching = false))) { (it ushr 16 and 255) < 240 }
     }
 
     @Test fun pencilDrawingHatchesToneInGreyAndOutlinesEdges() {

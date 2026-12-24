@@ -1,5 +1,6 @@
 package app.inkloom.engine.v5.tools
 
+import app.inkloom.document.OkLab
 import app.inkloom.engine.v5.composite.ExtendedSrgb
 import app.inkloom.engine.v5.surface.*
 import kotlin.math.*
@@ -7,7 +8,7 @@ import kotlin.math.*
 /** Filter > Effect > Artistic: what to process. */
 enum class ArtisticProcess { COLOR_AND_LINES, COLOR_ONLY, LINES_ONLY }
 
-/** Artistic settings; lengths in pixels, the rest in 0..100 percent. */
+/** Artistic settings; lengths in pixels, [colors] the number of brightness steps, the rest in 0..100 percent. */
 data class ArtisticParameters(
     val process: ArtisticProcess = ArtisticProcess.COLOR_AND_LINES,
     val lineWidth: Float = 2f,
@@ -20,7 +21,7 @@ data class ArtisticParameters(
     val colors: Int = 8,
 ) {
     init {
-        require(lineWidth in .5f..10f && colors in 2..64) { "Artistic line width or number of colors is out of range" }
+        require(lineWidth in .5f..10f && colors in 2..64) { "Artistic line width or number of brightness steps is out of range" }
         require(listOf(lineSimplicity, lineDensity, lineOpacity, lineAntiAliasing, colorBlending, colorBlur).all { it in 0f..100f }) {
             "Artistic settings must be between 0 and 100"
         }
@@ -59,7 +60,8 @@ data class FilmParameters(
  * keeps its range where an effect allows it, and a selection weights the result.
  */
 internal object RasterEffectFilter {
-    internal class Region(val left: Int, val top: Int, val width: Int, val height: Int, val rgba: FloatArray) {
+    internal class Region(val left: Int, val top: Int, val width: Int, val height: Int, val rgba: FloatArray,
+                          private val pageWidth: Int, private val pageHeight: Int) {
         /** Unpremultiplied display-encoded colour and alpha at absolute coordinates, edges clamped. */
         fun at(x: Int, y: Int, out: FloatArray) {
             val cx = (x - left).coerceIn(0, width - 1); val cy = (y - top).coerceIn(0, height - 1)
@@ -71,6 +73,8 @@ internal object RasterEffectFilter {
             val a = rgba[i + 3]
             return (.2126f * rgba[i] + .7152f * rgba[i + 1] + .0722f * rgba[i + 2]) * a + (1f - a)
         }
+        /** [luminance] with the page's last pixels carried on past its sides, so a side is no edge in the picture. */
+        fun pageLuminance(x: Int, y: Int): Float = luminance(x.coerceIn(0, pageWidth - 1), y.coerceIn(0, pageHeight - 1))
     }
 
     fun apply(source: PixelTileSurfaceSnapshot, effect: RasterImageFilter.Effect, selection: MaskTileSurfaceSnapshot?,
@@ -159,7 +163,7 @@ internal object RasterEffectFilter {
         if (!source.pixelFormat.isHighPrecision) {
             // 8-bit pixels are already display-encoded: one bulk read, no linear round trip.
             val inside = PixelRect(left, top, left + width, top + height).intersect(PixelRect(0, 0, source.logicalWidth, source.logicalHeight))
-            if (inside.isEmpty) return Region(left, top, width, height, rgba)
+            if (inside.isEmpty) return Region(left, top, width, height, rgba, source.logicalWidth, source.logicalHeight)
             val pixels = source.copyPremultipliedPixels(inside)
             for (y in 0 until inside.height) for (x in 0 until inside.width) {
                 val color = pixels[y * inside.width + x]; val alpha = color ushr 24 and 255
@@ -168,7 +172,7 @@ internal object RasterEffectFilter {
                 rgba[i] = (color ushr 16 and 255) * scale; rgba[i + 1] = (color ushr 8 and 255) * scale
                 rgba[i + 2] = (color and 255) * scale; rgba[i + 3] = alpha / 255f
             }
-            return Region(left, top, width, height, rgba)
+            return Region(left, top, width, height, rgba, source.logicalWidth, source.logicalHeight)
         }
         for (y in 0 until height) for (x in 0 until width) {
             val p = source.linearPixelAt(left + x, top + y); val i = (y * width + x) * 4
@@ -176,7 +180,7 @@ internal object RasterEffectFilter {
             rgba[i] = ExtendedSrgb.encode(p.red / p.alpha); rgba[i + 1] = ExtendedSrgb.encode(p.green / p.alpha)
             rgba[i + 2] = ExtendedSrgb.encode(p.blue / p.alpha); rgba[i + 3] = p.alpha
         }
-        return Region(left, top, width, height, rgba)
+        return Region(left, top, width, height, rgba, source.logicalWidth, source.logicalHeight)
     }
 
     internal fun allKeys(width: Int, height: Int, tile: Int): List<PixelTileKey> =
@@ -283,13 +287,13 @@ internal object RasterEffectFilter {
     private fun artistic(region: Region, p: ArtisticParameters, left: Int, top: Int, w: Int, h: Int, out: FloatArray) {
         val blur = (p.colorBlur / 20f).roundToInt()
         val tolerance = .04f + p.colorBlending / 100f * .3f
-        val levels = max(2, p.colors.toFloat().pow(1f / 3f).roundToInt() + 1)
+        val steps = (max(2, p.colors) - 1).toFloat()
         val threshold = .5f - p.lineDensity / 100f * .45f
         val smoothing = (p.lineSimplicity / 34f).roundToInt()
         val softness = .02f + p.lineAntiAliasing / 100f * .25f
         val reach = max(0, p.lineWidth.roundToInt() - 1)
         val lines = if (p.process == ArtisticProcess.COLOR_ONLY) null else lineMap(region, smoothing, reach)
-        val center = FloatArray(4); val other = FloatArray(4)
+        val center = FloatArray(4); val other = FloatArray(4); val colour = FloatArray(3)
         for (y in 0 until h) for (x in 0 until w) {
             val px = left + x; val py = top + y; val i = (y * w + x) * 4
             region.at(px, py, center)
@@ -304,8 +308,13 @@ internal object RasterEffectFilter {
                     sr += other[0] * k; sg += other[1] * k; sb += other[2] * k; total += k
                 }
                 if (total > 0f) { r = sr / total; g = sg / total; b = sb / total }
-                fun quantize(v: Float) = (v.coerceIn(0f, 1f) * (levels - 1)).roundToInt().toFloat() / (levels - 1)
-                r = quantize(r); g = quantize(g); b = quantize(b)
+                // Only the brightness falls into steps, as in Winnemöller's image abstraction: stepping red,
+                // green and blue apart would turn soft colours into ones the picture never had.
+                OkLab.fromLinear(ExtendedSrgb.decode(r.coerceIn(0f, 1f)), ExtendedSrgb.decode(g.coerceIn(0f, 1f)),
+                    ExtendedSrgb.decode(b.coerceIn(0f, 1f)), colour)
+                OkLab.toDisplayable((colour[0].coerceIn(0f, 1f) * steps).roundToInt() / steps, colour[1], colour[2], colour)
+                r = ExtendedSrgb.encode(colour[0]).coerceIn(0f, 1f); g = ExtendedSrgb.encode(colour[1]).coerceIn(0f, 1f)
+                b = ExtendedSrgb.encode(colour[2]).coerceIn(0f, 1f)
             }
             if (lines != null) {
                 val strongest = lines[(py - region.top) * region.width + (px - region.left)]
@@ -323,7 +332,7 @@ internal object RasterEffectFilter {
      */
     private fun lineMap(region: Region, smoothing: Int, reach: Int): FloatArray {
         val w = region.width; val h = region.height
-        var lum = FloatArray(w * h) { region.luminance(region.left + it % w, region.top + it / w) }
+        var lum = FloatArray(w * h) { region.pageLuminance(region.left + it % w, region.top + it / w) }
         if (smoothing > 0) {
             val horizontal = FloatArray(w * h)
             for (y in 0 until h) for (x in 0 until w) { var sum = 0f; for (d in -smoothing..smoothing) sum += lum[y * w + (x + d).coerceIn(0, w - 1)]; horizontal[y * w + x] = sum / (smoothing * 2 + 1) }
@@ -365,7 +374,7 @@ internal object RasterEffectFilter {
             var graphite = 0f
             if (p.hatching) for (layer in 0..2) graphite = max(graphite, stroke(px, py, p.angle + layer * 45f, darkness, layer) * darkness.coerceIn(.2f, 1f))
             if (p.outline) {
-                fun l(dx: Int, dy: Int) = region.luminance(px + dx, py + dy)
+                fun l(dx: Int, dy: Int) = region.pageLuminance(px + dx, py + dy)
                 val sx = (l(1, -1) + 2 * l(1, 0) + l(1, 1)) - (l(-1, -1) + 2 * l(-1, 0) + l(-1, 1))
                 val sy = (l(-1, 1) + 2 * l(0, 1) + l(1, 1)) - (l(-1, -1) + 2 * l(0, -1) + l(1, -1))
                 graphite = max(graphite, (sqrt(sx * sx + sy * sy) / 2f).coerceIn(0f, .95f))
