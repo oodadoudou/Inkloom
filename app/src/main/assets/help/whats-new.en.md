@@ -1,4 +1,8 @@
 # What's new
+## 1.8.1
+- Fixed: on a layer with opacity, a blend mode, clipping or a mask, or in a folder, a line showed in full only once the pen was lifted; it now follows the pen all along. Smudge and liquify previews do too.
+- On large and infinite canvases these layers now work out only what the pen touched in each frame, instead of checking the whole canvas.
+
 ## 1.8.0
 - On an infinite or large canvas, a second layer no longer slows the pen down: the layers are shown as directly as a single one.
 - Transform: the new Turn only the frame. With it on, the turn handle turns the box and leaves the picture; the sides and corners then scale along the box, so a slanted shape can be stretched along itself. Holding the ` key does the same for a moment.

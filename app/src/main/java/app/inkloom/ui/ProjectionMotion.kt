@@ -16,7 +16,7 @@ import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
  * where its keys put them, and each light table at its cel's place in the stack.
  */
 internal class ProjectionMotion {
-    private class Moved(val source: String, val revision: Long, val matrix: Affine2D, val pixels: PixelTileSurfaceSnapshot)
+    private class Moved(val source: PixelTileSurfaceSnapshot, val matrix: Affine2D, val pixels: PixelTileSurfaceSnapshot)
     private val moved = HashMap<String, Moved>()
     private var lightKey: List<Any>? = null
     private var light: Map<String, PixelTileSurfaceSnapshot> = emptyMap()
@@ -24,9 +24,9 @@ internal class ProjectionMotion {
     /** [pixels] carried by [matrix] (surface pixels), kept until the pixels or the matrix change. */
     fun moved(layerId: String, pixels: PixelTileSurfaceSnapshot, matrix: Affine2D?): PixelTileSurfaceSnapshot {
         if (matrix == null) { moved.remove(layerId); return pixels }
-        moved[layerId]?.takeIf { it.source == pixels.surfaceId && it.revision == pixels.revision && it.matrix == matrix }?.let { return it.pixels }
+        moved[layerId]?.takeIf { it.source === pixels && it.matrix == matrix }?.let { return it.pixels }
         val out = LayerMotionRaster.transform(pixels, matrix, nearest = false).snapshot()
-        moved[layerId] = Moved(pixels.surfaceId, pixels.revision, matrix, out)
+        moved[layerId] = Moved(pixels, matrix, out)
         return out
     }
 

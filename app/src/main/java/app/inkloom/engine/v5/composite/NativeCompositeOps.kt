@@ -5,6 +5,10 @@ internal object NativeCompositeOps {
     private val available = runCatching { System.loadLibrary("inkloom_engine_v5") }.isSuccess
     val isAvailable: Boolean get() = available
 
+    /** Every mode that works channel by channel, as in v5_composite.cpp; the others mix the channels. */
+    fun supports(mode: PixelBlendMode): Boolean =
+        mode.ordinal <= PixelBlendMode.EXCLUSION.ordinal || mode.ordinal in PixelBlendMode.SUBTRACT.ordinal..PixelBlendMode.DIVIDE.ordinal
+
     fun compositeRgba8(
         source: IntArray,
         destination: IntArray,

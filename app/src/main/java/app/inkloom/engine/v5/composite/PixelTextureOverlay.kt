@@ -71,7 +71,10 @@ internal class PixelTextureOverlayCache(
     surfaceId: String,
 ) {
     private val output = PixelTileSurface(width, height, tileSize, surfaceId, pixelFormat = format)
-    private var signatures = emptyMap<PixelTileKey, List<Any?>>()
+    private class Inputs(val backdrop: PixelTileSurfaceSnapshot, val texture: PixelTileSurfaceSnapshot, val amount: Float,
+        val mask: MaskTileSurfaceSnapshot?, val coverage: PixelTileSurfaceSnapshot?)
+    private var last: Inputs? = null
+    private val signatures = TileSignatures<List<Any?>>()
 
     fun update(backdrop: PixelTileSurfaceSnapshot, texture: PixelTileSurfaceSnapshot, strength: Float,
         mask: MaskTileSurfaceSnapshot?, coverage: PixelTileSurfaceSnapshot? = null): PixelLayerProjectionUpdate {
@@ -79,17 +82,25 @@ internal class PixelTextureOverlayCache(
             surface.logicalHeight == height && surface.tileSize == tileSize && surface.pixelFormat == format) { "Texture overlay inputs are incompatible" }
         val amount = strength.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f
         if (amount == 0f) return PixelLayerProjectionUpdate(backdrop, 0, backdrop.tileCount)
-        val next = backdrop.tileKeys.associateWith { key -> listOf(
-            backdrop.surfaceId, backdrop.generationAt(key), texture.surfaceId, texture.generationAt(key), amount.toBits(),
-            mask?.surfaceId, mask?.revision, mask?.defaultAlpha, coverage?.surfaceId, coverage?.generationAt(key),
-        ) }
-        val dirty = (signatures.keys + next.keys).filter { signatures[it] != next[it] }
+        // The whole mask counts for every tile, so a changed one makes every tile again.
+        val candidates = last?.takeIf { it.amount == amount && it.mask === mask }?.let { previous ->
+            hashSetOf<PixelTileKey>().also { changed ->
+                TileChanges.collect(previous.backdrop, backdrop, changed)
+                TileChanges.collect(previous.texture, texture, changed)
+                TileChanges.collect(previous.coverage, coverage, changed)
+            }
+        }
+        val dirty = signatures.changes(candidates, backdrop::tileKeys) { key ->
+            backdrop.generationAt(key)?.let { generation -> listOf(backdrop.surfaceId, generation, texture.surfaceId, texture.generationAt(key),
+                amount.toBits(), mask?.surfaceId, mask?.revision, mask?.defaultAlpha, coverage?.surfaceId, coverage?.generationAt(key)) }
+        }
         if (dirty.isNotEmpty()) output.beginWrite("texture overlay").use { write ->
-            dirty.forEach { key -> if (key in next) writeTile(write, key, backdrop, texture, amount, mask, coverage) else clearTile(write, key) }
+            dirty.forEach { (key, signature) -> if (signature != null) writeTile(write, key, backdrop, texture, amount, mask, coverage) else clearTile(write, key) }
             write.commit().close()
         }
-        signatures = next
-        return PixelLayerProjectionUpdate(output.snapshot(), dirty.size, next.keys.count { it !in dirty })
+        signatures.apply(dirty)
+        last = Inputs(backdrop, texture, amount, mask, coverage)
+        return PixelLayerProjectionUpdate(output.snapshot(), dirty.size, signatures.size - dirty.values.count { it != null })
     }
 
     private fun writeTile(write: app.inkloom.engine.v5.surface.PixelTileWriteTransaction, key: PixelTileKey,

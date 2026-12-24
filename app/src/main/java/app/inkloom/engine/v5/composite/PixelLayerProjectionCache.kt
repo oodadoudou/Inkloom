@@ -73,8 +73,9 @@ class PixelLayerProjectionCache(
         surfaceId = surfaceId,
         pixelFormat = pixelFormat,
     )
-    private var signatures: Map<PixelTileKey, TileSignature> = emptyMap()
-    private var lastInputState: List<ProjectionInputState>? = null
+    private val signatures = TileSignatures<TileSignature>()
+    /** The layers [signatures] were made from. */
+    private var lastLayers: List<PixelLayerProjectionInput>? = null
     // Working space for one tile, one per thread: tiles of a page being opened are put together on several.
     private class TileScratch {
         var rgba8BatchPixels = IntArray(0)
@@ -83,28 +84,15 @@ class PixelLayerProjectionCache(
         var maskCoverageScratch = ByteArray(0)
         var batchModes = IntArray(0)
         var batchOpacities = FloatArray(0)
+        var strokePixels = IntArray(0)
+        val activeComposite = ActiveDeltaComposite()
+
+        fun coverage(size: Int): ByteArray {
+            if (batchCoverage.size < size) batchCoverage = ByteArray(size)
+            return batchCoverage
+        }
     }
     private val tileScratch = ThreadLocal.withInitial(::TileScratch)
-    private var rgba8BatchPixels: IntArray
-        get() = tileScratch.get().rgba8BatchPixels
-        set(value) { tileScratch.get().rgba8BatchPixels = value }
-    private var f16BatchPixels: LongArray
-        get() = tileScratch.get().f16BatchPixels
-        set(value) { tileScratch.get().f16BatchPixels = value }
-    private var batchCoverage: ByteArray
-        get() = tileScratch.get().batchCoverage
-        set(value) { tileScratch.get().batchCoverage = value }
-    private var maskCoverageScratch: ByteArray
-        get() = tileScratch.get().maskCoverageScratch
-        set(value) { tileScratch.get().maskCoverageScratch = value }
-    private var batchModes: IntArray
-        get() = tileScratch.get().batchModes
-        set(value) { tileScratch.get().batchModes = value }
-    private var batchOpacities: FloatArray
-        get() = tileScratch.get().batchOpacities
-        set(value) { tileScratch.get().batchOpacities = value }
-    private var activeRgba8Scratch = IntArray(0)
-    private val activeComposite = ActiveDeltaComposite()
     private val rgba8Checkpoints = object : LinkedHashMap<ProjectionCheckpointKey, Rgba8Underlay>(32, .75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<ProjectionCheckpointKey, Rgba8Underlay>?): Boolean =
             size > MAX_CACHED_UNDERLAY_CHECKPOINTS
@@ -113,28 +101,13 @@ class PixelLayerProjectionCache(
     val snapshot: PixelTileSurfaceSnapshot get() = projection.snapshot()
 
     fun update(layers: List<PixelLayerProjectionInput>, work: ProjectionWork? = null): PixelLayerProjectionUpdate {
-        val inputState = layers.map(ProjectionInputState::from)
-        if (inputState == lastInputState) {
-            return PixelLayerProjectionUpdate(
-                snapshot = projection.snapshot(),
-                recomposedTileCount = 0,
-                reusedTileCount = signatures.size,
-            )
-        }
+        val candidates = lastLayers?.let { TileChanges.between(it, layers) }
+        if (candidates?.isEmpty() == true) return unchanged(layers)
         layers.forEach(::requireCompatible)
         val prepared = prepare(layers)
-        val nextSignatures = buildSignatures(prepared)
-        val dirtyKeys = (signatures.keys + nextSignatures.keys).filterTo(linkedSetOf()) { key ->
-            signatures[key] != nextSignatures[key]
-        }
-        if (dirtyKeys.isEmpty()) {
-            lastInputState = inputState
-            return PixelLayerProjectionUpdate(
-                snapshot = projection.snapshot(),
-                recomposedTileCount = 0,
-                reusedTileCount = nextSignatures.size,
-            )
-        }
+        val changes = signatures.changes(candidates, { shownTiles(prepared) }) { key -> signature(prepared, key) }
+        if (changes.isEmpty()) return unchanged(layers)
+        val dirtyKeys = changes.keys
 
         // Where one layer, drawn as it is, is all that shows at a tile, the projection shows that
         // layer's own tile: a page-wide layer does not get a second copy of itself.
@@ -144,28 +117,30 @@ class PixelLayerProjectionCache(
         // A layer shown or hidden changes the whole page: its tiles are published as they are made,
         // so those that no longer fit in memory can leave it.
         val batches = work ?: ProjectionWork(batchTiles = LARGE_UPDATE_TILES).takeIf { dirtyKeys.size - sharedKeys.size > LARGE_UPDATE_TILES }
-        if (batches != null) return updateInBatches(prepared, dirtyKeys, nextSignatures, shared, sharedKeys, inputState, batches)
+        if (batches != null) return updateInBatches(prepared, layers, changes, shared, sharedKeys, batches)
         val write = projection.beginWrite("incremental layer projection")
-        val scratch = FloatArray(4)
         try {
-            dirtyKeys.forEach { key ->
-                if (key in sharedKeys) return@forEach
-                composeTile(write, prepared, key, scratch, nextSignatures)
-            }
+            composeTiles(write, prepared, dirtyKeys.filterNot(sharedKeys::contains), changes)
             write.commit().close()
             shared.forEach { (source, keys) -> projection.shareTiles(source, keys) }
             if (sharedKeys.isNotEmpty()) synchronized(rgba8Checkpoints) { rgba8Checkpoints.keys.removeAll { it.key in sharedKeys } }
-            signatures = nextSignatures
-            lastInputState = inputState
         } catch (failure: Throwable) {
             write.cancel()
             throw failure
         }
-        return PixelLayerProjectionUpdate(
-            snapshot = projection.snapshot(),
-            recomposedTileCount = dirtyKeys.size,
-            reusedTileCount = (nextSignatures.keys - dirtyKeys).size,
-        )
+        return updated(layers, changes)
+    }
+
+    private fun unchanged(layers: List<PixelLayerProjectionInput>): PixelLayerProjectionUpdate {
+        lastLayers = layers
+        return PixelLayerProjectionUpdate(projection.snapshot(), recomposedTileCount = 0, reusedTileCount = signatures.size)
+    }
+
+    private fun updated(layers: List<PixelLayerProjectionInput>, changes: Map<PixelTileKey, TileSignature?>): PixelLayerProjectionUpdate {
+        signatures.apply(changes)
+        lastLayers = layers
+        return PixelLayerProjectionUpdate(projection.snapshot(), recomposedTileCount = changes.size,
+            reusedTileCount = signatures.size - changes.values.count { it != null })
     }
 
     /**
@@ -176,35 +151,27 @@ class PixelLayerProjectionCache(
      */
     private fun updateInBatches(
         prepared: List<PreparedLayer>,
-        dirtyKeys: Set<PixelTileKey>,
-        nextSignatures: Map<PixelTileKey, TileSignature>,
+        layers: List<PixelLayerProjectionInput>,
+        changes: Map<PixelTileKey, TileSignature?>,
         shared: Map<PixelTileSurfaceSnapshot, List<PixelTileKey>>,
         sharedKeys: Set<PixelTileKey>,
-        inputState: List<ProjectionInputState>,
         work: ProjectionWork,
     ): PixelLayerProjectionUpdate {
         // Shown as they are, without any work: these go first.
         shared.forEach { (source, keys) -> projection.shareTiles(source, keys) }
         if (sharedKeys.isNotEmpty()) synchronized(rgba8Checkpoints) { rgba8Checkpoints.keys.removeAll { it.key in sharedKeys } }
-        val ordered = dirtyKeys.filterNot(sharedKeys::contains).let { keys -> work.order?.let(keys::sortedWith) ?: keys }
-        val scratch = FloatArray(4)
-        // Tiles are independent, so they are put together on several threads, except where a live
-        // stroke, an effect or a paper texture brings in working state of its own.
-        val parallel = projection.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 &&
-            prepared.all { it.input.activeDelta == null && it.input.effects == null && it.input.paper == null }
+        val ordered = changes.keys.filterNot(sharedKeys::contains).let { keys -> work.order?.let(keys::sortedWith) ?: keys }
         var done = sharedKeys.size
-        val total = dirtyKeys.size
+        val total = changes.size
         work.onProgress(done, total)
         ordered.chunked(work.batchTiles.coerceAtLeast(1)).forEach { batch ->
             work.checkCancelled()
             TileResidency.readAhead(prepared.flatMap { layer ->
                 batch.mapNotNull { key -> layer.input.pixels.tilePixelsAt(key)?.takeUnless(TilePixels::isResident) }
             })
-            val composed = if (parallel) composeInParallel(prepared, batch, nextSignatures) else null
             val write = projection.beginWrite("layer projection batch")
             try {
-                if (composed != null) batch.forEachIndexed { index, key -> writeComposed(write, key, composed[index]) }
-                else batch.forEach { key -> composeTile(write, prepared, key, scratch, nextSignatures) }
+                composeTiles(write, prepared, batch, changes)
                 write.commit().close()
             } catch (failure: Throwable) {
                 write.cancel()
@@ -215,26 +182,39 @@ class PixelLayerProjectionCache(
             work.onProgress(done, total)
         }
         work.checkCancelled()
-        signatures = nextSignatures
-        lastInputState = inputState
-        return PixelLayerProjectionUpdate(
-            snapshot = projection.snapshot(),
-            recomposedTileCount = dirtyKeys.size,
-            reusedTileCount = (nextSignatures.keys - dirtyKeys).size,
-        )
+        return updated(layers, changes)
+    }
+
+    /**
+     * Puts [keys] together. Tiles are independent, so several are done at once on [COMPOSERS], except
+     * where an effect or a paper texture brings in working state of its own.
+     */
+    private fun composeTiles(
+        write: app.inkloom.engine.v5.surface.PixelTileWriteTransaction,
+        prepared: List<PreparedLayer>,
+        keys: List<PixelTileKey>,
+        changes: Map<PixelTileKey, TileSignature?>,
+    ) {
+        val parallel = keys.size >= PARALLEL_TILES && projection.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 &&
+            prepared.all { it.input.effects == null && it.input.paper == null }
+        if (parallel) composeInParallel(prepared, keys, changes).forEachIndexed { index, pixels -> writeComposed(write, keys[index], pixels) }
+        else {
+            val scratch = FloatArray(4)
+            keys.forEach { key -> composeTile(write, prepared, key, scratch, changes[key]) }
+        }
     }
 
     /** [batch]'s tiles, each put together on its own on [COMPOSERS], in [batch]'s order. */
     private fun composeInParallel(
         prepared: List<PreparedLayer>,
         batch: List<PixelTileKey>,
-        nextSignatures: Map<PixelTileKey, TileSignature>,
+        changes: Map<PixelTileKey, TileSignature?>,
     ): List<IntArray> {
         val size = projection.tileSize
         val tasks = batch.map { key ->
             COMPOSERS.submit(java.util.concurrent.Callable {
                 IntArray(size * size).also { output ->
-                    compositeRgba8Layers(prepared, key, output, size, tileBounds(key), FloatArray(4), nextSignatures[key])
+                    compositeRgba8Layers(prepared, key, output, size, tileBounds(key), FloatArray(4), changes[key])
                 }
             })
         }
@@ -261,13 +241,13 @@ class PixelLayerProjectionCache(
         prepared: List<PreparedLayer>,
         key: PixelTileKey,
         scratch: FloatArray,
-        nextSignatures: Map<PixelTileKey, TileSignature>,
+        signature: TileSignature?,
     ) {
         val bounds = tileBounds(key)
         val dirtyLocal = PixelRect(0, 0, bounds.width, bounds.height)
         when (projection.pixelFormat) {
             PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> write.overwriteTile(key, dirtyLocal) { output, stride ->
-                compositeRgba8Layers(prepared, key, output, stride, bounds, scratch, nextSignatures[key])
+                compositeRgba8Layers(prepared, key, output, stride, bounds, scratch, signature)
             }
             PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 -> write.overwriteTileF16(key, dirtyLocal) { output, stride ->
                 compositeF16Layers(prepared, key, output, stride, bounds, scratch)
@@ -290,7 +270,7 @@ class PixelLayerProjectionCache(
         // A stroke with a live watercolor edge reads the tiles around it, so it keeps every tile composited.
         val strokeElsewhere = input.activeDelta == null ||
             (input.activeDeltaComposite.liveEdge == null && input.activeDelta.generationAt(key) == null)
-        val unchanged = layer.opacity >= 1f && layer.coverage == null && input.blendMode == PixelBlendMode.NORMAL &&
+        val unchanged = layer.opacity >= 1f && !layer.covered && input.blendMode == PixelBlendMode.NORMAL &&
             strokeElsewhere && input.colorReplacement == null && input.paper == null && input.effects == null &&
             input.pixels.generationAt(key) != null
         // A tile that reaches past the page edge is composited, so nothing outside the page is carried over.
@@ -366,6 +346,7 @@ class PixelLayerProjectionCache(
                     continue
                 }
             }
+            val coverage = coverageOf(layer, key, stride, bounds)
             layer.readRgba8Tile(key) { source ->
                 PixelTileCompositor.compositeRgba8Tile(
                     source,
@@ -375,7 +356,7 @@ class PixelLayerProjectionCache(
                     bounds,
                     layer.input.blendMode,
                     layer.opacity,
-                    layer.coverage,
+                    coverage,
                     scratch,
                 )
             }
@@ -393,18 +374,22 @@ class PixelLayerProjectionCache(
         if (!NativeCompositeOps.isAvailable) return false
         val layerStride = output.size
         val required = Math.multiplyExact(layerStride, contributors.size)
-        if (rgba8BatchPixels.size < required) rgba8BatchPixels = IntArray(required)
-        val hasCoverage = contributors.any { it.coverage != null }
-        if (hasCoverage && batchCoverage.size < required) batchCoverage = ByteArray(required)
-        if (batchModes.size != contributors.size) batchModes = IntArray(contributors.size)
-        if (batchOpacities.size != contributors.size) batchOpacities = FloatArray(contributors.size)
+        val work = tileScratch.get()
+        if (work.rgba8BatchPixels.size < required) work.rgba8BatchPixels = IntArray(required)
+        val hasCoverage = contributors.any { it.covered }
+        if (work.batchModes.size != contributors.size) work.batchModes = IntArray(contributors.size)
+        if (work.batchOpacities.size != contributors.size) work.batchOpacities = FloatArray(contributors.size)
+        val rgba8BatchPixels = work.rgba8BatchPixels
+        val batchCoverage = if (hasCoverage) work.coverage(required) else work.batchCoverage
+        val batchModes = work.batchModes
+        val batchOpacities = work.batchOpacities
         var copiedLayers = 0
         contributors.forEachIndexed { layerIndex, layer ->
             layer.readRgba8Tile(key) {
                 it.copyInto(rgba8BatchPixels, layerIndex * layerStride)
                 copiedLayers++
             }
-            if (hasCoverage) writeCoverage(layer, key, layerIndex * layerStride, stride, bounds)
+            if (hasCoverage) writeCoverage(batchCoverage, layer, key, layerIndex * layerStride, stride, bounds)
             batchModes[layerIndex] = layer.input.blendMode.ordinal
             batchOpacities[layerIndex] = layer.opacity
         }
@@ -442,6 +427,7 @@ class PixelLayerProjectionCache(
                     continue
                 }
             }
+            val coverage = coverageOf(layer, key, stride, bounds)
             layer.readF16Tile(key) { source ->
                 PixelTileCompositor.compositeF16Tile(
                     source,
@@ -451,7 +437,7 @@ class PixelLayerProjectionCache(
                     bounds,
                     layer.input.blendMode,
                     layer.opacity,
-                    layer.coverage,
+                    coverage,
                     scratch,
                 )
             }
@@ -469,18 +455,22 @@ class PixelLayerProjectionCache(
         if (!NativeCompositeOps.isAvailable) return false
         val layerStride = output.size
         val required = Math.multiplyExact(layerStride, contributors.size)
-        if (f16BatchPixels.size < required) f16BatchPixels = LongArray(required)
-        val hasCoverage = contributors.any { it.coverage != null }
-        if (hasCoverage && batchCoverage.size < required) batchCoverage = ByteArray(required)
-        if (batchModes.size != contributors.size) batchModes = IntArray(contributors.size)
-        if (batchOpacities.size != contributors.size) batchOpacities = FloatArray(contributors.size)
+        val work = tileScratch.get()
+        if (work.f16BatchPixels.size < required) work.f16BatchPixels = LongArray(required)
+        val hasCoverage = contributors.any { it.covered }
+        if (work.batchModes.size != contributors.size) work.batchModes = IntArray(contributors.size)
+        if (work.batchOpacities.size != contributors.size) work.batchOpacities = FloatArray(contributors.size)
+        val f16BatchPixels = work.f16BatchPixels
+        val batchCoverage = if (hasCoverage) work.coverage(required) else work.batchCoverage
+        val batchModes = work.batchModes
+        val batchOpacities = work.batchOpacities
         var copiedLayers = 0
         contributors.forEachIndexed { layerIndex, layer ->
             layer.readF16Tile(key) {
                 it.copyInto(f16BatchPixels, layerIndex * layerStride)
                 copiedLayers++
             }
-            if (hasCoverage) writeCoverage(layer, key, layerIndex * layerStride, stride, bounds)
+            if (hasCoverage) writeCoverage(batchCoverage, layer, key, layerIndex * layerStride, stride, bounds)
             batchModes[layerIndex] = layer.input.blendMode.ordinal
             batchOpacities[layerIndex] = layer.opacity
         }
@@ -497,7 +487,16 @@ class PixelLayerProjectionCache(
         return true
     }
 
+    /** [layer]'s mask and clipping over one tile, or null when nothing holds it back. */
+    private fun coverageOf(layer: PreparedLayer, key: PixelTileKey, stride: Int, bounds: PixelRect): CompositeCoverage? {
+        if (!layer.covered) return null
+        val coverage = tileScratch.get().coverage(stride * stride)
+        writeCoverage(coverage, layer, key, 0, stride, bounds)
+        return CompositeCoverage { x, y -> (coverage[(y - bounds.top) * stride + x - bounds.left].toInt() and 0xff) / 255f }
+    }
+
     private fun writeCoverage(
+        batchCoverage: ByteArray,
         layer: PreparedLayer,
         key: PixelTileKey,
         offset: Int,
@@ -507,7 +506,7 @@ class PixelLayerProjectionCache(
         val end = offset + stride * stride
         batchCoverage.fill(if (layer.zeroCoverage) 0 else 255.toByte(), offset, end)
         if (layer.zeroCoverage) return
-        multiplyMaskCoverage(layer.input.mask, offset, stride, bounds)
+        multiplyMaskCoverage(batchCoverage, layer.input.mask, offset, stride, bounds)
         val base = layer.clippingBase ?: return
         val baseOpacityByte = ((if (base.opacity.isFinite()) base.opacity else 0f).coerceIn(0f, 1f) * 255f + .5f).toInt()
         val baseTilePresent = when (base.pixels.pixelFormat) {
@@ -550,10 +549,11 @@ class PixelLayerProjectionCache(
             } ?: false
         }
         if (!baseTilePresent) batchCoverage.fill(0, offset, end)
-        multiplyMaskCoverage(base.mask, offset, stride, bounds)
+        multiplyMaskCoverage(batchCoverage, base.mask, offset, stride, bounds)
     }
 
     private fun multiplyMaskCoverage(
+        batchCoverage: ByteArray,
         mask: MaskTileSurfaceSnapshot?,
         offset: Int,
         stride: Int,
@@ -566,7 +566,9 @@ class PixelLayerProjectionCache(
             return
         }
         val required = stride * stride
-        if (maskCoverageScratch.size < required) maskCoverageScratch = ByteArray(required)
+        val work = tileScratch.get()
+        if (work.maskCoverageScratch.size < required) work.maskCoverageScratch = ByteArray(required)
+        val maskCoverageScratch = work.maskCoverageScratch
         if (mask.logicalWidth == projection.logicalWidth && mask.logicalHeight == projection.logicalHeight) {
             mask.copyAlpha(bounds, maskCoverageScratch, 0, stride)
         } else {
@@ -607,7 +609,10 @@ class PixelLayerProjectionCache(
         val delta = input.activeDelta
         if (delta?.generationAt(key) == null) return input.pixels.readRgba8Tile(key, block)
         val required = projection.tileSize * projection.tileSize
-        if (activeRgba8Scratch.size < required) activeRgba8Scratch = IntArray(required)
+        val work = tileScratch.get()
+        if (work.strokePixels.size < required) work.strokePixels = IntArray(required)
+        val activeRgba8Scratch = work.strokePixels
+        val activeComposite = work.activeComposite
         activeRgba8Scratch.fill(0)
         input.pixels.readRgba8Tile(key) { it.copyInto(activeRgba8Scratch) }
         val composite = input.activeDeltaComposite
@@ -669,23 +674,6 @@ class PixelLayerProjectionCache(
         }
     }
 
-    /** [input]'s alpha at one projection pixel as it is composited; see [readEffectiveRgba8Tile]. */
-    private fun effectiveAlphaAt(input: PixelLayerProjectionInput, x: Int, y: Int): Float {
-        val effects = input.effects ?: return alphaAt(input, x, y) * (input.paper?.keepAt(x, y) ?: 1f)
-        val size = projection.tileSize
-        val key = PixelTileKey(x / size, y / size)
-        if (input.pixels.generationAt(key) == null && input.activeDelta?.generationAt(key) == null) return 0f
-        return (effectTiles.rgba8(input, effects, key)[(y % size) * size + x % size] ushr 24 and 0xff) / 255f
-    }
-
-    private fun alphaAt(input: PixelLayerProjectionInput, x: Int, y: Int): Float {
-        val destination = input.pixels.pixelAt(x, y)
-        val source = input.activeDelta?.pixelAt(x, y) ?: 0
-        val resolved = if (source == 0) destination
-            else activeComposite.resolve(destination, source, input.activeDeltaBlend, input.activeDeltaComposite)
-        return (resolved ushr 24 and 0xff) / 255f
-    }
-
     private fun activeDeltaPixel(destination: Int, source: Int, blend: PixelActiveDeltaBlend): Int = when (blend) {
         PixelActiveDeltaBlend.SOURCE_OVER -> sourceOver(destination, source)
         PixelActiveDeltaBlend.DESTINATION_OUT -> destinationOut(destination, source ushr 24 and 0xff)
@@ -732,39 +720,26 @@ class PixelLayerProjectionCache(
             if (!input.clipToBaseBelow && input.isClippingBase) currentBase = input
             val zeroCoverage = !input.visible || input.clippingBaseOnly || opacity <= 0f ||
                 (input.clipToBaseBelow && (base == null || !base.visible))
-            val coverage = when {
-                !input.visible || input.clippingBaseOnly || opacity <= 0f -> ZERO_COVERAGE
-                input.clipToBaseBelow && (base == null || !base.visible) -> ZERO_COVERAGE
-                input.mask == null && base == null -> null
-                else -> CompositeCoverage { x, y ->
-                    val maskAlpha = input.mask?.let { alphaAt(it, x, y, projection.logicalWidth, projection.logicalHeight) } ?: 1f
-                    val baseAlpha = base?.let {
-                        val baseOpacity = if (it.opacity.isFinite()) it.opacity.coerceIn(0f, 1f) else 0f
-                        val baseMask = it.mask?.let { mask -> alphaAt(mask, x, y, projection.logicalWidth, projection.logicalHeight) } ?: 1f
-                        effectiveAlphaAt(it, x, y) * baseMask * baseOpacity
-                    } ?: 1f
-                    maskAlpha * baseAlpha
-                }
-            }
             PreparedLayer(
                 input = input,
                 opacity = if (input.visible && !input.clippingBaseOnly) opacity else 0f,
                 clippingBase = base,
-                coverage = coverage,
+                covered = zeroCoverage || input.mask != null || base != null,
                 zeroCoverage = zeroCoverage,
             )
         }
     }
 
-    private fun buildSignatures(layers: List<PreparedLayer>): Map<PixelTileKey, TileSignature> {
-        val keys = layers.asSequence()
-            .filter { it.opacity > 0f }
-            .flatMap { layer -> (layer.input.pixels.tileKeys + layer.input.activeDelta?.tileKeys.orEmpty()).asSequence() }
-            .toCollection(linkedSetOf())
-        return keys.associateWith { key ->
-            TileSignature(layers.mapNotNull { layer -> layer.dependency(key) })
+    private fun shownTiles(layers: List<PreparedLayer>): Set<PixelTileKey> = linkedSetOf<PixelTileKey>().also { keys ->
+        layers.forEach { layer ->
+            if (layer.opacity <= 0f) return@forEach
+            keys += layer.input.pixels.tileKeys
+            layer.input.activeDelta?.let { keys += it.tileKeys }
         }
     }
+
+    private fun signature(layers: List<PreparedLayer>, key: PixelTileKey): TileSignature? =
+        if (layers.none { it.contributes(key) }) null else TileSignature(layers.mapNotNull { layer -> layer.dependency(key) })
 
     private fun requireCompatible(input: PixelLayerProjectionInput) {
         val pixels = input.pixels
@@ -829,15 +804,15 @@ class PixelLayerProjectionCache(
         val input: PixelLayerProjectionInput,
         val opacity: Float,
         val clippingBase: PixelLayerProjectionInput?,
-        val coverage: CompositeCoverage?,
+        /** Whether a mask, a clipping base or nothing at all to show holds this layer back. */
+        val covered: Boolean,
         val zeroCoverage: Boolean,
     ) {
         fun contributes(key: PixelTileKey): Boolean = opacity > 0f &&
             (input.pixels.generationAt(key) != null || input.activeDelta?.generationAt(key) != null)
 
-        fun isNativeBatchCompatible(): Boolean = input.activeDelta == null &&
-            input.colorReplacement == null && input.paper == null && input.effects == null &&
-            input.blendMode.ordinal <= PixelBlendMode.EXCLUSION.ordinal
+        /** The batch takes each layer's tile as it is shown, its live stroke, colour and effects included. */
+        fun isNativeBatchCompatible(): Boolean = NativeCompositeOps.supports(input.blendMode)
 
         fun <T> readRgba8Tile(key: PixelTileKey, block: (IntArray) -> T): T? = readEffectiveRgba8Tile(input, key, block)
 
@@ -938,86 +913,18 @@ class PixelLayerProjectionCache(
         val baseMaskDefaultAlpha: Int?,
     )
 
-    /**
-     * Complete layer-level dependency for the zero-dirty-frame fast path. Tile generation changes
-     * advance their owning surface revision, while every non-pixel value that affects composition
-     * is retained explicitly. Equality therefore cannot turn a real edit into a reused frame.
-     */
-    private data class ProjectionInputState(
-        val layerId: String,
-        val surfaceId: String,
-        val surfaceRevision: Long,
-        val visible: Boolean,
-        val opacityBits: Int,
-        val blendMode: PixelBlendMode,
-        val colorReplacement: LayerColorReplacement?,
-        val paper: PixelPaperTexture?,
-        val effects: PixelLayerEffects?,
-        val maskSurfaceId: String?,
-        val maskRevision: Long?,
-        val maskDefaultAlpha: Int?,
-        val clipToBaseBelow: Boolean,
-        val activeDeltaSurfaceId: String?,
-        val activeDeltaRevision: Long?,
-        val activeDeltaBlend: PixelActiveDeltaBlend,
-        val activeDeltaComposite: StrokeComposite,
-        val clippingBaseOnly: Boolean,
-    ) {
-        companion object {
-            fun from(input: PixelLayerProjectionInput): ProjectionInputState = ProjectionInputState(
-                layerId = input.layerId,
-                surfaceId = input.pixels.surfaceId,
-                surfaceRevision = input.pixels.revision,
-                visible = input.visible,
-                opacityBits = input.opacity.toRawBits(),
-                blendMode = input.blendMode,
-                colorReplacement = input.colorReplacement,
-                paper = input.paper,
-                effects = input.effects,
-                maskSurfaceId = input.mask?.surfaceId,
-                maskRevision = input.mask?.revision,
-                maskDefaultAlpha = input.mask?.defaultAlpha,
-                clipToBaseBelow = input.clipToBaseBelow,
-                activeDeltaSurfaceId = input.activeDelta?.surfaceId,
-                activeDeltaRevision = input.activeDelta?.revision,
-                activeDeltaBlend = input.activeDeltaBlend,
-                activeDeltaComposite = input.activeDeltaComposite,
-                clippingBaseOnly = input.clippingBaseOnly,
-            )
-        }
-    }
-
     companion object {
         private const val UNDERLAY_LAYER_THRESHOLD = 8
         private const val UNDERLAY_CHECKPOINT_INTERVAL = 8
         private const val MAX_CACHED_UNDERLAY_CHECKPOINTS = 64
         /** An update of more tiles than this (4 MB of them) is published in parts of this size. */
         private const val LARGE_UPDATE_TILES = 64
+        /** Fewer tiles than this are done sooner than they are handed out. */
+        private const val PARALLEL_TILES = 4
 
         /** Puts tiles of a page being opened together, one per processor core up to four. */
         private val COMPOSERS = java.util.concurrent.Executors.newFixedThreadPool(
             Runtime.getRuntime().availableProcessors().coerceIn(1, 4),
         ) { runnable -> Thread(runnable, "layer-compose").apply { isDaemon = true } }
-        private val ZERO_COVERAGE = CompositeCoverage { _, _ -> 0f }
-
-        private fun alphaAt(snapshot: PixelTileSurfaceSnapshot, x: Int, y: Int): Float =
-            when (snapshot.pixelFormat) {
-                PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> (snapshot.pixelAt(x, y) ushr 24 and 0xff) / 255f
-                PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 -> snapshot.linearPixelAt(x, y).alpha
-            }.coerceIn(0f, 1f)
-
-        private fun alphaAt(
-            snapshot: MaskTileSurfaceSnapshot,
-            x: Int,
-            y: Int,
-            projectionWidth: Int,
-            projectionHeight: Int,
-        ): Float {
-            val maskX = ((x + .5f) * snapshot.logicalWidth / projectionWidth)
-                .toInt().coerceIn(0, snapshot.logicalWidth - 1)
-            val maskY = ((y + .5f) * snapshot.logicalHeight / projectionHeight)
-                .toInt().coerceIn(0, snapshot.logicalHeight - 1)
-            return snapshot.alphaAt(maskX, maskY) / 255f
-        }
     }
 }

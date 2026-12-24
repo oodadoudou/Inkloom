@@ -21,38 +21,46 @@ class PixelLayerEffectCache(
     surfaceId: String = "layer-effects-${java.util.UUID.randomUUID()}",
 ) {
     private val surface = PixelTileSurface(width, height, tileSize, surfaceId, format)
-    private var signatures: Map<PixelTileKey, TileSignature> = emptyMap()
+    private val signatures = TileSignatures<TileSignature>()
+    private var lastInput: PixelLayerProjectionInput? = null
     private val activeComposite = ActiveDeltaComposite()
 
     /** Returns [input]'s pixels, active stroke and layer colour, with [effects] applied. */
     fun update(input: PixelLayerProjectionInput, effects: PixelLayerEffects): PixelTileSurfaceSnapshot {
         val halo = effects.haloPx
-        val reach = (halo + tileSize - 1) / tileSize
+        val reach = effects.reach(tileSize)
         val columns = (width + tileSize - 1) / tileSize
         val rows = (height + tileSize - 1) / tileSize
-        val sourceKeys = input.pixels.tileKeys + input.activeDelta?.tileKeys.orEmpty()
-        val outputKeys = if (!effects.grows) sourceKeys else buildSet {
-            sourceKeys.forEach { key ->
-                for (row in key.row - reach..key.row + reach) for (column in key.column - reach..key.column + reach)
-                    if (row in 0 until rows && column in 0 until columns) add(PixelTileKey(column, row))
-            }
+        fun hasSource(key: PixelTileKey) = input.pixels.generationAt(key) != null || input.activeDelta?.generationAt(key) != null
+        // An outline paints into tiles the layer has nothing in; every other effect stays in the layer's own.
+        fun shows(key: PixelTileKey): Boolean {
+            if (!effects.grows) return hasSource(key)
+            for (row in key.row - reach..key.row + reach) for (column in key.column - reach..key.column + reach)
+                if (hasSource(PixelTileKey(column, row))) return true
+            return false
         }
-        val next = outputKeys.associateWith { key -> signature(input, effects, key, reach) }
-        val dirty = (signatures.keys + next.keys).filter { signatures[it] != next[it] }
+        val current = input.copy(effects = effects)
+        val candidates = lastInput?.let { TileChanges.between(listOf(it), listOf(current)) }
+        val dirty = signatures.changes(candidates, {
+            val sourceKeys = input.pixels.tileKeys + input.activeDelta?.tileKeys.orEmpty()
+            if (effects.grows) buildSet { TileChanges.spread(sourceKeys, reach, input.pixels, this) } else sourceKeys
+        }) { key -> if (shows(key)) signature(input, effects, key, reach) else null }
+        lastInput = current
         if (dirty.isEmpty()) return surface.snapshot()
         val write = surface.beginWrite("layer property effects")
         try {
-            dirty.forEach { key ->
+            dirty.forEach { (key, signature) ->
                 val bounds = tileBounds(key)
-                val result = if (key in next) effectTile(input, effects, bounds, halo) else null
+                val result = if (signature != null) effectTile(input, effects, bounds, halo) else null
                 writeTile(write, key, bounds, result)
             }
             write.commit().close()
         } catch (failure: Throwable) {
             write.cancel()
+            lastInput = null
             throw failure
         }
-        signatures = next
+        signatures.apply(dirty)
         return surface.snapshot()
     }
 

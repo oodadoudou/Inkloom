@@ -278,7 +278,9 @@ internal class PixelAdjustmentProjectionCache(
     surfaceId: String,
 ) {
     private val output = PixelTileSurface(width, height, tileSize, surfaceId, pixelFormat = format)
-    private var signatures = emptyMap<PixelTileKey, List<Any?>>()
+    private class Inputs(val pixels: PixelTileSurfaceSnapshot, val settings: List<Any?>, val mask: MaskTileSurfaceSnapshot?, val coverage: PixelTileSurfaceSnapshot?)
+    private var last: Inputs? = null
+    private val signatures = TileSignatures<List<Any?>>()
 
     fun update(input: PixelTileSurfaceSnapshot, adjustment: LayerAdjustment, opacity: Float,
         mask: MaskTileSurfaceSnapshot?, blendMode: PixelBlendMode = PixelBlendMode.NORMAL,
@@ -289,21 +291,29 @@ internal class PixelAdjustmentProjectionCache(
             coverage.tileSize == tileSize && coverage.pixelFormat == format)) { "Clipping coverage is incompatible" }
         val amount = opacity.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 1f
         if (amount == 0f) return PixelLayerProjectionUpdate(input, 0, input.tileCount)
-        val kernel = PixelAdjustmentKernel(adjustment)
-        val next = input.tileKeys.associateWith { key -> listOf(
-            input.surfaceId, input.generationAt(key), adjustment.hashCode(), amount.toBits(), blendMode,
-            mask?.surfaceId, mask?.revision, mask?.defaultAlpha, mask?.let { maskGenerations(it, bounds(key)) },
-            coverage?.surfaceId, coverage?.generationAt(key),
-        ) }
-        val dirty = (signatures.keys + next.keys).filter { signatures[it] != next[it] }
+        val kernel by lazy(LazyThreadSafetyMode.NONE) { PixelAdjustmentKernel(adjustment) }
+        val settings = listOf(adjustment, amount, blendMode)
+        val candidates = last?.takeIf { it.settings == settings }?.let { previous ->
+            hashSetOf<PixelTileKey>().takeIf { changed ->
+                TileChanges.collect(previous.pixels, input, changed)
+                TileChanges.collect(previous.coverage, coverage, changed)
+                TileChanges.collect(previous.mask, mask, width, height, tileSize, changed)
+            }
+        }
+        val dirty = signatures.changes(candidates, input::tileKeys) { key ->
+            input.generationAt(key)?.let { generation -> listOf(input.surfaceId, generation, settings,
+                mask?.surfaceId, mask?.defaultAlpha, mask?.let { maskGenerations(it, bounds(key)) },
+                coverage?.surfaceId, coverage?.generationAt(key)) }
+        }
         if (dirty.isNotEmpty()) output.beginWrite("adjustment layer").use { write ->
-            dirty.forEach { key ->
+            dirty.keys.forEach { key ->
                 val area = bounds(key); val local = PixelRect(0, 0, area.width, area.height)
                 when (format) {
                     PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> write.editTile(key, local) { pixels, stride ->
                         pixels.fill(0)
                         val blended = FloatArray(4)
                         val changed = FloatArray(3)
+                        val apply = kernel
                         val clip = coverage?.let { surface -> surface.readRgba8Tile(key) { it } ?: IntArray(0) }
                         input.readRgba8Tile(key) { source ->
                             if (clip != null && clip.isEmpty()) { source.copyInto(pixels, 0, 0, minOf(source.size, pixels.size)); return@readRgba8Tile }
@@ -314,7 +324,7 @@ internal class PixelAdjustmentProjectionCache(
                                 val red = (color ushr 16 and 255) / 255f / alphaFloat
                                 val green = (color ushr 8 and 255) / 255f / alphaFloat
                                 val blue = (color and 255) / 255f / alphaFloat
-                                kernel.applyInto(red, green, blue, changed)
+                                apply.applyInto(red, green, blue, changed)
                                 val target = blendAdjusted(red, green, blue, changed, blendMode, blended)
                                 val weight = amount * maskWeight(mask, area.left + x, area.top + y) *
                                     (clip?.let { (it[index] ushr 24 and 255) / 255f } ?: 1f)
@@ -328,6 +338,7 @@ internal class PixelAdjustmentProjectionCache(
                         pixels.fill(0L)
                         val blended = FloatArray(4)
                         val changed = FloatArray(3)
+                        val apply = kernel
                         val clip = coverage?.let { surface -> surface.readF16Tile(key) { it } ?: LongArray(0) }
                         input.readF16Tile(key) { source ->
                             if (clip != null && clip.isEmpty()) { source.copyInto(pixels, 0, 0, minOf(source.size, pixels.size)); return@readF16Tile }
@@ -340,7 +351,7 @@ internal class PixelAdjustmentProjectionCache(
                                 val red = ExtendedSrgb.encode(PackedRgbaF16.premultipliedRed(color) / alpha)
                                 val green = ExtendedSrgb.encode(PackedRgbaF16.premultipliedGreen(color) / alpha)
                                 val blue = ExtendedSrgb.encode(PackedRgbaF16.premultipliedBlue(color) / alpha)
-                                kernel.applyInto(red, green, blue, changed, clampOutput = false)
+                                apply.applyInto(red, green, blue, changed, clampOutput = false)
                                 val target = blendAdjusted(red, green, blue, changed, blendMode, blended)
                                 fun channel(original: Float, adjusted: Float) =
                                     ExtendedSrgb.decode(original + (adjusted - original) * weight) * alpha
@@ -352,8 +363,9 @@ internal class PixelAdjustmentProjectionCache(
             }
             write.commit().close()
         }
-        signatures = next
-        return PixelLayerProjectionUpdate(output.snapshot(), dirty.size, next.keys.count { it !in dirty })
+        signatures.apply(dirty)
+        last = Inputs(input, settings, mask, coverage)
+        return PixelLayerProjectionUpdate(output.snapshot(), dirty.size, signatures.size - dirty.values.count { it != null })
     }
 
     private fun bounds(key: PixelTileKey) = PixelRect(key.column * tileSize, key.row * tileSize,

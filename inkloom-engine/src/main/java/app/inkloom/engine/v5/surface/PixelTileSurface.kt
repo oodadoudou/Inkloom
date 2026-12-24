@@ -192,6 +192,19 @@ class PixelTileSurfaceSnapshot constructor(
     /** The pixels object of the tile at [key], without reading pixels that have left memory. */
     fun tilePixelsAt(key: PixelTileKey): TilePixels? = tiles[key]?.tile
 
+    /**
+     * Adds to [into] the tiles whose generation differs between [before] and this, both views of one
+     * surface. It compares the tiles themselves: a preview of an open stroke keeps its surface's revision.
+     */
+    fun collectChangesSince(before: PixelTileSurfaceSnapshot, into: MutableSet<PixelTileKey>) {
+        if (before === this || before.tiles === tiles) return
+        tiles.forEach { (key, tile) ->
+            val old = before.tiles[key]
+            if (old !== tile && old?.id != tile.id) into += key
+        }
+        before.tiles.keys.forEach { key -> if (key !in tiles) into += key }
+    }
+
     val tileCount: Int get() = tiles.size
     val retainedByteSize: Long get() = tiles.size.toLong() * tileSize * tileSize * pixelFormat.bytesPerPixel
     val tileInfo: List<PixelTileInfo> get() = tiles.map { (key, tile) ->
@@ -363,6 +376,9 @@ class PixelTileSurface(
     @Volatile var reusedPreviewBytes: Long = Runtime.getRuntime().maxMemory() / REUSED_PREVIEW_HEAP_SHARE
     private var activeTransactionId: Long? = null
     private var revisionValue = 0L
+        set(value) { field = value; published = null }
+    /** The last [snapshot], dropped with every change of [generations]; its list of tiles is long on a big page. */
+    private var published: java.lang.ref.WeakReference<PixelTileSurfaceSnapshot>? = null
 
     val revision: Long get() = synchronized(monitor) { revisionValue }
     val tileCount: Int get() = synchronized(monitor) { generations.size }
@@ -384,8 +400,9 @@ class PixelTileSurface(
             ?: LinearRgba(0f, 0f, 0f, 0f)
     }
 
+    /** The published tiles now; the same object until they change, while something still holds it. */
     fun snapshot(): PixelTileSurfaceSnapshot = synchronized(monitor) {
-        PixelTileSurfaceSnapshot(
+        published?.get() ?: PixelTileSurfaceSnapshot(
             surfaceId = surfaceId,
             logicalWidth = logicalWidth,
             logicalHeight = logicalHeight,
@@ -393,7 +410,7 @@ class PixelTileSurface(
             pixelFormat = pixelFormat,
             revision = revisionValue,
             tiles = generations.toMap(),
-        )
+        ).also { published = java.lang.ref.WeakReference(it) }
     }
 
     /**
@@ -528,6 +545,7 @@ class PixelTileSurface(
             if (mine.tile === theirs.tile) { shared++; return@forEach }
             if (!mine.pixels.contentEquals(theirs.pixels)) return@forEach
             entry.setValue(PixelTileGeneration(generationIds.incrementAndGet(), theirs.tile, theirs.nonTransparentPixelCount))
+            published = null
             shared++
         }
         shared

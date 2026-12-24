@@ -96,6 +96,16 @@ class MaskTileSurfaceSnapshot constructor(
     /** Internal immutable generation lookup used by frame-time caches. */
     fun generationAt(key: PixelTileKey): Long? = tiles[key]?.id
 
+    /** Adds to [into] this mask's tiles whose generation differs from [before]'s, a view of the same surface. */
+    fun collectChangesSince(before: MaskTileSurfaceSnapshot, into: MutableSet<PixelTileKey>) {
+        if (before === this || before.tiles === tiles) return
+        tiles.forEach { (key, tile) ->
+            val old = before.tiles[key]
+            if (old !== tile && old?.id != tile.id) into += key
+        }
+        before.tiles.keys.forEach { key -> if (key !in tiles) into += key }
+    }
+
     val isEmpty: Boolean get() = defaultAlpha == 0 && tiles.isEmpty()
     val tileCount: Int get() = tiles.size
     /** Bytes of the tiles with their own alpha; shared uniform tiles hold none. */

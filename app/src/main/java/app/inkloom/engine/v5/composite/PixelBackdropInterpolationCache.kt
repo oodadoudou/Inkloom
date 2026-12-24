@@ -14,8 +14,9 @@ internal class PixelBackdropInterpolationCache(
     private val output = PixelTileSurface(width, height, tileSize, surfaceId, pixelFormat = format)
     private val zero8 = IntArray(tileSize * tileSize)
     private val zero16 = LongArray(tileSize * tileSize)
-    private var state: List<Any?>? = null
-    private var signatures = emptyMap<PixelTileKey, List<Any?>>()
+    private class Inputs(val before: PixelTileSurfaceSnapshot, val after: PixelTileSurfaceSnapshot, val opacity: Float, val mask: MaskTileSurfaceSnapshot?)
+    private var last: Inputs? = null
+    private val signatures = TileSignatures<List<Any?>>()
 
     fun update(before: PixelTileSurfaceSnapshot, after: PixelTileSurfaceSnapshot, opacity: Float,
         mask: MaskTileSurfaceSnapshot?): PixelLayerProjectionUpdate {
@@ -28,18 +29,21 @@ internal class PixelBackdropInterpolationCache(
             val result = if (opacity == 0f) before else after
             return PixelLayerProjectionUpdate(result, 0, result.tileCount)
         }
-        val nextState = listOf(before.surfaceId, before.revision, after.surfaceId, after.revision,
-            opacity.toBits(), mask?.surfaceId, mask?.revision, mask?.defaultAlpha,
-            mask?.logicalWidth, mask?.logicalHeight, mask?.tileSize)
-        if (state == nextState) return PixelLayerProjectionUpdate(output.snapshot(), 0, signatures.size)
-        val nextSignatures = (before.tileKeys + after.tileKeys).associateWith { key ->
-            listOf(before.surfaceId, before.generationAt(key), after.surfaceId, after.generationAt(key), opacity.toBits(),
+        val candidates = last?.takeIf { it.opacity == opacity }?.let { previous ->
+            hashSetOf<PixelTileKey>().takeIf { changed ->
+                TileChanges.collect(previous.before, before, changed)
+                TileChanges.collect(previous.after, after, changed)
+                TileChanges.collect(previous.mask, mask, width, height, tileSize, changed)
+            }
+        }
+        val dirty = signatures.changes(candidates, { before.tileKeys + after.tileKeys }) { key ->
+            if (before.generationAt(key) == null && after.generationAt(key) == null) null
+            else listOf(before.surfaceId, before.generationAt(key), after.surfaceId, after.generationAt(key), opacity.toBits(),
                 mask?.surfaceId, mask?.defaultAlpha, mask?.logicalWidth, mask?.logicalHeight, mask?.tileSize,
                 mask?.let { maskGenerations(it, bounds(key)) })
         }
-        val dirty = (signatures.keys + nextSignatures.keys).filter { signatures[it] != nextSignatures[it] }
         if (dirty.isNotEmpty()) output.beginWrite("through group contribution").use { write ->
-            for (key in dirty) {
+            for (key in dirty.keys) {
                 val area = bounds(key)
                 val local = PixelRect(0, 0, area.width, area.height)
                 fun weight(x: Int, y: Int): Float = opacity * (mask?.let {
@@ -77,8 +81,9 @@ internal class PixelBackdropInterpolationCache(
             }
             write.commit().close()
         }
-        signatures = nextSignatures; state = nextState
-        return PixelLayerProjectionUpdate(output.snapshot(), dirty.size, nextSignatures.keys.count { it !in dirty })
+        signatures.apply(dirty)
+        last = Inputs(before, after, opacity, mask)
+        return PixelLayerProjectionUpdate(output.snapshot(), dirty.size, signatures.size - dirty.values.count { it != null })
     }
 
     private fun read8(surface: PixelTileSurfaceSnapshot, key: PixelTileKey, block: (IntArray) -> Unit) {

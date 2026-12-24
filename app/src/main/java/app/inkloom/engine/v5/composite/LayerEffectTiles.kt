@@ -66,7 +66,7 @@ class LayerEffectTiles(private val budgetBytes: Long = DEFAULT_BUDGET_BYTES) {
     /** Changes whenever anything the tile [key] reads, its ring of neighbours included, changes. */
     fun neighbourhood(input: PixelLayerProjectionInput, effects: PixelLayerEffects, key: PixelTileKey): Long {
         val tileSize = input.pixels.tileSize
-        val reach = (effects.haloPx + tileSize - 1) / tileSize
+        val reach = effects.reach(tileSize)
         val delta = input.activeDelta
         var fingerprint = 17L
         for (row in key.row - reach..key.row + reach) for (column in key.column - reach..key.column + reach) {

@@ -49,10 +49,13 @@ internal class ActiveDeltaComposite {
     }
 
     companion object {
+        /** How many tiles away from a stroke's own its watercolor edge can change the picture. */
+        fun reach(edge: WatercolorEdge, tileSize: Int): Int = 1 + (edge.rangePixels + edge.blurPixels).toInt() / tileSize
+
         /** Fingerprint of the delta tiles around [key] that a watercolor edge can read. */
         fun neighbourhood(delta: PixelTileSurfaceSnapshot?, edge: WatercolorEdge?, key: PixelTileKey): Long? {
             if (delta == null || edge == null) return null
-            val reach = 1 + (edge.rangePixels + edge.blurPixels).toInt() / delta.tileSize
+            val reach = reach(edge, delta.tileSize)
             var fingerprint = 17L
             var near = false
             for (row in key.row - reach..key.row + reach) for (column in key.column - reach..key.column + reach) {

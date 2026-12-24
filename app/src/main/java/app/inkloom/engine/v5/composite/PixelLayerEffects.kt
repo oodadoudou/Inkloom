@@ -64,6 +64,9 @@ data class PixelLayerEffects(
     val haloPx: Int get() = maxOf(if (border == null) 0 else ceil(borderPx + EDGE_REACH + blurPx / 2f).toInt() + 1, grayRadius) +
         (lineParameters?.let(app.inkloom.engine.v5.tools.RasterLineExtraction::halo) ?: 0)
 
+    /** [haloPx] in tiles of [tileSize]. */
+    fun reach(tileSize: Int): Int = (haloPx + tileSize - 1) / tileSize
+
     /** Half the averaging window of [grayCellPx], in projection pixels. */
     val grayRadius: Int get() = if (grayCellPx.isFinite() && grayCellPx >= 2f) (grayCellPx / 2f).toInt().coerceAtMost(MAX_GRAY_RADIUS) else 0
 
