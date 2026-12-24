@@ -28,6 +28,7 @@ internal fun adjustmentName(kind: LayerAdjustmentKind, language: UiLanguage): St
     LayerAdjustmentKind.POSTERIZE -> language.text("Posterize", "色调分离")
     LayerAdjustmentKind.INVERT -> language.text("Invert", "反转")
     LayerAdjustmentKind.THRESHOLD -> language.text("Threshold", "二值化")
+    LayerAdjustmentKind.VIBRANCE -> language.text("Vibrance", "自然饱和度")
 }
 
 @Composable
@@ -76,6 +77,10 @@ internal fun AdjustmentParameters(value: LayerAdjustment, channel: Int, onChanne
                 parameter(language.text("Hue", "色相"), value.hueDegrees, -180f..180f) { update(value.copy(hueDegrees = it)) }
                 parameter(language.text("Saturation", "饱和度"), value.saturation, -1f..1f) { update(value.copy(saturation = it)) }
                 parameter(language.text("Luminosity", "明度"), value.luminosity, -1f..1f) { update(value.copy(luminosity = it)) }
+            }
+            LayerAdjustmentKind.VIBRANCE -> {
+                parameter(language.text("Vibrance", "自然饱和度"), value.vibrance, -1f..1f) { update(value.copy(vibrance = it)) }
+                parameter(language.text("Saturation", "饱和度"), value.saturation, -1f..1f) { update(value.copy(saturation = it)) }
             }
             LayerAdjustmentKind.POSTERIZE -> {
                 parameter(language.text("Levels per channel", "每通道级数"), value.posterizeLevels.toFloat(), 2f..20f) {

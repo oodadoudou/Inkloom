@@ -157,18 +157,21 @@ object ClipExportPlanner {
         val layer = plan.source
         // A flattened folder has every property in its pixels.
         if (plan.adjustment != null || !layer.canHavePropertyEffects() || (layer.role == LayerRole.FOLDER && !plan.folder)) return plan
-        val tone = layer.toneEffect?.takeIf(ClipLayerEffects::writable)
+        // The tone comes before the edge, so an edge .clip cannot place keeps the tone in the pixels with it.
+        if (!ClipLayerEffects.writable(layer.borderEffect)) return plan.copy(layerColor = null)
+        val tone = layer.toneEffect?.takeIf { ClipLayerEffects.writable(it) }
         val effects = if (layer.borderEffect != null || tone != null) ClipLayerEffects.encode(layer.borderEffect, tone, dpi, canvasPerPage) else null
         return plan.copy(effects = effects, effectTone = tone != null, layerColor = if (plan.folder) null else layer.colorReplacement)
     }
 
     /**
-     * A folder whose own properties .clip has no folder property for (Extract line, expression and
+     * A folder whose own properties .clip has no folder property for (Extract line, an edge not outside, expression and
      * reduced colour, texture, layer colour): written as one raster layer of what it shows. Frame
      * border folders stay folders.
      */
     private fun flattened(layer: InkLayer): Boolean = layer.role == LayerRole.FOLDER && layer.frame == null &&
-        (layer.lineExtract != null || layer.expressionColor != null || layer.decreaseColor != null || layer.textureOverlay != null || layer.colorReplacement != null)
+        (layer.lineExtract != null || layer.expressionColor != null || layer.decreaseColor != null || layer.textureOverlay != null || layer.colorReplacement != null ||
+            !ClipLayerEffects.writable(layer.borderEffect))
 
     private fun node(layer: InkLayer, nodes: (String?) -> List<ClipLayerPlan>): List<ClipLayerPlan> {
         val folder = layer.role == LayerRole.FOLDER && !flattened(layer)

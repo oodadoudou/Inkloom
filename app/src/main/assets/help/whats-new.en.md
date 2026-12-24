@@ -1,4 +1,20 @@
 # What's new
+## 1.8.0
+- On an infinite or large canvas, a second layer no longer slows the pen down: the layers are shown as directly as a single one.
+- Transform: the new Turn only the frame. With it on, the turn handle turns the box and leaves the picture; the sides and corners then scale along the box, so a slanted shape can be stretched along itself. Holding the ` key does the same for a moment.
+- Greyscale preview, in the View menu, shows the canvas in greys to judge light and dark; the drawing, picked colours and exports stay as they are. The Window menu also has a Greyscale window, which shows the page in greys beside the coloured canvas. Both can go by the lightness you see or by luminance.
+- The colour wheel has a third shape, even lightness: turning the hue leaves the lightness you see as it was. The shape button under the wheel switches. The colour sliders have a new set, LCH: lightness, chroma and hue.
+- Vibrance, a new adjustment layer and filter, raises muted colours most, and vivid ones and skin less, without clipping.
+- A layer's edge (Border effect, Edge) can lie outside, centred or inside; an inside edge does not make the shape larger.
+- Preferences, Tools has a new switch that lets the eraser work while transparent pixels are locked.
+- Turning the canvas with two fingers rests for a moment at even angles, then catches up with your fingers without a jump. The angle step, now also 22.5°, and the switch are in the Rotate tool.
+- With the Rotate, Zoom, Hand or Move layer tool picked, the tool settings show that tool's own settings instead of the brush's.
+- Edges and watercolor edges are smoother: slanted and round shapes no longer get steps, and translucent paint gets the same edge as opaque paint.
+- Watercolor edge can deepen the paint's own colour instead of blackening it, and the paper texture has a new pigment settling setting.
+- Gaussian blur, unsharp mask, glow and drop shadow spread exactly as far as asked; drop shadows of 1, 2 and 3 px no longer look the same.
+- Artistic steps only the brightness, so colours keep their hue, and it no longer draws a line round the page.
+- In a palette made from an image, small vivid areas get a swatch of their own.
+
 ## 1.7.1
 - Infinite canvas: a brush of the same size stays as thick after the canvas grows, instead of getting thicker each time; so do erasers, smudge, liquify and brush textures.
 

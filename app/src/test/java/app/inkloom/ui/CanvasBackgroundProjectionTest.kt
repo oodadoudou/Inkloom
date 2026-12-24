@@ -146,6 +146,45 @@ class CanvasBackgroundProjectionTest {
         return (value * alpha + 127) / 255
     }
 
+    /** A layer with something on every tile of a page far larger than the screen. */
+    private fun coveredLayer(side: Int) = PixelTileSurface(side, side).apply {
+        beginWrite("covered fixture").run {
+            for (y in 0 until side step tileSize) for (x in 0 until side step tileSize) setPixel(x, y, -0x1000000)
+            commit().close()
+        }
+    }
+
+    @Test fun aSecondLayerOnACanvasLargerThanTheScreenIsStillDrawnDirectly() {
+        val side = 2048
+        val view = InkCanvasView(RuntimeEnvironment.getApplication()).apply {
+            layout(0, 0, size, size)
+            activeLayerId = "a"
+            layerOrder = ids
+            tool = EditorTool.PEN
+        }
+        val painted = coveredLayer(side)
+        val pageBytes = painted.tileCount.toLong() * painted.tileSize * painted.tileSize * 4L
+        val metrics = view.resources.displayMetrics
+        val screenBytes = metrics.widthPixels.toLong() * metrics.heightPixels * 4L
+        assertTrue("the page is far larger than the screen", pageBytes > screenBytes * 8L)
+
+        // Room for two layers' worth of screen, but not for the page itself.
+        view.layerRoomForTest = screenBytes * 8L
+        view.setRasterLayerSurfaces(mapOf("a" to painted, "b" to PixelTileSurface(side, side)))
+        view.drawOnce()
+        assertFalse("an empty layer does not slow the canvas down", view.layersPutTogetherForTest)
+        view.setRasterLayerSurfaces(mapOf("a" to painted, "b" to coveredLayer(side)))
+        view.drawOnce()
+        assertFalse("nor does a second full one", view.layersPutTogetherForTest)
+        assertFalse(view.rasterCompositeLoading)
+        assertNull(view.projectionCacheForTest())
+
+        view.setRasterLayerSurfaces(mapOf("a" to painted, "b" to coveredLayer(side), "c" to coveredLayer(side)))
+        view.drawOnce()
+        assertTrue("more than there is room for is put together", view.layersPutTogetherForTest)
+        view.finishBuilding()
+    }
+
     @Test fun closingHalfwayThroughNormalLayersStopsTheWorkWithoutHoldingOnToIt() {
         val view = normalCanvas(seed = 21, room = 1L)
         view.drawOnce()

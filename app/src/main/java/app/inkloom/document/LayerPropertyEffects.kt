@@ -1,14 +1,19 @@
 package app.inkloom.document
 
+import app.inkloom.engine.v5.selection.SelectionStrokePlacement
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** Layer property "Border effect": a live outline or watercolour rim around drawn pixels. */
 @Serializable
 sealed interface LayerBorderEffect {
-    /** An outline [widthPx] page pixels wide outside the layer's pixels; [antiAlias] off gives a hard rim. */
+    /**
+     * An outline [widthPx] page pixels wide round the layer's pixels; [antiAlias] off gives a hard rim.
+     * [placement]: outside them, over their own rim, or half to each side.
+     */
     @Serializable @SerialName("edge")
-    data class Edge(val widthPx: Float = 4f, val colorArgb: Long = 0xFFFFFFFF, val antiAlias: Boolean = true) : LayerBorderEffect {
+    data class Edge(val widthPx: Float = 4f, val colorArgb: Long = 0xFFFFFFFF, val antiAlias: Boolean = true,
+                    val placement: SelectionStrokePlacement = SelectionStrokePlacement.OUTSIDE) : LayerBorderEffect {
         companion object {
             /** Edge when first switched on: 3 px, white, anti-aliased. */
             val STANDARD = Edge(widthPx = 3f, colorArgb = 0xFFFFFFFF, antiAlias = true)

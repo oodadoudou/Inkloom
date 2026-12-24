@@ -88,6 +88,7 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.SHOW_PLAYBACK_FPS -> InkloomIcons.Film
     CommandCatalog.SHOW_ON_SCREEN_AREA -> InkloomIcons.Square
     CommandCatalog.SHOW_TRANSPARENT_AREA -> InkloomIcons.Square
+    CommandCatalog.GREY_PREVIEW, CommandCatalog.GREY_BY_LUMINANCE -> InkloomIcons.Grey
     CommandCatalog.ON_SCREEN_AREA_SETTINGS -> InkloomIcons.Sliders
     CommandCatalog.CROP_MARKS -> InkloomIcons.Frame
     CommandCatalog.CROP_MARK_SETTINGS -> InkloomIcons.Book

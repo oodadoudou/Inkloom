@@ -69,12 +69,7 @@ internal fun SelectionStrokeDialog(
                 isError = width == null, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Stroke width" })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SelectionStrokePlacement.entries.forEach { option ->
-                    val label = when (option) {
-                        SelectionStrokePlacement.INSIDE -> tr("Inside", "内侧")
-                        SelectionStrokePlacement.CENTER -> tr("Center", "居中")
-                        SelectionStrokePlacement.OUTSIDE -> tr("Outside", "外侧")
-                    }
-                    StudioFilterChip(placement == option, { placement = option }, label = { Text(label) },
+                    StudioFilterChip(placement == option, { placement = option }, label = { Text(strokePlacementLabel(option, language)) },
                         modifier = Modifier.semantics { contentDescription = "Stroke ${option.name.lowercase()}" })
                 }
             }
@@ -90,4 +85,11 @@ internal fun SelectionStrokeDialog(
             enabled = width != null && opacity > 0f && color ushr 24 > 0) { Text(tr("Apply stroke", "应用描边")) } },
         dismissButton = { TextButton(onClick = { close(onDismiss) }) { Text(tr("Cancel stroke", "取消描边")) } },
     )
+}
+
+/** Inside, Center or Outside, for every outline that lies along a shape's edge. */
+internal fun strokePlacementLabel(placement: SelectionStrokePlacement, language: app.inkloom.settings.UiLanguage): String = when (placement) {
+    SelectionStrokePlacement.INSIDE -> language.text("Inside", "内侧")
+    SelectionStrokePlacement.CENTER -> language.text("Center", "居中")
+    SelectionStrokePlacement.OUTSIDE -> language.text("Outside", "外侧")
 }

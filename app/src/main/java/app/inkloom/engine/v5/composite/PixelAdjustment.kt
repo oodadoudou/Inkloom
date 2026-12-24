@@ -35,6 +35,9 @@ object PixelAdjustmentMath {
                     finite(adjustment.threshold).coerceIn(0f, 1f)) 1f else 0f
                 FloatArray(3) { gray }
             }
+            LayerAdjustmentKind.VIBRANCE -> FloatArray(3).also {
+                Vibrance.apply(input[0], input[1], input[2], finite(adjustment.vibrance).coerceIn(-1f, 1f), finite(adjustment.saturation).coerceIn(-1f, 1f), it)
+            }
         }
         for (index in output.indices) output[index] = finite(output[index]).coerceIn(0f, 1f)
         return output
@@ -240,6 +243,8 @@ internal class PixelAdjustmentKernel(private val value: LayerAdjustment) {
                     finite(value.threshold).coerceIn(0f, 1f)) 1f else 0f
                 output[0] = gray; output[1] = gray; output[2] = gray
             }
+            LayerAdjustmentKind.VIBRANCE -> Vibrance.apply(red, green, blue,
+                finite(value.vibrance).coerceIn(-1f, 1f), finite(value.saturation).coerceIn(-1f, 1f), output)
         }
         for (index in 0..2) output[index] = finite(output[index]).let { if (clampOutput) it.coerceIn(0f, 1f) else it }
     }

@@ -616,7 +616,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
     internal var onSelectionTransformChanged: (SelectionTransformUiState?) -> Unit = {}
     internal val selectionTransformUiState: SelectionTransformUiState?
-        get() = selectionCanvasTransform?.let { SelectionTransformUiState(it.pose, it.mode, it.snapping, it.magnetics, it.snapDistance, mixedSelectionDrafts.isNotEmpty(), rasterSelectionTransformSessions.size.coerceAtLeast(1), alignmentReference, it.pivotX, it.pivotY, it.pivotEditing, resolvedAlignmentReference(), it.original, transformKeepsOriginal) }
+        get() = selectionCanvasTransform?.let { SelectionTransformUiState(it.pose, it.mode, it.snapping, it.magnetics, it.snapDistance, mixedSelectionDrafts.isNotEmpty(), rasterSelectionTransformSessions.size.coerceAtLeast(1), alignmentReference, it.pivotX, it.pivotY, it.pivotEditing, resolvedAlignmentReference(), it.scaleOriginal, transformKeepsOriginal, it.frameOnly) }
 
     private var selectionTransformCenterX = 0f
     private var selectionTransformCenterY = 0f
@@ -1026,7 +1026,7 @@ class InkCanvasView(context: Context) : View(context) {
     var rotateNavigation: Boolean = false
     /** Zoom tool held (Ctrl+Space): a one-contact drag right or up zooms in about where it started. */
     var zoomNavigation: Boolean = false
-    private val steppedRotation = SteppedRotation(); private val viewToolGestures = ViewToolGestures()
+    private val steppedRotation = SteppedRotation(); private val rotationDetent = RotationDetent(); private val viewToolGestures = ViewToolGestures()
     var externalViewportGestures: Boolean = false
     var viewportScale: Float = 1f
         set(value) {
@@ -1175,6 +1175,14 @@ class InkCanvasView(context: Context) : View(context) {
         set(value) { if (field != value) { field = value; invalidateLayerComposition() } }
     var alphaLockedLayers: Set<String> = emptySet()
         set(value) { if (field != value) { field = value; invalidate() } }
+    /** Whether the eraser is kept off layer [layerId]: transparent pixels are locked and the preference does not let it through. */
+    private fun lockStopsEraser(layerId: String) = layerId in alphaLockedLayers && !ActiveCanvasPreferences.value.tool.eraseLockedTransparent
+
+    /** Why erasing the active layer is refused, in the user's words; null when its transparency lock does not stop it. */
+    private fun lockedEraserMessage(): String? = if (!lockStopsEraser(activeLayerId)) null else
+        if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE)
+            "此图层锁定了不透明度，橡皮不起作用。可取消锁定，或在首选项的「工具」里打开「锁定透明像素时橡皮仍然有效」"
+        else "This layer's transparency is locked. Unlock it, or let the eraser work on locked layers in Preferences > Tools."
     var alphaLockBaseContentIds: Map<String, Set<String>> = emptyMap()
         set(value) { if (field != value) { field = value; invalidate() } }
     var clippedLayers: Set<String> = emptySet()
@@ -1880,6 +1888,7 @@ class InkCanvasView(context: Context) : View(context) {
                 KeyEvent.KEYCODE_ENTER -> { finishSelectionTransform(true); return true }
                 KeyEvent.KEYCODE_ESCAPE -> { finishSelectionTransform(false); return true }
                 KeyEvent.KEYCODE_BACK -> { finishSelectionTransform(false); backKeyConsumed = true; return true }
+                KeyEvent.KEYCODE_GRAVE -> { selectionCanvasTransform?.frameKeyHeld = true; return true }
             }
         }
         if (gradientDraftOpen) when (keyCode) {
@@ -1916,6 +1925,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_GRAVE) selectionCanvasTransform?.let { it.frameKeyHeld = false; return true }
         if (keyCode == KeyEvent.KEYCODE_BACK && backKeyConsumed) {
             backKeyConsumed = false
             return true
@@ -2015,6 +2025,46 @@ class InkCanvasView(context: Context) : View(context) {
     private var colorPreview:app.inkloom.color.IccPreviewCache?=null
     private var colorBackgroundPreview:app.inkloom.color.IccPreviewCache?=null
     private var colorBackdropPixels:PixelTileSurfaceSnapshot?=null
+    /** View > Greyscale preview: the canvas shows greys; the drawing, its export and picked colours stay as they are. */
+    var greyPreview: app.inkloom.color.GreyMode? = null
+        set(value) { if (field != value) { closeGreyPreview(); field = value; invalidate() } }
+    private var greyDrawing: app.inkloom.color.GreyPreviewCache? = null
+    private var greyBackground: app.inkloom.color.GreyPreviewCache? = null
+    private fun closeGreyPreview() {
+        greyDrawing?.close(); greyDrawing = null
+        greyBackground?.close(); greyBackground = null
+    }
+    /** The screen shows the drawing's colours converted: as a profile prints them, in greys, or both. */
+    private val convertsColors: Boolean get() = colorPreview != null || greyPreview != null
+    private fun backdropPixels(): PixelTileSurfaceSnapshot? = colorBackdropPixels ?: backgroundBitmap?.takeIf { convertsColors && !it.isRecycled }?.let {
+        app.inkloom.engine.v5.android.PixelTileBitmapAdapter.import(it).snapshot() }.also { colorBackdropPixels = it }
+
+    /** [drawing] with the colours the screen shows, over the page's background when [withBackdrop]. */
+    private fun convertedDrawing(drawing: PixelTileSurfaceSnapshot, withBackdrop: Boolean): PixelTileSurfaceSnapshot {
+        val backdrop = if (withBackdrop) backdropPixels()?.let { pixels ->
+            val frame = backgroundFrame
+            app.inkloom.color.IccBackdrop(pixels, frame?.left ?: 0f, frame?.top ?: 0f, frame?.right ?: 1f, frame?.bottom ?: 1f)
+        } else null
+        val proofed = colorPreview?.update(drawing, backdrop) ?: drawing
+        val mode = greyPreview ?: return proofed
+        val cache = greyDrawing ?: app.inkloom.color.GreyPreviewCache(mode, rasterTileRenderer::releaseSurface).also { greyDrawing = it }
+        return cache.update(proofed, pagePaperColor.takeIf { withBackdrop }, backdrop.takeIf { colorPreview == null })
+    }
+
+    private fun convertedBackground(background: PixelTileSurfaceSnapshot): PixelTileSurfaceSnapshot {
+        val proofed = colorBackgroundPreview?.update(background) ?: background
+        val mode = greyPreview ?: return proofed
+        return (greyBackground ?: app.inkloom.color.GreyPreviewCache(mode, rasterTileRenderer::releaseSurface).also { greyBackground = it }).update(proofed)
+    }
+
+    private val greyLayerPaint by lazy { Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) }) } }
+    /** Draws [content], which does not go through [convertedDrawing], in near enough the same greys. */
+    private inline fun drawGreyed(canvas: Canvas, grey: Boolean, content: () -> Unit) {
+        if (!grey) return content()
+        val saved = canvas.saveLayer(null, greyLayerPaint)
+        try { content() } finally { canvas.restoreToCount(saved) }
+    }
+
     fun setColorManagement(settings:app.inkloom.color.PageColorManagement) {
         if(colorSettings==settings && (colorPreview!=null || (settings.assignedProfile==null && !settings.softProof)))return
         colorPreview?.close();colorPreview=null
@@ -2022,7 +2072,6 @@ class InkCanvasView(context: Context) : View(context) {
         if(settings.assignedProfile!=null || settings.softProof) {
             colorPreview=app.inkloom.color.IccPreviewCache(settings,rasterTileRenderer::releaseSurface)
             colorBackgroundPreview=app.inkloom.color.IccPreviewCache(settings,rasterTileRenderer::releaseSurface)
-            backgroundBitmap?.takeUnless { it.isRecycled }?.let { colorBackdropPixels=app.inkloom.engine.v5.android.PixelTileBitmapAdapter.import(it).snapshot() }
         }
         invalidate()
     }
@@ -2115,8 +2164,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (backgroundBitmap === bitmap && backgroundFrame == frame) return
         backgroundFrame = frame?.let(::RectF)
         backgroundBitmap = bitmap
-        colorBackdropPixels=if(colorPreview!=null) bitmap?.takeUnless { it.isRecycled }?.let {
-            app.inkloom.engine.v5.android.PixelTileBitmapAdapter.import(it).snapshot() } else null
+        colorBackdropPixels=null
         invalidate()
     }
 
@@ -2607,20 +2655,20 @@ class InkCanvasView(context: Context) : View(context) {
             backgroundBitmap?.let { bitmap ->
                 val destination = backgroundFrame?.let { RectF(it.left * width, it.top * height, it.right * width, it.bottom * height) }
                     ?: RectF(0f, 0f, width.toFloat(), height.toFloat())
-                val canonical=colorBackdropPixels
-                if(applyColorManagement && canonical!=null && colorBackgroundPreview!=null) rasterTileRenderer.draw(canvas,
-                    requireNotNull(colorBackgroundPreview).update(canonical),destination)
+                val canonical=if(applyColorManagement && convertsColors) backdropPixels() else null
+                if(canonical!=null) rasterTileRenderer.draw(canvas, convertedBackground(canonical),destination)
                 else canvas.drawBitmap(bitmap, null, destination, Paint(Paint.FILTER_BITMAP_FLAG))
             }
                 ?: pagePaperColor?.let { color ->
-                    paperFillPaint.color = color
+                    val grey = greyPreview.takeIf { applyColorManagement }
+                    paperFillPaint.color = grey?.let { app.inkloom.color.GreyScale(it).color(color) } ?: color
                     canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paperFillPaint)
-                    pagePaperPattern?.let { drawPaperPattern(canvas, it) }
+                    pagePaperPattern?.let { drawGreyed(canvas, grey != null) { drawPaperPattern(canvas, it) } }
                 }
                 // View > Transparent area: with the paper hidden, the canvas's transparent parts show the checkerboard.
                 ?: transparentChecker?.takeIf { includeInteractionOverlays }?.let { (light, dark) -> drawTransparentChecker(canvas, light, dark) }
         }
-        if (includeInteractionOverlays && colorPreview==null) drawSnapGrid(canvas)
+        if (includeInteractionOverlays && !convertsColors) drawSnapGrid(canvas)
         drawingLightTable = includeInteractionOverlays && referencedLayerIds == null && lightTableImages.isNotEmpty()
         drawTransforms = if (includeInteractionOverlays && referencedLayerIds == null) displayTransforms() else emptyMap()
         drawingMotion = includeInteractionOverlays && referencedLayerIds == null
@@ -2633,7 +2681,7 @@ class InkCanvasView(context: Context) : View(context) {
         drawingMotion = false
         if (includeInteractionOverlays && referencedLayerIds == null && lightTableToolOn) drawLightTableTool(canvas)
         if (includeInteractionOverlays && referencedLayerIds == null) drawKeyframeTool(canvas)
-        if (includeInteractionOverlays && colorPreview!=null) drawSnapGrid(canvas)
+        if (includeInteractionOverlays && convertsColors) drawSnapGrid(canvas)
         if (includeInteractionOverlays) drawLayerMaskOverlay(canvas)
         if (includeInteractionOverlays) selectionCanvasTransform?.let { draft ->
             val mapping = draft.pose.rasterMappingFrom(draft.original, transformOverlap)
@@ -2643,7 +2691,7 @@ class InkCanvasView(context: Context) : View(context) {
                     translateX = mapping.translateX + offset.first,
                     translateY = mapping.translateY + offset.second,
                 ) ?: mapping
-                mixed.draw(canvas, adjusted, width, height)
+                drawGreyed(canvas, greyPreview != null) { mixed.draw(canvas, adjusted, width, height) }
             }
         }
         if (!includeInteractionOverlays) return
@@ -2888,6 +2936,7 @@ class InkCanvasView(context: Context) : View(context) {
         endEyedropperContact()
         colorPreview?.close();colorPreview=null
         colorBackgroundPreview?.close();colorBackgroundPreview=null;colorBackdropPixels=null
+        closeGreyPreview()
         clearLiquifyReconstruction()
         selectionAnimation.cancel()
         finishSelectionColorFill(true)
@@ -3049,7 +3098,7 @@ class InkCanvasView(context: Context) : View(context) {
         applyColorManagement: Boolean,
         onion: Map<String, app.inkloom.document.OnionSkinCel> = emptyMap(),
     ): Boolean {
-        val preview=if(applyColorManagement) colorPreview else null
+        val converts=applyColorManagement && convertsColors
         val order = if (onion.isEmpty()) layerOrder else displayLayerOrder.ifEmpty { layerOrder }
         if (!includeElements) return false
         // Reference sampling must use the same adjustment/group/mask math as the canvas.
@@ -3063,20 +3112,20 @@ class InkCanvasView(context: Context) : View(context) {
         // Layer property effects are pixel work, like the compositor-only blend modes.
         val hasEffects = boundDocumentLayers?.any(app.inkloom.document.InkLayer::hasPropertyEffects) == true
         val customBlend = layerBlendModes.values.any { it.requiresPixelCompositor } || hasEffects
-        if (hasElements && !through && !hasAdjustments && !customBlend && preview==null && !reference) return false
+        if (hasElements && !through && !hasAdjustments && !customBlend && !converts && !reference) return false
         // A light table shows at its cel's place in the stack, and keyframed layers where their keys put them,
         // which the canvas path draws layer by layer.
-        if ((drawingLightTable || drawTransforms.isNotEmpty() || drawMaskTransforms.isNotEmpty()) && !through && !hasAdjustments && !customBlend && preview==null && !reference) return false
-        if (rasterLayerTileSurfaces.isEmpty() && (!hasElements || (!through && !hasAdjustments && !customBlend && preview==null && !reference))) return false
+        if ((drawingLightTable || drawTransforms.isNotEmpty() || drawMaskTransforms.isNotEmpty()) && !through && !hasAdjustments && !customBlend && !converts && !reference) return false
+        if (rasterLayerTileSurfaces.isEmpty() && (!hasElements || (!through && !hasAdjustments && !customBlend && !converts && !reference))) return false
         if (layerMasks.any { (layerId, mask) ->
                 layerId in rasterLayerTileSurfaces && mask.enabled && layerMaskSurfaces[layerId] == null
             }) return false
 
-        val contentIds = rasterLayerTileSurfaces.keys + if (through || hasAdjustments || customBlend || preview!=null || reference)
+        val contentIds = rasterLayerTileSurfaces.keys + if (through || hasAdjustments || customBlend || converts || reference)
             (layerElementBitmaps.keys + mixedElementOverrides.keys) else emptySet()
         val orderedIds = (order.filter(contentIds::contains) + contentIds.filterNot(order::contains)).distinct()
         if (orderedIds.isEmpty()) return false
-        val directSourceOverStack = !reference && preview==null && !hasElements && !hasAdjustments && !hasEffects && onion.isEmpty() && boundDocumentLayers?.none { it.role == app.inkloom.document.LayerRole.FOLDER } != false && orderedIds.all { layerId ->
+        val directSourceOverStack = !reference && !converts && !hasElements && !hasAdjustments && !hasEffects && onion.isEmpty() && boundDocumentLayers?.none { it.role == app.inkloom.document.LayerRole.FOLDER } != false && orderedIds.all { layerId ->
             (layerOpacities[layerId] ?: 1f) >= .999f &&
                 (layerBlendModes[layerId] ?: LayerBlendMode.NORMAL) == LayerBlendMode.NORMAL &&
                 layerColorReplacements[layerId] == null &&
@@ -3201,7 +3250,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (!reference && !cache.composed && cache !== projectionWarmupFailed) {
             if (projectionWarmup?.cache !== cache) startProjectionWarmup(cache, projectionNodes, geometry)
             projectionWarmup?.let { warmup ->
-                rasterTileRenderer.draw(canvas, cache.snapshot, RectF(0f, 0f, width.toFloat(), height.toFloat()))
+                rasterTileRenderer.draw(canvas, if(converts) convertedDrawing(cache.snapshot, includeBackdrop) else cache.snapshot, RectF(0f, 0f, width.toFloat(), height.toFloat()))
                 drawProjectionProgress(canvas, warmup)
                 lastRasterProjectionRecomposedTileCount = 0
                 v5RasterProjectionDrawCount++
@@ -3216,10 +3265,7 @@ class InkCanvasView(context: Context) : View(context) {
             .takeIf { it.isNotEmpty() }?.let { LightTableOverlay.draw(canvas, it, width, height, pageModelWidth) }
         try { rasterTileRenderer.draw(
             canvas,
-            preview?.update(update.snapshot,if(includeBackdrop) colorBackdropPixels?.let { pixels ->
-                val frame=backgroundFrame
-                app.inkloom.color.IccBackdrop(pixels,frame?.left ?: 0f,frame?.top ?: 0f,frame?.right ?: 1f,frame?.bottom ?: 1f)
-            } else null) ?: update.snapshot,
+            if(converts) convertedDrawing(update.snapshot, includeBackdrop) else update.snapshot,
             RectF(0f, 0f, width.toFloat(), height.toFloat()),
         ) } finally {
             if (reference) rasterTileRenderer.releaseSurface(update.snapshot.surfaceId)
@@ -3249,21 +3295,26 @@ class InkCanvasView(context: Context) : View(context) {
     private var layersPutTogether = false
 
     /**
-     * Layers drawn one by one keep all their tiles as bitmaps from frame to frame. When they do not
-     * fit, every frame would turn tiles into bitmaps again, seconds of work for many page-wide
-     * layers; such a page is put together into one picture instead, away from the screen like any
-     * new projection. It stays that way until its layers need half the room, so painting near the
-     * limit does not switch back and forth.
+     * Layers drawn one by one keep the tiles the screen shows as bitmaps, for every layer. When many
+     * layers need more of them than memory and the graphics processor hold, the page is put together
+     * into one picture instead, away from the screen like any new projection. What counts is the most
+     * a frame can take at any zoom, not how large the page is: neither a zoom nor a second layer on a
+     * big canvas may slow the pen down. It stays put together until its layers need half the room and
+     * never changes under a pen that is down.
      */
     private fun layersFitOneByOne(layerIds: List<String>): Boolean {
         // One layer is the picture already: a copy of it would only take the memory twice.
         if (layerIds.size == 1) { layersPutTogether = false; return true }
+        if (hasActivePaintContact()) return !layersPutTogether
+        val screenPixels = resources.displayMetrics.let { it.widthPixels.toLong() * it.heightPixels }
         val bytes = layerIds.sumOf { id ->
             rasterLayerTileSurfaces[id]?.let { surface ->
-                surface.tileCount.toLong() * surface.tileSize * surface.tileSize * surface.pixelFormat.bytesPerPixel
+                rasterTileRenderer.largestFrameBytes(surface.tileCount.toLong() * surface.tileSize * surface.tileSize * surface.pixelFormat.bytesPerPixel,
+                    surface.pixelFormat, screenPixels)
             } ?: 0L
         }
-        val room = layerRoomForTest ?: rasterTileRenderer.cacheCapacityBytes
+        // What is on the screen is kept past the renderer's own limit, up to what two full layers can need.
+        val room = layerRoomForTest ?: (rasterTileRenderer.cacheCapacityBytes * 2L)
         layersPutTogether = if (layersPutTogether) bytes > room / 2 else bytes > room
         return !layersPutTogether
     }
@@ -3903,6 +3954,7 @@ class InkCanvasView(context: Context) : View(context) {
                     if (twoFingerRotationEnabled && event.pointerCount == 2) {
                         twoPointerRotationGesture.begin(event.getX(0), event.getY(0), event.getX(1), event.getY(1))
                     } else twoPointerRotationGesture.reset()
+                    rotationDetent.reset()
                 }
                 MotionEvent.ACTION_POINTER_UP -> {
                     fingerGestures.pointerUp(event.pointerCount, event.eventTime, event.localSpan(), navigationGestureRotation)
@@ -3935,8 +3987,9 @@ class InkCanvasView(context: Context) : View(context) {
                     }
                     rotationDelta?.let { delta ->
                         navigationGestureRotation += kotlin.math.abs(delta)
+                        val turn = viewToolGestures.detentStep()?.let { rotationDetent.turn(viewportRotationDegrees, delta, it) } ?: delta
                         // Turn about the fingers, so the page under them stays under them.
-                        onViewportRotateAround?.invoke(delta, navigationX, navigationY) ?: onViewportRotate(delta)
+                        if (turn != 0f) onViewportRotateAround?.invoke(turn, navigationX, navigationY) ?: onViewportRotate(turn)
                     }
                     val transforming = kotlin.math.abs(span - navigationGestureStartSpan) > navigationTouchSlop || navigationGestureRotation > 2f
                     if (event.pointerCount == 3) threeFingerTapRedoGesture.move(focus.first, focus.second, transforming)
@@ -9060,6 +9113,7 @@ class InkCanvasView(context: Context) : View(context) {
         val configuration = if (unsupported == null) v5PaintConfiguration(tool, colorOverride = lineColor) else null
         if (configuration == null) {
             figureTool.reset()
+            if (tool == EditorTool.ERASER) lockedEraserMessage()?.let { onPaintCapabilityRejected(it); return null }
             onPaintCapabilityRejected("UNSUPPORTED_WITH_EXPLICIT_REASON: " + (unsupported?.reasons?.joinToString(",") { it.name }
                 ?: if (compiledBrushProgramV5 == null) "COMPILED_BRUSH_PROGRAM_REQUIRED (Paint Engine V5)" else "RUNTIME_RESOURCE_OR_LAYER_CONFIGURATION"))
             return null
@@ -9705,7 +9759,7 @@ class InkCanvasView(context: Context) : View(context) {
                                 requestedTool: EditorTool?, requestedDiameter: Float?): V5PaintConfiguration {
         if (program.output != BrushOutputV5.ERASE || program.preset.erase?.allLayers != true) return configuration
         val others = layerOrder.ifEmpty { rasterLayerTileSurfaces.keys.toList() }.distinct().filter { id ->
-            id != activeLayerId && layerContentRejection(id) == null && id !in alphaLockedLayers
+            id != activeLayerId && layerContentRejection(id) == null && !lockStopsEraser(id)
         }.mapNotNull { id ->
             val target = rasterTileSurfaceFor(id)?.takeIf { it.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 }
             target?.let { v5UnshapedPaintConfiguration(requestedTool, requestedDiameter, null, it) }
@@ -9744,11 +9798,11 @@ class InkCanvasView(context: Context) : View(context) {
         if (surface.pixelFormat != PixelTileFormat.PREMULTIPLIED_SRGB_8888) return null
         // Opacity, blend, clipping and layer masks are projection properties. They must never
         // disable edits to the layer's own pixel surface. Paint on an alpha-locked layer publishes
-        // with SOURCE_ATOP below; erasing is rejected because it cannot preserve destination alpha.
+        // with SOURCE_ATOP below; erasing cannot preserve destination alpha, so it is rejected unless preferences allow it.
         // The transparent drawing colour erases with the paint tool's own shape.
         val transparentInk = !maskCoverage && active != EditorTool.ERASER && app.inkloom.color.TransparentInk.isTransparent(inkColor)
         if ((if (maskCoverage) maskTargetRejection(activeLayerId) else layerContentRejection(allowVector = true)) != null ||
-            (!maskCoverage && activeLayerId in alphaLockedLayers && (active == EditorTool.ERASER || transparentInk))
+            (!maskCoverage && lockStopsEraser(activeLayerId) && (active == EditorTool.ERASER || transparentInk))
         ) return null
         val diameter = requestedDiameter ?: if (active == EditorTool.ERASER) gestureEraserSize else gestureBrushSize
         val diameterPixels = (diameter.coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / brushUnits * surface.logicalWidth)
@@ -9788,7 +9842,8 @@ class InkCanvasView(context: Context) : View(context) {
                 val erase = !maskCoverage && program.output == BrushOutputV5.ERASE
                 // An eraser-type brush in the pen erases too, so it is rejected on an alpha-locked layer like the eraser.
                 val blend = app.inkloom.document.LayerSwitches.strokeBlend(erase,
-                    alphaLocked = !maskCoverage && activeLayerId in alphaLockedLayers) ?: return null
+                    alphaLocked = !maskCoverage && !transparentInk && activeLayerId in alphaLockedLayers,
+                    eraseLocked = !lockStopsEraser(activeLayerId)) ?: return null
                 val paint = brushPaintOps.build(app.inkloom.engine.v5.tools.BrushPaintRequest(program, surface, diameterPixels, inkColor,
                     inkOpacity, if (maskCoverage) inkColor else secondaryInkColor, blend, selection, sampleTransforms, antiAlias = brushAntiAliasMode, clip = antiOverflow,
                     pageWidth = surface.logicalWidth * REFERENCE_WIDTH / brushUnits)) ?: return null
@@ -9853,8 +9908,10 @@ class InkCanvasView(context: Context) : View(context) {
         val configuration = v5PaintConfiguration(strokeStart = normalizedX to normalizedY)
         if (surface == null || configuration == null) {
             v5RejectedContact = true
+            val erasing = activeTool == EditorTool.ERASER || app.inkloom.color.TransparentInk.isTransparent(inkColor)
             onPaintCapabilityRejected(
-                if (surface == null) "UNSUPPORTED_WITH_EXPLICIT_REASON: RASTER_LAYER_SURFACE_REQUIRED"
+                lockedEraserMessage()?.takeIf { erasing && surface != null }
+                    ?: if (surface == null) "UNSUPPORTED_WITH_EXPLICIT_REASON: RASTER_LAYER_SURFACE_REQUIRED"
                 else if (compiledBrushProgramV5 == null) {
                     "UNSUPPORTED_WITH_EXPLICIT_REASON: COMPILED_BRUSH_PROGRAM_REQUIRED (Paint Engine V5)"
                 }
@@ -10978,8 +11035,8 @@ class InkCanvasView(context: Context) : View(context) {
             onPaintCapabilityRejected("Select an unlocked paint layer before erasing")
             return false
         }
-        if (layerId in alphaLockedLayers) {
-            onPaintCapabilityRejected("Transparency is locked on this layer")
+        if (lockStopsEraser(layerId)) {
+            onPaintCapabilityRejected(lockedEraserMessage() ?: "Transparency is locked on this layer")
             return false
         }
         awaitRasterIdle()
@@ -11249,7 +11306,7 @@ class InkCanvasView(context: Context) : View(context) {
             return true
         }
         if (transparentInk && layerId in alphaLockedLayers) {
-            onPaintCapabilityRejected("Transparency is locked on this layer")
+            onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE) "请先关闭锁定透明度" else "Unlock transparency first")
             return true
         }
         awaitRasterIdle()
@@ -11575,6 +11632,12 @@ class InkCanvasView(context: Context) : View(context) {
         selectionCanvasTransform?.changeMode(mode, ActiveCanvasPreferences.value.transform.divisions)
         onSelectionTransformChanged(selectionTransformUiState)
         invalidate()
+    }
+
+    /** Turn only the frame: the box turns round the picture instead of with it. */
+    internal fun setSelectionTransformFrameOnly(only: Boolean) {
+        selectionCanvasTransform?.frameOnly = only
+        onSelectionTransformChanged(selectionTransformUiState)
     }
 
     internal fun setSelectionTransformGeometry(x: Float, y: Float, width: Float, height: Float, angle: Float) {

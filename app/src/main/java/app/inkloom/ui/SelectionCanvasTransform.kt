@@ -11,7 +11,7 @@ import kotlin.math.*
 internal enum class SelectionAlignmentReference { CANVAS, ACTIVE_LAYER, SELECTION, GUIDES, AUTO }
 
 internal data class SelectionTransformUiState(val pose: SelectionTransformPose, val mode: SelectionTransformMode, val snapping: Boolean = false, val magnetics: Boolean = false, val snapDistance: Float = 12f, val mixed: Boolean = false, val layerCount: Int = 1, val alignmentReference: SelectionAlignmentReference = SelectionAlignmentReference.CANVAS, val pivotX: Float = pose.centerX, val pivotY: Float = pose.centerY, val pivotEditing: Boolean = false, val resolvedAlignmentReference: SelectionAlignmentReference = alignmentReference,
-    val original: SelectionTransformPose = pose, val keepOriginal: Boolean = false)
+    val original: SelectionTransformPose = pose, val keepOriginal: Boolean = false, val frameOnly: Boolean = false)
 
 /** Geometry owns the draft; its callback always samples the original raster and selection. */
 internal class SelectionCanvasTransform(
@@ -29,6 +29,15 @@ internal class SelectionCanvasTransform(
     /** Handle radius in dp (Preferences > Tool > Handle size). */
     var handleDp = 6f
     var pivotEditing = false
+    /** Turning turns the box alone: the picture stays, and scaling then follows the box's sides. */
+    var frameOnly = false
+    /** [frameOnly] while its key is held. */
+    var frameKeyHeld = false
+    private var frameTurn = false
+    /** The size 100 % stands for along the box's sides; a turned box has its own. */
+    var fullSize = original.width to original.height
+        private set
+    private var startFullSize = fullSize
     var snapping = false
     var magnetics = false
     var snapDistance = 12f
@@ -64,7 +73,11 @@ internal class SelectionCanvasTransform(
         pose = next
         changed(next)
     }
-    fun reset() { pivotX = original.centerX; pivotY = original.centerY; replace(original); pivotChanged() }
+    /** What the scale fields measure against. */
+    val scaleOriginal: SelectionTransformPose get() = original.copy(width = fullSize.first, height = fullSize.second)
+    /** Whether ([x], [y]) in raster pixels lies inside what is shown round the picture. */
+    fun covers(x: Float, y: Float) = if (mode.cornerHandles || mode.meshHandles) pose.contains(x, y) else pose.frameContains(x, y)
+    fun reset() { fullSize = original.width to original.height; pivotX = original.centerX; pivotY = original.centerY; replace(original); pivotChanged() }
     /** Rotate 90°: a quarter turn about the box's centre; the reference point turns with the box. */
     fun rotate90(clockwise: Boolean) {
         val next = pose.rotated90(clockwise)
@@ -103,7 +116,7 @@ internal class SelectionCanvasTransform(
     }
     /** Typed scale ratio (percent of the original) and angle, about the reference point. */
     fun setScale(widthPercent: Float, heightPercent: Float, angle: Float) {
-        val next = pose.scaledAbout(pivotX, pivotY, original.width * widthPercent / 100f, original.height * heightPercent / 100f, angle) ?: return
+        val next = pose.scaledAbout(pivotX, pivotY, fullSize.first * widthPercent / 100f, fullSize.second * heightPercent / 100f, angle) ?: return
         replace(next)
     }
     fun setMeshDensity(columns: Int, rows: Int) = replace(pose.withMeshDensity(columns, rows))
@@ -159,14 +172,14 @@ internal class SelectionCanvasTransform(
         replace(pose.withPose(pose.copy(centerX=pose.centerX+dx, centerY=pose.centerY+dy)))
     }
     fun cancelGesture() {
-        if (dragging) { dragging = false; pivotX = startPivotX; pivotY = startPivotY; replace(start); pivotChanged() }
+        if (dragging) { dragging = false; fullSize = startFullSize; pivotX = startPivotX; pivotY = startPivotY; replace(start); pivotChanged() }
     }
 
     /** Takes over a drag that began at ([fromX], [fromY]) and is now at ([x], [y]), in view units, as a move of the box. */
     fun beginMove(fromX: Float, fromY: Float, x: Float, y: Float, w: Int, h: Int) {
         val scaleX = rasterWidth / w.coerceAtLeast(1).toFloat(); val scaleY = rasterHeight / h.coerceAtLeast(1).toFloat()
         start = pose; startX = fromX * scaleX; startY = fromY * scaleY; dragging = true; navigating = false
-        startPivotX = pivotX; startPivotY = pivotY
+        startPivotX = pivotX; startPivotY = pivotY; startFullSize = fullSize; frameTurn = false
         pivotDragging = false; meshNode = -1; outsideTurn = false; outsideIdle = false
         node = SelectionTransformNode.MOVE
         nudge((x - fromX) * scaleX, (y - fromY) * scaleY)
@@ -183,7 +196,7 @@ internal class SelectionCanvasTransform(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 start = pose; startX = px; startY = py; dragging = true
-                startPivotX = pivotX; startPivotY = pivotY
+                startPivotX = pivotX; startPivotY = pivotY; startFullSize = fullSize
                 val radius = min(24f * density / zoom.coerceAtLeast(.1f),
                     min(pose.width * w / rasterWidth, pose.height * h / rasterHeight) * .3f).coerceAtLeast(6f * density / zoom.coerceAtLeast(.1f))
                 pivotDragging = pivotEditing && hypot(pivotX * w / rasterWidth - x, pivotY * h / rasterHeight - y) <= radius
@@ -194,10 +207,13 @@ internal class SelectionCanvasTransform(
                 node = handles(w, h, zoom).minByOrNull { hypot(it.second.first - x, it.second.second - y) }
                     ?.takeIf { hypot(it.second.first - x, it.second.second - y) <= radius }?.first ?: SelectionTransformNode.MOVE
                 // Outside the box: Free transform and Rotate turn it, Scale leaves it be.
-                val beyond = node == SelectionTransformNode.MOVE && !pivotDragging && !pose.contains(px, py)
+                val beyond = node == SelectionTransformNode.MOVE && !pivotDragging && !covers(px, py)
                 outsideTurn = beyond && (mode == SelectionTransformMode.FREEFORM || mode == SelectionTransformMode.UNIFORM || mode == SelectionTransformMode.ROTATE)
                 outsideIdle = beyond && mode == SelectionTransformMode.SCALE
+                val turnsFrame = (frameOnly || frameKeyHeld) && !mode.cornerHandles && !mode.meshHandles && !pivotDragging
+                if (turnsFrame && outsideIdle) { outsideIdle = false; outsideTurn = true }
                 if (outsideTurn) node = SelectionTransformNode.ROTATE
+                frameTurn = turnsFrame && (node == SelectionTransformNode.ROTATE || (mode == SelectionTransformMode.ROTATE && node != SelectionTransformNode.MOVE))
             }
             MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> if (dragging) {
                 val dx=px-startX; val dy=py-startY
@@ -213,6 +229,12 @@ internal class SelectionCanvasTransform(
                 if(tap && outside && !mode.meshHandles && (node==SelectionTransformNode.MOVE || outsideTurn)) {
                     val vx=startX-start.centerX; val vy=startY-start.centerY
                     replace(start); if(abs(vx/start.width)>abs(vy/start.height)) nudge(sign(vx),0f) else nudge(0f,sign(vy))
+                } else if (frameTurn) {
+                    val delta = atan2(py - start.centerY, px - start.centerX) - atan2(startY - start.centerY, startX - start.centerX)
+                    val next = start.withFrameAngle(start.angle + Math.toDegrees(delta.toDouble()).toFloat())
+                    // The picture was not scaled: the fields go on showing the scale they showed.
+                    fullSize = next.width * startFullSize.first / start.width to next.height * startFullSize.second / start.height
+                    replace(next)
                 } else if (outsideIdle) {
                     // Scale: dragging around the box does nothing.
                 } else if ((mode == SelectionTransformMode.WARP || mode == SelectionTransformMode.LATTICE) && meshNode >= 0) {

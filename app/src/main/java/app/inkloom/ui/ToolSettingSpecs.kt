@@ -92,6 +92,8 @@ internal fun toolSettings(tool: EditorTool, input: ToolSettingsInput): List<Tool
     else if (ViewToolSelection.current == app.inkloom.settings.ViewToolKind.MOVE_LAYER) moveLayerSettings(input)
     else if (ViewToolSelection.current == app.inkloom.settings.ViewToolKind.ZOOM) zoomToolSettings(input)
     else if (ViewToolSelection.current == app.inkloom.settings.ViewToolKind.ROTATE) rotateToolSettings(input)
+    // The Hand has nothing to set; the drawing tool under it keeps its settings to itself.
+    else if (ViewToolSelection.current == app.inkloom.settings.ViewToolKind.HAND) emptyList()
     else if (input.layerPick) selectLayerSettings(input)
     else toolOwnSettings(tool, input) + rulerSnapSetting(tool, input)
 

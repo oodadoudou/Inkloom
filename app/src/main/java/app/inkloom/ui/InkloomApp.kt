@@ -3610,7 +3610,7 @@ private fun EditorScreen(
                 EditorPanel.LAYERS -> panelState.show(EditorPanel.LAYERS, false)
                 EditorPanel.BRUSHES -> setBrushPanelOpen(false)
                 EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS, EditorPanel.BRUSH_DETAIL, EditorPanel.HISTORY, EditorPanel.ALIGN,
-                EditorPanel.TIMELINE, EditorPanel.ANIMATION_CELS, EditorPanel.AUTO_ACTIONS, EditorPanel.BRUSH_SIZE, EditorPanel.COMMAND_BAR, EditorPanel.VIEW_BAR, EditorPanel.TOOLBOX -> Unit
+                EditorPanel.TIMELINE, EditorPanel.ANIMATION_CELS, EditorPanel.AUTO_ACTIONS, EditorPanel.BRUSH_SIZE, EditorPanel.COMMAND_BAR, EditorPanel.VIEW_BAR, EditorPanel.TOOLBOX, EditorPanel.GREY_VIEW -> Unit
                 else -> if (panelState.layout.open.none { it.ordinal >= EditorPanel.WHEEL.ordinal }) {
                     colorPreview.clear()
                     canvasView?.inkColor = drawingInk; canvasView?.secondaryInkColor = backgroundColor
@@ -3663,11 +3663,13 @@ private fun EditorScreen(
                 onFlip = { canvasView?.flipSelection(it) },
                 onRotate90 = { canvasView?.rotateSelectionTransform90(it) },
                 meshDivisions = state.pose.mesh?.let { state.pose.meshColumns - 1 },
-                onMeshDivisions = { if (state.pose.mesh != null) canvasView?.setSelectionMeshDensity(it + 1, it + 1) }) },
+                onMeshDivisions = { if (state.pose.mesh != null) canvasView?.setSelectionMeshDensity(it + 1, it + 1) },
+                frameOnly = state.frameOnly, onFrameOnly = { canvasView?.setSelectionTransformFrameOnly(it) }) },
             idleTransform = TransformSettingsInput(null,
                 onMode = { mode -> canvasView?.let { if (it.enterFreeTransform()) it.setSelectionTransformMode(mode) } }, onFinish = {},
                 onFlip = { horizontal -> canvasView?.let { if (it.enterFreeTransform()) it.flipSelection(horizontal) } },
-                onRotate90 = { clockwise -> canvasView?.let { if (it.enterFreeTransform()) it.rotateSelectionTransform90(clockwise) } }, open = false),
+                onRotate90 = { clockwise -> canvasView?.let { if (it.enterFreeTransform()) it.rotateSelectionTransform90(clockwise) } }, open = false,
+                onFrameOnly = { only -> canvasView?.let { if (it.enterFreeTransform()) it.setSelectionTransformFrameOnly(only) } }),
             selectionContourOpen = selectionContourOpen,
             onSelectionContour = { close -> if (close) canvasView?.commitSelectionContour() else canvasView?.cancelSelectionContour() },
         )
@@ -3718,7 +3720,10 @@ private fun EditorScreen(
             // An open transform takes the tool's place: its panel, not the brush's settings.
             val transforming = selectionTransformState != null
             val tool = if (transforming) EditorTool.SELECT else tool
+            // A view tool picked over the drawing tool shows its own settings, not the brush's under it.
+            val viewTool = ViewToolSelection.current.takeUnless { transforming }
             WorkspaceToolPropertiesPanel(
+                viewTool = viewTool,
                 brushDynamics = rememberActiveBrushDynamics(activeBrush,
                     modifiedName = { settings.language.text("${it.name} - Modified", "${it.name} - 修改") },
                     onLive = ::previewBrushDynamics, onCommit = ::saveBrushDynamics,
@@ -3729,8 +3734,8 @@ private fun EditorScreen(
                 toolSettings = toolSettings(tool, toolSettingsInput()),
                 title = if (transforming) tr("Transform", "变换")
                     else currentSubtoolLabel(tool, settings, subtoolActions()).takeIf { tool != EditorTool.PEN && tool != EditorTool.ERASER },
-                subtools = if (!switchesSubtools || transforming) emptyList() else viewToolSubtools(ViewToolSelection.current, settings, onSettingsChange)
-                    ?: panelSubtools(tool, settings, toolSubtools(tool, settings, onSettingsChange, subtoolActions())),
+                subtools = if (!switchesSubtools || transforming) emptyList() else if (viewTool != null) viewToolSubtools(viewTool, settings, onSettingsChange).orEmpty()
+                    else panelSubtools(tool, settings, toolSubtools(tool, settings, onSettingsChange, subtoolActions())),
                 vectorLayer = selectedPage.layers.any { it.id == activeLayerId && it.vector != null },
                 brushSettings = activeBrush?.takeIf { !transforming }?.takeIf { (tool in setOf(EditorTool.PEN, EditorTool.ERASER) && it.toolBinding.role in setOf(app.inkloom.model.BrushToolRole.PAINT, app.inkloom.model.BrushToolRole.ERASE)) ||
                     BrushPanelTools.ownsPanel(tool, it.toolBinding.role) }?.let { brush -> { popup ->
@@ -4887,6 +4892,7 @@ private fun EditorScreen(
                         onReset = { canvasView?.resetSelectionTransform() },
                         onSnapping = { snap, magnetic, distance -> canvasView?.configureSelectionSnapping(snap, magnetic, distance) },
                         onKeepOriginal = { canvasView?.setSelectionTransformKeepOriginal(it) },
+                        onFrameOnly = { canvasView?.setSelectionTransformFrameOnly(it) },
                         onFinish = { canvasView?.finishSelectionTransform(apply = it) },
                         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 54.dp).zIndex(4f),
                         alignToTextPixels = settings.alignToTextPixels, alignToVectorPaths = settings.alignToVectorPaths,
@@ -5302,6 +5308,7 @@ private fun EditorScreen(
                     }, assets, settings.language, ::applyViewport, ::fitPage, ::actualSize,
                         wrapPreview = selectedPage.pixelArt && settings.pixelWrap, onToggleFlip = { viewFlippedVertically = !viewFlippedVertically }) { viewMirrored = !viewMirrored }
                     EditorPanel.SUBVIEW -> SubViewPanel(settings.language, ::changeBrushColor)
+                    EditorPanel.GREY_VIEW -> GreyViewPanel(selectedPage, assets, settings, onSettingsChange)
                     EditorPanel.VIEW_BAR -> ViewBarPanel(ViewBarHost(
                         onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() },
                         onDeselect = { if (canvasView?.clearSelection() == true) selectionFeather = 0f },

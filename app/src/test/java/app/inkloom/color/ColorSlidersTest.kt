@@ -18,6 +18,14 @@ class ColorSlidersTest {
         }
     }
 
+    @Test fun turningTheLchHueKeepsTheLightness() {
+        val values = ColorSliders.values(ColorSliderMode.LCH, 0xFF9A6B5A.toInt())
+        for (hue in 0..350 step 10) {
+            val turned = ColorSliders.color(ColorSliderMode.LCH, ColorSliders.with(ColorSliderMode.LCH, values, 2, hue.toFloat()))
+            assertEquals("hue $hue", values[0], ColorSpaces.toOkLch(turned).lightness * 100f, .6f)
+        }
+    }
+
     @Test fun moveOneSliderChangesOnlyItsChannel() {
         val values = ColorSliders.values(ColorSliderMode.RGB, blue)
         val moved = ColorSliders.color(ColorSliderMode.RGB, ColorSliders.with(ColorSliderMode.RGB, values, 0, 300f))

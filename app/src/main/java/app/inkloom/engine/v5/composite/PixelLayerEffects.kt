@@ -8,6 +8,7 @@ import app.inkloom.document.LayerPropertyEffects
 import app.inkloom.document.LayerToneEffect
 import app.inkloom.document.ToneDensitySource
 import app.inkloom.engine.v5.material.PaperRelief
+import app.inkloom.engine.v5.selection.SelectionStrokePlacement
 import app.inkloom.engine.v5.surface.PackedRgbaF16
 import kotlin.math.PI
 import kotlin.math.ceil
@@ -66,8 +67,8 @@ data class PixelLayerEffects(
     /** Half the averaging window of [grayCellPx], in projection pixels. */
     val grayRadius: Int get() = if (grayCellPx.isFinite() && grayCellPx >= 2f) (grayCellPx / 2f).toInt().coerceAtMost(MAX_GRAY_RADIUS) else 0
 
-    /** An edge paints outside the layer's own pixels; every other effect stays inside them. */
-    val grows: Boolean get() = border is LayerBorderEffect.Edge && borderPx > 0f
+    /** An edge outside or on the outline paints outside the layer's own pixels; every other effect stays inside them. */
+    val grows: Boolean get() = border is LayerBorderEffect.Edge && border.placement != SelectionStrokePlacement.INSIDE && borderPx > 0f
 
     val isEmpty: Boolean get() = border == null && tone == null && expression == null && decrease == null && grayRadius == 0 && lines == null && paper == null
 
@@ -105,7 +106,7 @@ object LayerEffectPixels {
         }
         if (effects.grayRadius > 0) result = boxAverage(result, width, height, effects.grayRadius)
         when (val border = effects.border) {
-            is LayerBorderEffect.Edge -> result = edge(result, width, height, effects.borderPx, border.colorArgb.toInt(), border.antiAlias)
+            is LayerBorderEffect.Edge -> result = edge(result, width, height, effects.borderPx, border.colorArgb.toInt(), border.antiAlias, border.placement)
             is LayerBorderEffect.Watercolor -> result = watercolor(result, width, height, effects.borderPx,
                 border.opacity.coerceIn(0f, 1f), border.darkness.coerceIn(0f, 1f), effects.blurPx, border.vivid)
             null -> Unit
@@ -255,13 +256,54 @@ object LayerEffectPixels {
      * (measured from where the paint really ends, see [distanceToShape]), fading to nothing over the
      * next pixel (hard at the middle of that pixel without [antiAlias]).
      * The layer stays on top and the outline only fills the alpha up to its own: alpha = max(layer, edge).
+     * Inside, an outline equally wide lies over the layer's own rim and keeps its opacity; centred, half
+     * of the width goes to each side.
      */
-    fun edge(pixels: IntArray, width: Int, height: Int, widthPx: Float, color: Int, antiAlias: Boolean = true): IntArray {
+    fun edge(pixels: IntArray, width: Int, height: Int, widthPx: Float, color: Int, antiAlias: Boolean = true,
+             placement: SelectionStrokePlacement = SelectionStrokePlacement.OUTSIDE): IntArray {
         if (widthPx <= 0f) return pixels.copyOf()
-        val distance = distanceToShape(pixels, width, height, outside = false, limit = widthPx + PixelLayerEffects.EDGE_REACH)
+        return when (placement) {
+            SelectionStrokePlacement.OUTSIDE -> edgeOutside(pixels, width, height, widthPx + PixelLayerEffects.EDGE_REACH, color, antiAlias)
+            SelectionStrokePlacement.INSIDE -> edgeInside(pixels, width, height, widthPx + PixelLayerEffects.EDGE_REACH, color, antiAlias)
+            SelectionStrokePlacement.CENTER -> {
+                val reach = (widthPx + PixelLayerEffects.EDGE_REACH - 1f) / 2f + 1f
+                val outer = edgeOutside(pixels, width, height, reach, color, antiAlias)
+                val inner = edgeInside(pixels, width, height, reach, color, antiAlias)
+                // Where the layer has paint of its own the inner half shows, filled up to the outer half's opacity.
+                IntArray(width * height) { index ->
+                    val missing = (outer[index] ushr 24 and 255) - (inner[index] ushr 24 and 255)
+                    if (inner[index] == 0 || missing <= 0) (if (inner[index] == 0) outer[index] else inner[index]) else {
+                        fun channel(shift: Int) = (inner[index] ushr shift and 255) + ((color ushr shift and 255) * missing + 127) / 255
+                        val alpha = outer[index] ushr 24 and 255
+                        (alpha shl 24) or (channel(16).coerceAtMost(alpha) shl 16) or (channel(8).coerceAtMost(alpha) shl 8) or channel(0).coerceAtMost(alpha)
+                    }
+                }
+            }
+        }
+    }
+
+    /** The part of an outline inside the shape, laid over the layer's own rim; [reach] is where it has faded out. */
+    private fun edgeInside(pixels: IntArray, width: Int, height: Int, reach: Float, color: Int, antiAlias: Boolean): IntArray {
+        val distance = distanceToShape(pixels, width, height, outside = true, limit = reach)
+        val colorAlpha = (color ushr 24 and 255) / 255f
+        return IntArray(width * height) { index ->
+            val source = pixels[index]
+            val alpha = source ushr 24 and 255
+            val soft = (reach - distance[index]).coerceIn(0f, 1f)
+            val coverage = (if (antiAlias) soft else if (soft >= .5f) 1f else 0f) * colorAlpha
+            if (alpha == 0 || coverage <= 0f) return@IntArray source
+            fun channel(shift: Int) = ((source ushr shift and 255) * (1f - coverage) + (color ushr shift and 255) * alpha / 255f * coverage + .5f)
+                .toInt().coerceIn(0, alpha)
+            (alpha shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+        }
+    }
+
+    /** The part of an outline outside the shape, under the layer; [reach] is where it has faded out. */
+    private fun edgeOutside(pixels: IntArray, width: Int, height: Int, reach: Float, color: Int, antiAlias: Boolean): IntArray {
+        val distance = distanceToShape(pixels, width, height, outside = false, limit = reach)
         val colorAlpha = color ushr 24 and 255
         return IntArray(width * height) { index ->
-            val soft = (widthPx + PixelLayerEffects.EDGE_REACH - distance[index]).coerceIn(0f, 1f)
+            val soft = (reach - distance[index]).coerceIn(0f, 1f)
             val coverage = if (antiAlias) soft else if (soft >= .5f) 1f else 0f
             val edgeAlpha = (coverage * colorAlpha + .5f).toInt()
             val source = pixels[index]

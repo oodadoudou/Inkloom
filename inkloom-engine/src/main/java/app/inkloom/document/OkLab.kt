@@ -35,16 +35,23 @@ object OkLab {
      * and loses only as much colourfulness as it must.
      */
     fun toDisplayable(lightness: Float, a: Float, b: Float, out: FloatArray) {
+        val share = displayableShare(lightness, a, b, out)
+        if (share >= 1f) return
+        toLinear(lightness, a * share, b * share, out)
+        for (i in 0..2) out[i] = out[i].coerceIn(0f, 1f)
+    }
+
+    /** The part of a and b, 0..1, that the screen can show at [lightness]; 1 leaves the colour itself in [out], which is otherwise scratch. */
+    fun displayableShare(lightness: Float, a: Float, b: Float, out: FloatArray): Float {
         toLinear(lightness, a, b, out)
-        if (displayable(out)) return
+        if (displayable(out)) return 1f
         var inside = 0f; var outside = 1f
         repeat(GAMUT_STEPS) {
-            val share = (inside + outside) / 2f
-            toLinear(lightness, a * share, b * share, out)
-            if (displayable(out)) inside = share else outside = share
+            val middle = (inside + outside) / 2f
+            toLinear(lightness, a * middle, b * middle, out)
+            if (displayable(out)) inside = middle else outside = middle
         }
-        toLinear(lightness, a * inside, b * inside, out)
-        for (i in 0..2) out[i] = out[i].coerceIn(0f, 1f)
+        return inside
     }
 
     private fun displayable(rgb: FloatArray) = rgb[0] in RANGE && rgb[1] in RANGE && rgb[2] in RANGE

@@ -52,5 +52,8 @@ internal class ViewToolGestures {
     }
 
     /** Rotate's Snap angle step in degrees, or null when off. */
-    fun rotateStep(): Float? = extras.takeIf { it.rotateSnap }?.rotateStep?.toFloat()
+    fun rotateStep(): Float? = extras.takeIf { it.rotateSnap }?.rotateStep
+
+    /** Where two fingers turning the view find a stop: every so many degrees, or null for none. */
+    fun detentStep(): Float? = extras.takeIf { it.rotateStops }?.let { if (it.rotateSnap) it.rotateStep else ViewToolExtras.STOP_STEP }
 }

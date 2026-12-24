@@ -1,10 +1,15 @@
 package app.inkloom.color
 
+import app.inkloom.document.OkLab
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** HSV: hue in degrees 0..360, saturation and value 0..1. */
 data class Hsv(val hue: Float, val saturation: Float, val value: Float)
@@ -14,6 +19,21 @@ data class Cmyk(val cyan: Float, val magenta: Float, val yellow: Float, val blac
 
 /** CIE L*a*b* under D50, as ICC profiles use: L 0..100, a and b about −128..127. */
 data class Lab(val lightness: Float, val a: Float, val b: Float)
+
+/**
+ * OKLCH, the polar form of OKLab: lightness 0..1 as the eye sees it, chroma from 0 for grey to about
+ * [MAX_CHROMA], hue in degrees 0..360. Turning the hue leaves the lightness seen as it was.
+ */
+data class OkLch(val lightness: Float, val chroma: Float, val hue: Float) {
+    companion object {
+        /** Just above the most colourful sRGB colour. */
+        const val MAX_CHROMA = .325f
+        /** The chroma that CSS counts as 100 %. */
+        const val FULL_CHROMA = .4f
+        /** Chroma below this is grey: its hue is rounding, not colour. */
+        const val GREY = .002f
+    }
+}
 
 /**
  * Conversions between packed sRGB colours (ARGB ints) and the spaces of the Color Slider palette.
@@ -89,6 +109,31 @@ object ColorSpaces {
         val g = -.9787684f * x + 1.9161415f * y + .0334540f * z
         val b = .0719453f * x - .2289914f * y + 1.4052427f * z
         return fromUnits(alpha, encoded(r), encoded(g), encoded(b))
+    }
+
+    fun toOkLch(argb: Int): OkLch {
+        val lab = FloatArray(3)
+        OkLab.fromLinear(linear(red(argb) / 255f), linear(green(argb) / 255f), linear(blue(argb) / 255f), lab)
+        val chroma = hypot(lab[1], lab[2])
+        val hue = Math.toDegrees(atan2(lab[2], lab[1]).toDouble()).toFloat().let { if (it < 0f) it + 360f else it }
+        return OkLch(lab[0].coerceIn(0f, 1f), chroma, if (chroma < OkLch.GREY) 0f else hue)
+    }
+
+    /** A colour outside sRGB keeps its lightness and hue and loses the chroma the screen cannot show. */
+    fun fromOkLch(lch: OkLch, alpha: Int = 255): Int {
+        val rgb = FloatArray(3)
+        val radians = Math.toRadians(lch.hue.toDouble())
+        val chroma = lch.chroma.coerceAtLeast(0f)
+        OkLab.toDisplayable(lch.lightness.coerceIn(0f, 1f), chroma * cos(radians).toFloat(), chroma * sin(radians).toFloat(), rgb)
+        return fromUnits(alpha, encoded(rgb[0]), encoded(rgb[1]), encoded(rgb[2]))
+    }
+
+    /** The most chroma the screen shows at [lightness] and [hue] (degrees). */
+    fun maxChroma(lightness: Float, hue: Float): Float {
+        if (lightness <= 0f || lightness >= 1f) return 0f
+        val radians = Math.toRadians(hue.toDouble())
+        val rgb = FloatArray(3)
+        return OkLch.MAX_CHROMA * OkLab.displayableShare(lightness, OkLch.MAX_CHROMA * cos(radians).toFloat(), OkLch.MAX_CHROMA * sin(radians).toFloat(), rgb)
     }
 
     /** "RRGGBB" in upper case, without alpha. */

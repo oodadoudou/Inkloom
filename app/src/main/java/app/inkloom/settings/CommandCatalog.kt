@@ -143,6 +143,9 @@ object CommandCatalog {
     const val SHOW_TRANSPARENT_AREA = "view.transparentArea"
     const val SAFETY_MARGIN = "view.safetyMargin"
     const val SHOW_PAPER = "view.paper"
+    /** The canvas in greys, by perceived lightness or by luminance. */
+    const val GREY_PREVIEW = "view.greyPreview"
+    const val GREY_BY_LUMINANCE = "view.greyByLuminance"
     const val TRANSFORM_LAUNCHER = "view.transformLauncher"
     const val OBJECT_LAUNCHER = "view.objectLauncher"
     const val TEXT_LAUNCHER = "view.textLauncher"
@@ -188,7 +191,7 @@ object CommandCatalog {
 
     fun filterId(kind: Int): String = "$FILTER_PREFIX$kind"
     /** The Edit > Tonal correction command of [kind]. */
-    fun tonalId(kind: LayerAdjustmentKind): String = filterId(RasterFilterPreset.FIRST_TONAL_KIND + RasterFilterPreset.TONAL_KINDS.indexOf(kind))
+    fun tonalId(kind: LayerAdjustmentKind): String = filterId(RasterFilterPreset.presetKind(kind))
     fun popupId(panel: EditorPanel): String = "$POPUP_PREFIX${panel.name}"
     fun popupPanel(id: String): EditorPanel? =
         id.takeIf { it.startsWith(POPUP_PREFIX) }?.let { name -> EditorPanel.entries.firstOrNull { it.name == name.removePrefix(POPUP_PREFIX) } }
@@ -399,6 +402,8 @@ object CommandCatalog {
         CommandSpec(SHOW_ON_SCREEN_AREA, ShortcutCategory.CANVAS, "Show on-screen area", "显示屏幕显示范围"),
         CommandSpec(SHOW_TRANSPARENT_AREA, ShortcutCategory.CANVAS, "Transparent area", "透明部分"),
         CommandSpec(SHOW_PAPER, ShortcutCategory.CANVAS, "Paper", "纸张"),
+        CommandSpec(GREY_PREVIEW, ShortcutCategory.CANVAS, "Greyscale preview", "灰度预览"),
+        CommandSpec(GREY_BY_LUMINANCE, ShortcutCategory.CANVAS, "Greyscale by luminance", "灰度按亮度计算"),
         CommandSpec(TRANSFORM_LAUNCHER, ShortcutCategory.CANVAS, "Transform launcher", "变形启动器"),
         CommandSpec(TEXT_LAUNCHER, ShortcutCategory.CANVAS, "Text launcher", "文字启动器"),
         CommandSpec(OBJECT_LAUNCHER, ShortcutCategory.CANVAS, "Object launcher", "对象启动器"),

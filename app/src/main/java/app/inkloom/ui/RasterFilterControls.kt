@@ -38,7 +38,8 @@ internal fun rasterFilterNames(tr: (String, String) -> String) = listOf(
     tr("Outline", "描边"), tr("Sel-out outline", "同色系描边"), tr("Remove lone pixels", "清除孤立像素"), tr("Thicken", "加粗"),
     tr("Thin", "变细"), tr("Clean jaggies", "清理锯齿"), tr("Hand anti-alias", "手工抗锯齿"), tr("Pixel mosaic", "像素马赛克"),
     tr("Rotate (RotSprite)", "旋转（RotSprite）"), tr("Remove dust", "消除尘埃"), tr("Extract lines", "提取线条"),
-    tr("Quick Filters", "快速滤镜"), tr("Ripple", "波纹"))
+    tr("Quick Filters", "快速滤镜"), tr("Ripple", "波纹"),
+    tr("Vibrance", "自然饱和度"))
 
 /** Filter menu groups, each listing preset kind indices. Headers never repeat a filter name. */
 internal fun rasterFilterGroups(tr: (String, String) -> String, pixelArt: Boolean = false) = listOfNotNull(
@@ -52,7 +53,7 @@ internal fun rasterFilterGroups(tr: (String, String) -> String, pixelArt: Boolea
     tr("LINE ART", "线稿") to listOf(RasterFilterPreset.EXTRACT_LINES_KIND, RasterFilterPreset.REMOVE_DUST_KIND, 3, 4),
     tr("EFFECT", "效果") to (RasterFilterPreset.FIRST_EFFECT_KIND until RasterFilterPreset.CONVERT_LAYER_KIND).toList() +
         (RasterFilterPreset.GLOW_KIND..RasterFilterPreset.GLITCH_KIND),
-    tr("TONAL CORRECTION", "色调补偿") to (RasterFilterPreset.FIRST_TONAL_KIND..RasterFilterPreset.LAST_TONAL_KIND).toList(),
+    tr("TONAL CORRECTION", "色调补偿") to (RasterFilterPreset.FIRST_TONAL_KIND..RasterFilterPreset.LAST_TONAL_KIND).toList() + RasterFilterPreset.VIBRANCE_KIND,
     tr("COLOR", "颜色") to listOf(12, 13, RasterFilterPreset.MATCH_COLOR_KIND, RasterFilterPreset.CONVERT_LAYER_KIND))
 
 @Composable

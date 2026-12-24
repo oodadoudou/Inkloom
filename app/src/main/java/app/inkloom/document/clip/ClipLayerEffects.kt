@@ -66,6 +66,10 @@ object ClipLayerEffects {
         return Read(border, tone, kept)
     }
 
+    /** Whether [encode] can carry [border]: a .clip edge always lies outside. Another stays in the layer's pixels. */
+    fun writable(border: LayerBorderEffect?): Boolean =
+        border !is LayerBorderEffect.Edge || border.placement == app.inkloom.engine.v5.selection.SelectionStrokePlacement.OUTSIDE
+
     /** Whether [encode] can carry [tone]; otherwise the tone stays in the layer's pixels. */
     fun writable(tone: LayerToneEffect): Boolean = tone.dot in DOTS.values && tone.offsetX == 0f && tone.offsetY == 0f
 

@@ -66,6 +66,22 @@ class LayerEffectPixelsTest {
         assertEquals(0, LayerEffectPixels.apply(IntArray(4), 2, 2, 0, 0, effects).sum())
     }
 
+    @Test fun anInsideEdgeKeepsTheShapeAndACentredOneTakesHalfEachSide() {
+        val source = square(40, 5, 35)
+        fun drawn(placement: app.inkloom.engine.v5.selection.SelectionStrokePlacement) = LayerEffectPixels.apply(source, 40, 40, 0, 0,
+            PixelLayerEffects(border = LayerBorderEffect.Edge(4f, 0xFFFF0000, placement = placement), scale = 1f))
+        val inside = drawn(app.inkloom.engine.v5.selection.SelectionStrokePlacement.INSIDE)
+        for (i in source.indices) assertEquals("the layer's alpha stays", source[i] ushr 24, inside[i] ushr 24)
+        for (x in 5..8) assertEquals(red, inside[20 * 40 + x])
+        assertEquals(black, inside[20 * 40 + 20])
+        val centre = drawn(app.inkloom.engine.v5.selection.SelectionStrokePlacement.CENTER)
+        for (x in 3..6) assertEquals("x $x", red, centre[20 * 40 + x])
+        assertEquals(black, centre[20 * 40 + 8])
+        assertEquals(0, centre[20 * 40 + 1])
+        assertEquals("an old document's edge", app.inkloom.engine.v5.selection.SelectionStrokePlacement.OUTSIDE,
+            kotlinx.serialization.json.Json.decodeFromString<LayerBorderEffect.Edge>("""{"widthPx":4.0,"colorArgb":1}""").placement)
+    }
+
     @Test fun edgeOutlinesOpaquePixelsAtTheChosenWidthAndColor() {
         val source = square(40, 15, 25)
         val effects = PixelLayerEffects(border = LayerBorderEffect.Edge(4f, 0xFFFF0000), scale = 1f)

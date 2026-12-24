@@ -71,7 +71,7 @@ object EditorMenus {
                 C.filterCommands.filter { it.category == ShortcutCategory.FILTERS }.map { MenuEntry.Command(it.id) }),
             EditorMenu("View", "视图", commands("ZOOM_IN", "ZOOM_OUT", "FIT_PAGE", "ACTUAL_SIZE", C.ZOOM_200, C.PRINT_SIZE, C.FIT_TO_NAVIGATOR, "-",
                 "ROTATE_VIEW_LEFT", "ROTATE_VIEW_RIGHT", "RESET_VIEW_ROTATION", "FLIP_VIEW_HORIZONTAL", C.FLIP_VIEW_VERTICAL, C.RESET_DISPLAY, "-",
-                C.SHOW_GRID, C.SNAP_TO_GRID, C.RULER_BAR, C.GRID_SETTINGS, "-", C.SHOW_PAPER, C.SHOW_TRANSPARENT_AREA, C.SCROLL_BAR,
+                C.SHOW_GRID, C.SNAP_TO_GRID, C.RULER_BAR, C.GRID_SETTINGS, "-", C.SHOW_PAPER, C.SHOW_TRANSPARENT_AREA, C.GREY_PREVIEW, C.GREY_BY_LUMINANCE, C.SCROLL_BAR,
                 C.TRANSFORM_LAUNCHER, C.OBJECT_LAUNCHER, C.TEXT_LAUNCHER) +
                 (if (context.comic) separator + C.comicViewCommands.map { MenuEntry.Command(it.id) } else emptyList()) +
                 (if (picture) commands("-", C.EDITING_CEL_ONLY, C.CAMERA_FRAME) else emptyList())),

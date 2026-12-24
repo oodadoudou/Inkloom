@@ -26,9 +26,11 @@ internal fun rotateToolSettings(input: ToolSettingsInput): List<ToolSetting> {
     val steps = ViewToolExtras.ROTATE_STEPS
     return listOfNotNull(
         switchSetting("rotate.snap", language.text("Snap angle", "吸附角度"), v.rotateSnap) { on -> viewToolChange(input) { it.copy(rotateSnap = on) } },
-        if (!v.rotateSnap) null else choiceSetting("rotate.step", language.text("Angle", "角度"), steps.map { "$it°" },
+        if (!v.rotateSnap) null else choiceSetting("rotate.step", language.text("Angle", "角度"), steps.map { "${if (it % 1f == 0f) it.toInt() else it}°" },
             steps.indexOf(v.rotateStep).coerceAtLeast(0)) { index -> viewToolChange(input) { it.copy(rotateStep = steps[index]) } },
         switchSetting("rotate.reset", language.text("Reset with double-click", "双击重置"), v.rotateDoubleTapReset) { on ->
             viewToolChange(input) { it.copy(rotateDoubleTapReset = on) } },
+        switchSetting("rotate.stops", language.text("Two fingers stop at even angles", "双指旋转在整角停顿"), v.rotateStops) { on ->
+            viewToolChange(input) { it.copy(rotateStops = on) } },
     )
 }

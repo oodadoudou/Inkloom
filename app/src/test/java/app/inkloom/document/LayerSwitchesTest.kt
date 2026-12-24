@@ -97,6 +97,8 @@ class LayerSwitchesTest {
         assertEquals("its alpha stays", 255, lockedPixels.pixelAt(16, 32) ushr 24)
         assertEquals("the transparent half stays transparent", 0, lockedPixels.pixelAt(48, 32) ushr 24)
         assertNull("erasing a locked layer is refused", LayerSwitches.strokeBlend(erase = true, alphaLocked = true))
+        assertEquals("unless the preference lets the eraser through", DryBlend.DESTINATION_OUT, LayerSwitches.strokeBlend(erase = true, alphaLocked = true, eraseLocked = true))
+        assertEquals("painting stays on the pixels there are", DryBlend.SOURCE_ATOP, LayerSwitches.strokeBlend(erase = false, alphaLocked = true, eraseLocked = true))
 
         val unlocked = LayerSwitches.toggleAlphaLock(locked, "ink")
         assertFalse(unlocked.layers.single().alphaLock)

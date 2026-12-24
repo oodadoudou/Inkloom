@@ -98,6 +98,10 @@ private fun BorderControls(border: LayerBorderEffect?, onChange: (LayerBorderEff
     when (border) {
         is LayerBorderEffect.Edge -> {
             StudioSliderRow(tr("Thickness", "边缘粗细"), border.widthPx, .1f..max, { onChange(border.copy(widthPx = (it * 10f).roundToInt() / 10f)) }, unit = "px", decimals = 1)
+            val placements = app.inkloom.engine.v5.selection.SelectionStrokePlacement.entries
+            val language = LocalUiLanguage.current
+            StudioSegmented(placements.map { strokePlacementLabel(it, language) }, placements.indexOf(border.placement),
+                { onChange(border.copy(placement = placements[it])) }, label = tr("Position", "边缘位置"))
             StudioButton(tr("Color", "边缘颜色"), onPickColor) { Swatch(border.colorArgb) }
             PropertySwitch(tr("Anti-aliasing", "边缘抗锯齿"), border.antiAlias, { onChange(border.copy(antiAlias = it)) })
         }

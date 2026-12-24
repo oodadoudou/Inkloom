@@ -208,6 +208,7 @@ internal object InkloomIcons {
     val Swap by lazy { icon("Swap", "M4 8h14", "M15 5l3 3-3 3", "M20 16H6", "M9 13l-3 3 3 3") }
     val Flip by lazy { icon("Flip", "M12 3v18", "M9 6.5 4 17.5h5Z", "M15 6.5l5 11h-5Z") }
     val FlipVertical by lazy { icon("FlipVertical", "M3 12h18", "M6.5 9 17.5 4v5Z", "M6.5 15l11 5v-5Z") }
+    val TurnFrame by lazy { icon("TurnFrame", "M4 9h11v11H4Z", "M13 4a7 7 0 0 1 7 7", "M22 8.8 20 11l-2.3-1.9") }
     val Rotate by lazy { icon("Rotate", "M19 12a7 7 0 1 1-2.1-5", "M19.5 4.5V8H16") }
     val Reset by lazy { icon("Reset", "M5 12a7 7 0 1 0 2.1-5", "M4.5 4.5V8H8") }
     // Source image edits: invert tones, crop to the drawn content, blend edges so a texture repeats.
@@ -253,6 +254,10 @@ internal object InkloomIcons {
     val Mask by lazy { icon("Mask", "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z", "M12 3.5v17", "M12 8h5", "M12 12h6.5", "M12 16h5") }
     val Nib by lazy { icon("Nib", "M12 3l5.5 7.5L12 21l-5.5-10.5Z", "M12 10.5v5", "M12 10.5h.01") }
     val GridDense by lazy { icon("GridDense", "M4 4h4v4H4Z", "M10 4h4v4h-4Z", "M16 4h4v4h-4Z", "M4 10h4v4H4Z", "M10 10h4v4h-4Z", "M16 10h4v4h-4Z", "M4 16h4v4H4Z", "M10 16h4v4h-4Z", "M16 16h4v4h-4Z") }
+    /** A hue ring round a square: the even-lightness wheel. */
+    val EvenLightness by lazy { icon("EvenLightness", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M8.5 8.5h7v7h-7Z", "M8.5 12h7") }
+    /** A disc with one half hatched: greys. */
+    val Grey by lazy { icon("Grey", "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z", "M12 4v16", "M12 8h6.9", "M12 12h8", "M12 16h6.9") }
     val Square by lazy { icon("Square", "M5 5h14v14H5Z") }
     val Circle by lazy { icon("Circle", "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z") }
     val Dot by lazy { solid("Dot", "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z") }

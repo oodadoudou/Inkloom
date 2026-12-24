@@ -42,6 +42,8 @@ internal fun toggledViewSnap(id: String, settings: AppSettings): AppSettings? = 
     CommandCatalog.SHOW_TRANSPARENT_AREA -> settings.withViewSnap { it.copy(transparentArea = !it.transparentArea) }
     CommandCatalog.SAFETY_MARGIN -> settings.withViewSnap { it.copy(safetyMargin = !it.safetyMargin) }
     CommandCatalog.SHOW_PAPER -> settings.withViewSnap { it.copy(paper = !it.paper) }
+    CommandCatalog.GREY_PREVIEW -> settings.withViewSnap { it.copy(greyPreview = !it.greyPreview) }
+    CommandCatalog.GREY_BY_LUMINANCE -> settings.withViewSnap { it.copy(greyByLuminance = !it.greyByLuminance) }
     CommandCatalog.TRANSFORM_LAUNCHER -> settings.withViewSnap { it.copy(transformLauncher = !it.transformLauncher) }
     CommandCatalog.OBJECT_LAUNCHER -> settings.withViewSnap { it.copy(objectLauncher = !it.objectLauncher) }
     CommandCatalog.TEXT_LAUNCHER -> settings.withViewSnap { it.copy(textLauncher = !it.textLauncher) }
@@ -74,6 +76,8 @@ internal fun viewSnapOn(id: String, settings: AppSettings): Boolean = when (id) 
     CommandCatalog.SHOW_TRANSPARENT_AREA -> settings.viewSnapSettings.transparentArea
     CommandCatalog.SAFETY_MARGIN -> settings.viewSnapSettings.safetyMargin
     CommandCatalog.SHOW_PAPER -> settings.viewSnapSettings.paper
+    CommandCatalog.GREY_PREVIEW -> settings.viewSnapSettings.greyPreview
+    CommandCatalog.GREY_BY_LUMINANCE -> settings.viewSnapSettings.greyByLuminance
     CommandCatalog.TRANSFORM_LAUNCHER -> settings.viewSnapSettings.transformLauncher
     CommandCatalog.OBJECT_LAUNCHER -> settings.viewSnapSettings.objectLauncher
     CommandCatalog.TEXT_LAUNCHER -> settings.viewSnapSettings.textLauncher

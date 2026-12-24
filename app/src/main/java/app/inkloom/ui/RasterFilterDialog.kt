@@ -86,11 +86,11 @@ internal fun RasterFilterDialog(drawingColor:Int,presets:List<RasterFilterPreset
                     {state=state.copy(angle=kotlin.math.round(it))},unit="°",decimals=0)
                 if (kind==app.inkloom.pixel.PixelFilters.Kind.MOSAIC) StudioSliderRow(tr("Block","块大小"),state.strength.coerceIn(1f,20f),1f..20f,
                     {state=state.copy(strength=kotlin.math.round(it))},unit="px",decimals=0)
-            } else if (state.kind >= RasterFilterPreset.FIRST_EFFECT_KIND) RasterFilterEffectControls(state,{state=it},::tr,pageDpi) { colorPickerOpen=true }
-            else if (state.kind >= RasterFilterPreset.FIRST_TONAL_KIND) {
-                val kind=RasterFilterPreset.TONAL_KINDS[state.kind-RasterFilterPreset.FIRST_TONAL_KIND]
+            } else if (RasterFilterPreset.tonalKind(state.kind) != null) {
+                val kind=requireNotNull(RasterFilterPreset.tonalKind(state.kind))
                 AdjustmentParameters((state.adjustment ?: app.inkloom.document.LayerAdjustment()).copy(kind=kind),channel,{channel=it},{state=state.copy(adjustment=it)},language)
-            } else if (state.kind >= 16) RasterFilterExtraControls(state,{state=it},::tr)
+            } else if (state.kind >= RasterFilterPreset.FIRST_EFFECT_KIND) RasterFilterEffectControls(state,{state=it},::tr,pageDpi) { colorPickerOpen=true }
+            else if (state.kind >= 16) RasterFilterExtraControls(state,{state=it},::tr)
             HorizontalDivider(Modifier.padding(vertical=6.dp),color=MaterialTheme.colorScheme.outline)
             StudioCheckRow(tr("Process visible copy","处理可见画面副本"),composite,{composite=it},enabled=!copyBusy)
             if(composite){

@@ -65,6 +65,7 @@ internal fun LazyListScope.toolDetailItems(settings: AppSettings, onChange: (App
     }
     item { SettingSwitch(rows.tr("Confirm figure by double tap", "双击确定图形"), tool.figureDoubleTapConfirm) { rows.tool(tool.copy(figureDoubleTapConfirm = it)) } }
     item { SettingSwitch(rows.tr("Transparent paints white on locked layers", "锁定透明像素时透明色画为白色"), tool.lockedTransparentWhite) { rows.tool(tool.copy(lockedTransparentWhite = it)) } }
+    item { SettingSwitch(rows.tr("Eraser works on layers with locked transparent pixels", "锁定透明像素时橡皮仍然有效"), tool.eraseLockedTransparent) { rows.tool(tool.copy(eraseLockedTransparent = it)) } }
     item { SettingSwitch(rows.tr("Lower pressure at line ends with finger or mouse", "用手指或鼠标绘制时降低线条首尾笔压"), tool.fingerPressureTaper) { rows.tool(tool.copy(fingerPressureTaper = it)) } }
 }
 

@@ -107,7 +107,7 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         16->RasterImageFilter.Effect.FixedBlur(FixedBlurKind.BLUR);17->RasterImageFilter.Effect.FixedBlur(FixedBlurKind.STRONG_BLUR)
         18->RasterImageFilter.Effect.FixedBlur(FixedBlurKind.SMOOTH)
         19->RasterImageFilter.Effect.PerlinNoise(p.noiseScale,p.noiseAmplitude,p.attenuation,p.octaves,p.seed)
-        in FIRST_TONAL_KIND..LAST_TONAL_KIND->RasterImageFilter.Effect.Tonal((p.adjustment ?: LayerAdjustment()).copy(kind=TONAL_KINDS[p.kind-FIRST_TONAL_KIND]))
+        in FIRST_TONAL_KIND..LAST_TONAL_KIND,VIBRANCE_KIND->RasterImageFilter.Effect.Tonal((p.adjustment ?: LayerAdjustment()).copy(kind=requireNotNull(tonalKind(p.kind))))
         FIRST_EFFECT_KIND->RasterImageFilter.Effect.RemoveJpegNoise
         FIRST_EFFECT_KIND+1->RasterImageFilter.Effect.Crystallize(p.cellSize,p.randomness,p.tiling,p.seed)
         FIRST_EFFECT_KIND+2->RasterImageFilter.Effect.NormalMap(p.normalStrength,yUp=p.mode==0)
@@ -163,7 +163,13 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         val QUICK_FILTER_KIND=EXTRACT_LINES_KIND+1
         /** Filter > Distort > Ripple. */
         val RIPPLE_KIND=QUICK_FILTER_KIND+1
-        val LAST_KIND=RIPPLE_KIND
+        /** Vibrance, listed with the tonal corrections; its own number keeps saved presets' numbers. */
+        val VIBRANCE_KIND=RIPPLE_KIND+1
+        val LAST_KIND=VIBRANCE_KIND
+        /** The adjustment a preset kind makes, or null for a filter that is not a tonal correction. */
+        fun tonalKind(kind:Int):LayerAdjustmentKind? = if(kind==VIBRANCE_KIND) LayerAdjustmentKind.VIBRANCE else TONAL_KINDS.getOrNull(kind-FIRST_TONAL_KIND)
+        /** The preset kind that makes adjustment [kind]. */
+        fun presetKind(kind:LayerAdjustmentKind):Int = if(kind==LayerAdjustmentKind.VIBRANCE) VIBRANCE_KIND else FIRST_TONAL_KIND+TONAL_KINDS.indexOf(kind)
         /** Quick Effects gallery: Blur, Sharpness, Artistic, Retro film, Chromatic aberration, Noise and Extract lines. */
         val QUICK_EFFECT_KINDS=listOf(0,1,FIRST_EFFECT_KIND+3,FIRST_EFFECT_KIND+5,11,10,EXTRACT_LINES_KIND)
     }

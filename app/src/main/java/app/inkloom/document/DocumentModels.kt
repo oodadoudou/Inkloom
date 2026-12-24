@@ -469,6 +469,7 @@ enum class LayerAdjustmentKind {
     POSTERIZE,
     INVERT,
     THRESHOLD,
+    VIBRANCE,
 }
 
 @Serializable
@@ -491,6 +492,8 @@ data class LayerAdjustment(
     val hueDegrees: Float = 0f,
     val saturation: Float = 0f,
     val luminosity: Float = 0f,
+    /** Saturation given mostly to muted colours, -1..1 ([app.inkloom.engine.v5.composite.Vibrance]). */
+    val vibrance: Float = 0f,
     val posterizeLevels: Int = 8,
     val threshold: Float = .5f,
     val inputBlack: Float = 0f,

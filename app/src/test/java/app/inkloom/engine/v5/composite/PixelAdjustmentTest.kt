@@ -38,6 +38,39 @@ class PixelAdjustmentTest {
         }
     }
 
+    private fun luma(c: FloatArray) = .2126f * c[0] + .7152f * c[1] + .0722f * c[2]
+    private fun spread(c: FloatArray) = c.max() - c.min()
+
+    @Test fun vibranceRaisesMutedColoursMostAndKeepsLumaHueAndRange() {
+        val value = LayerAdjustment(LayerAdjustmentKind.VIBRANCE, vibrance = 1f)
+        val muted = floatArrayOf(.4f, .5f, .6f); val vivid = floatArrayOf(.1f, .5f, .95f)
+        fun after(c: FloatArray, v: LayerAdjustment = value) = PixelAdjustmentMath.apply(c[0], c[1], c[2], v)
+        assertTrue(spread(after(muted)) / spread(muted) > 1.5f)
+        assertTrue(spread(after(vivid)) / spread(vivid) < 1.2f)
+        for (r in 0..10) for (g in 0..10) for (b in 0..10) for (amount in listOf(-1f, -.4f, .5f, 1f)) for (saturation in listOf(-1f, 0f, 1f)) {
+            val c = floatArrayOf(r / 10f, g / 10f, b / 10f)
+            val out = after(c, value.copy(vibrance = amount, saturation = saturation))
+            assertTrue("${c.toList()} ${out.toList()}", out.all { it in -1e-4f..1.0001f })
+            assertEquals(luma(c), luma(out), 1e-4f)
+            // The middle channel keeps its place between the others: the hue.
+            val low = c.indices.minBy { c[it] }; val high = c.indices.maxBy { c[it] }; val middle = 3 - low - high
+            if (low != high && spread(out) > .01f) assertEquals((c[middle] - c[low]) / spread(c), (out[middle] - out[low]) / spread(out), .01f)
+        }
+        org.junit.Assert.assertArrayEquals("greys stay", floatArrayOf(.3f, .3f, .3f), after(floatArrayOf(.3f, .3f, .3f)), 1e-6f)
+        org.junit.Assert.assertArrayEquals("nothing asked", muted, after(muted, LayerAdjustment(LayerAdjustmentKind.VIBRANCE)), 1e-6f)
+    }
+
+    @Test fun vibranceGoesEasyOnSkin() {
+        val value = LayerAdjustment(LayerAdjustmentKind.VIBRANCE, vibrance = 1f)
+        // One colour turned to an orange and to a blue of the same distance from grey.
+        val skin = PixelAdjustmentMath.apply(.8f, .65f, .55f, value); val sky = PixelAdjustmentMath.apply(.55f, .65f, .8f, value)
+        assertTrue(spread(skin) > .25f)
+        assertTrue(spread(skin) - .25f < (spread(sky) - .25f) * .6f)
+        val kernel = PixelAdjustmentKernel(value); val result = FloatArray(3)
+        kernel.applyInto(.8f, .65f, .55f, result)
+        org.junit.Assert.assertArrayEquals(skin, result, 1e-6f)
+    }
+
     @Test fun singleChannelLevelsLeaveOtherColorsAndAlphaUntouched() {
         val value = LayerAdjustment(LayerAdjustmentKind.LEVELS,
             redLevels = app.inkloom.document.AdjustmentLevels(outputWhite = 0f))

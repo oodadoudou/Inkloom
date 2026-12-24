@@ -62,10 +62,7 @@ data class SelectionTransformPose(
         val outline = mesh?.let { m ->
             (0 until meshColumns).map { m[it] } + (1 until meshRows).map { m[it * meshColumns + meshColumns - 1] } +
                 (meshColumns - 2 downTo 0).map { m[(meshRows - 1) * meshColumns + it] } + (meshRows - 2 downTo 1).map { m[it * meshColumns] }
-        } ?: corners ?: run {
-            val local = rotate(x - centerX, y - centerY, -angle)
-            return abs(local.first) <= width / 2f && abs(local.second) <= height / 2f
-        }
+        } ?: corners ?: return frameContains(x, y)
         var inside = false
         var j = outline.lastIndex
         for (i in outline.indices) {
@@ -74,6 +71,33 @@ data class SelectionTransformPose(
             j = i
         }
         return inside
+    }
+
+    /** Whether the point ([x], [y]) lies inside the turned box, whatever shape the picture in it has. */
+    fun frameContains(x: Float, y: Float): Boolean {
+        val local = rotate(x - centerX, y - centerY, -angle)
+        return abs(local.first) <= width / 2f && abs(local.second) <= height / 2f
+    }
+
+    /**
+     * The same picture in a box turned to [degrees], drawn close round it: scaling then goes along the
+     * box's new sides, so a shape that lies at an angle keeps its right angles.
+     */
+    fun withFrameAngle(degrees: Float): SelectionTransformPose {
+        val picture = mesh ?: sourceCorners()
+        val turned = picture.map { (x, y) -> rotate(x, y, -degrees) }
+        val left = turned.minOf { it.first }; val right = turned.maxOf { it.first }
+        val top = turned.minOf { it.second }; val bottom = turned.maxOf { it.second }
+        val center = rotate((left + right) / 2f, (top + bottom) / 2f, degrees)
+        return copy(centerX = center.first, centerY = center.second, width = (right - left).coerceAtLeast(1f),
+            height = (bottom - top).coerceAtLeast(1f), angle = degrees.mod(360f), corners = if (mesh == null) picture else null)
+    }
+
+    /** How far the picture's quad was only moved from [original], or null when it changed in any other way. */
+    private fun movedFrom(original: SelectionTransformPose): Pair<Float, Float>? {
+        val from = original.sourceCorners(); val to = corners ?: return null
+        val dx = to[0].first - from[0].first; val dy = to[0].second - from[0].second
+        return (dx to dy).takeIf { to.indices.all { i -> abs(to[i].first - from[i].first - dx) < 1e-3f && abs(to[i].second - from[i].second - dy) < 1e-3f } }
     }
 
     fun affineFrom(original: SelectionTransformPose) = SelectionAffineTransform(
@@ -92,12 +116,16 @@ data class SelectionTransformPose(
         corners = corners?.map { (x, y) -> x + dx to y + dy }, mesh = mesh?.map { (x, y) -> x + dx to y + dy })
 
     fun rasterMappingFrom(original: SelectionTransformPose, overlap: SelectionOverlap = SelectionOverlap.COVER): SelectionRasterTransform =
-        mesh?.let { SelectionMeshMapping(original.centerX-original.width/2, original.centerY-original.height/2, original.width, original.height, it, meshColumns, meshRows, meshSurface, overlap) } ?: corners?.let { SelectionProjectiveMapping(original.centerX-original.width/2, original.centerY-original.height/2,
+        mesh?.let { SelectionMeshMapping(original.centerX-original.width/2, original.centerY-original.height/2, original.width, original.height, it, meshColumns, meshRows, meshSurface, overlap) } ?: movedFrom(original)?.let { (dx, dy) ->
+            SelectionAffineTransform(original.centerX, original.centerY, 1f, 1f, 0f, dx, dy) } ?: corners?.let { SelectionProjectiveMapping(original.centerX-original.width/2, original.centerY-original.height/2,
             original.width, original.height, it) } ?: affineFrom(original)
 
     /** Affine controls after Distort operate on the retained original quad, never its raster preview. */
     fun withPose(next: SelectionTransformPose): SelectionTransformPose {
         val quad = mesh ?: corners ?: return next
+        // A move alone keeps every pixel exactly as it was.
+        if (next.width == width && next.height == height && next.angle == angle && next.flippedX == flippedX && next.flippedY == flippedY)
+            return translated(next.centerX - centerX, next.centerY - centerY)
         val mappedPoints = quad.map { (x,y) ->
             val local = rotate(x-centerX, y-centerY, -angle)
             val mapped = rotate(local.first*next.width/width * if (next.flippedX != flippedX) -1f else 1f,

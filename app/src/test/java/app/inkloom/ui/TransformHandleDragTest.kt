@@ -111,6 +111,54 @@ class TransformHandleDragTest {
         }
     }
 
+    private fun SelectionCanvasTransform.drag(vararg points: Pair<Float, Float>) = points.forEachIndexed { index, point ->
+        val action = when (index) { 0 -> MotionEvent.ACTION_DOWN; points.lastIndex -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
+        MotionEvent.obtain(0L, 0L, action, point.first, point.second, 0).also {
+            try { touch(it, point.first, point.second, 100, 100, 1f) } finally { it.recycle() }
+        }
+    }
+
+    @Test fun turningTheFrameAloneLeavesThePictureAndTurnsTheBox() {
+        val transform = SelectionCanvasTransform(box, 100, 100, 1f, changed = {})
+        transform.frameOnly = true
+        transform.drag(90f to 50f, 78.28f to 78.28f, 78.28f to 78.28f)
+        assertEquals(45f, transform.pose.angle, .1f)
+        assertMaps(transform, (30f to 40f) to (30f to 40f), (70f to 40f) to (70f to 40f), (70f to 60f) to (70f to 60f), (30f to 60f) to (30f to 60f))
+        // The scale read out stays 100 %, though the turned box round the picture has another size.
+        assertEquals(100f, 100f * transform.pose.width / transform.scaleOriginal.width, .01f)
+        assertEquals(100f, 100f * transform.pose.height / transform.scaleOriginal.height, .01f)
+    }
+
+    @Test fun scalingAfterAFrameTurnGoesAlongTheFramesSides() {
+        val transform = SelectionCanvasTransform(box, 100, 100, 1f, changed = {})
+        transform.frameOnly = true
+        transform.drag(90f to 50f, 78.28f to 78.28f, 78.28f to 78.28f)
+        val pose = transform.pose
+        val along = Math.toRadians(pose.angle.toDouble()).let { kotlin.math.cos(it).toFloat() to kotlin.math.sin(it).toFloat() }
+        val edge = 50f + along.first * pose.width / 2f to 50f + along.second * pose.width / 2f
+        val to = edge.first + along.first * 10f to edge.second + along.second * 10f
+        transform.drag(edge, to, to)
+        // Distances along the frame's side grow by one factor; across it nothing moves.
+        val factor = (pose.width + 10f) / pose.width
+        val mapping = transform.pose.rasterMappingFrom(box)
+        val (ax, ay) = mapping.forward(50f, 50f); val (bx, by) = mapping.forward(50f + along.first * 5f, 50f + along.second * 5f)
+        assertEquals(5f * factor, kotlin.math.hypot(bx - ax, by - ay), .05f)
+        val (cx, cy) = mapping.forward(50f - along.second * 5f, 50f + along.first * 5f)
+        assertEquals(5f, kotlin.math.hypot(cx - ax, cy - ay), .05f)
+    }
+
+    @Test fun movingAfterAFrameTurnOnlyMovesThePicture() {
+        val transform = SelectionCanvasTransform(box, 100, 100, 1f, changed = {})
+        transform.frameOnly = true
+        transform.drag(90f to 50f, 78.28f to 78.28f, 78.28f to 78.28f)
+        transform.drag(50f to 44f, 56f to 48f, 62f to 52f)
+        val mapping = transform.pose.rasterMappingFrom(box)
+        assertTrue("$mapping", mapping is app.inkloom.engine.v5.tools.SelectionAffineTransform)
+        val (x, y) = mapping.forward(30f, 40f); val (x2, y2) = mapping.forward(70f, 60f)
+        assertEquals(40f, x2 - x, 1e-3f); assertEquals(20f, y2 - y, 1e-3f)
+        assertTrue("moved right", x > 38f)
+    }
+
     @Test fun rotate90AndFlipTurnTheBoxAboutItsCentre() {
         val transform = SelectionCanvasTransform(box, 100, 100, 1f, changed = {})
         transform.rotate90(clockwise = true)
@@ -131,13 +179,13 @@ class TransformHandleDragTest {
 
     @Test fun anOpenTransformReplacesTheToolsSettingsWithItsPanelAlwaysShown() {
         val rows = panel()
-        assertEquals(listOf("transform.mode", "transform.finish", "transform.keepLineWidth", "transform.mesh", "transform.overlap",
+        assertEquals(listOf("transform.mode", "transform.finish", "transform.frameOnly", "transform.keepLineWidth", "transform.mesh", "transform.overlap",
             "transform.flip", "transform.rotate90", "transform.resampling",
             "transform.resampling.drag", "transform.resampling.preview", "transform.resampling.result"), rows.map { it.id })
                 assertEquals("确定 · 中止", rows[1].label)
-        assertEquals(listOf("维持图形的线宽", "分割数", "重叠区域"), rows.subList(2, 5).map { it.label })
-        assertEquals("水平翻转 · 垂直翻转", rows[5].label)
-        assertEquals("逆时针 90° · 顺时针 90°", rows[6].label)
+        assertEquals(listOf("只转框，不转内容", "维持图形的线宽", "分割数", "重叠区域"), rows.subList(2, 6).map { it.label })
+        assertEquals("水平翻转 · 垂直翻转", rows[6].label)
+        assertEquals("逆时针 90° · 顺时针 90°", rows[7].label)
         assertEquals(listOf("自由变换", "缩放", "扭曲", "旋转", "透视", "晶格变形", "网格变形"), TransformPanelModes.map { transformPanelModeLabel(it, UiLanguage.SIMPLIFIED_CHINESE) })
         assertEquals(listOf("拖动时", "预览", "确定时"), rows.takeLast(3).map { it.label })
     }
@@ -177,7 +225,7 @@ class TransformHandleDragTest {
     }
 
     @Test fun pixelArtHasNoResamplingToChoose() =
-        assertEquals(listOf("transform.mode", "transform.finish", "transform.keepLineWidth", "transform.mesh", "transform.overlap",
+        assertEquals(listOf("transform.mode", "transform.finish", "transform.frameOnly", "transform.keepLineWidth", "transform.mesh", "transform.overlap",
             "transform.flip", "transform.rotate90"), panel(pixelSizes = true).map { it.id })
 
     @Test fun resamplingChoicesReadAsTheirQuality() {

@@ -3,7 +3,7 @@ package app.inkloom.color
 import kotlin.math.roundToInt
 
 /** The slider sets of the Color Slider palette. */
-enum class ColorSliderMode { RGB, HSV, CMYK, LAB }
+enum class ColorSliderMode { RGB, HSV, CMYK, LAB, LCH }
 
 /** One slider: its short name and range, in the units it is typed in. */
 data class ColorChannel(val name: String, val range: ClosedFloatingPointRange<Float>) {
@@ -14,7 +14,8 @@ data class ColorChannel(val name: String, val range: ClosedFloatingPointRange<Fl
 
 /**
  * The values a slider set shows for a colour, and the colour a set of values makes. Values are in
- * slider units: 0..255 for RGB, degrees and percent for HSV, percent for CMYK, L*a*b* for Lab.
+ * slider units: 0..255 for RGB, degrees and percent for HSV, percent for CMYK, L*a*b* for Lab;
+ * for LCH, OKLCH's lightness in percent, chroma in percent of .4 as CSS counts it, and hue in degrees.
  */
 /** How the CMYK sliders turn colours into inks and back: plain arithmetic, or a CMYK profile under preview. */
 interface CmykConversion {
@@ -30,6 +31,7 @@ object ColorSliders {
     private val HSV = listOf(ColorChannel("H", 0f..360f), ColorChannel("S", 0f..100f), ColorChannel("V", 0f..100f))
     private val CMYK = listOf(ColorChannel("C", 0f..100f), ColorChannel("M", 0f..100f), ColorChannel("Y", 0f..100f), ColorChannel("K", 0f..100f))
     private val LAB = listOf(ColorChannel("L", 0f..100f), ColorChannel("a", -128f..127f), ColorChannel("b", -128f..127f))
+    private val LCH = listOf(ColorChannel("L", 0f..100f), ColorChannel("C", 0f..OkLch.MAX_CHROMA / OkLch.FULL_CHROMA * 100f), ColorChannel("H", 0f..360f))
 
     /** Gradient tracks are drawn through this many colours. */
     const val TRACK_STOPS = 13
@@ -39,6 +41,7 @@ object ColorSliders {
         ColorSliderMode.HSV -> HSV
         ColorSliderMode.CMYK -> CMYK
         ColorSliderMode.LAB -> LAB
+        ColorSliderMode.LCH -> LCH
     }
 
     fun values(mode: ColorSliderMode, argb: Int): List<Float> = when (mode) {
@@ -46,6 +49,7 @@ object ColorSliders {
         ColorSliderMode.HSV -> ColorSpaces.toHsv(argb).let { listOf(it.hue, it.saturation * 100f, it.value * 100f) }
         ColorSliderMode.CMYK -> (cmykConversion?.toCmyk(argb) ?: ColorSpaces.toCmyk(argb)).let { listOf(it.cyan, it.magenta, it.yellow, it.black).map { v -> v * 100f } }
         ColorSliderMode.LAB -> ColorSpaces.toLab(argb).let { listOf(it.lightness, it.a, it.b) }
+        ColorSliderMode.LCH -> ColorSpaces.toOkLch(argb).let { listOf(it.lightness * 100f, it.chroma / OkLch.FULL_CHROMA * 100f, it.hue) }
     }
 
     fun color(mode: ColorSliderMode, values: List<Float>, alpha: Int = 255): Int {
@@ -56,6 +60,7 @@ object ColorSliders {
             ColorSliderMode.CMYK -> Cmyk(v[0] / 100f, v[1] / 100f, v[2] / 100f, v[3] / 100f).let { inks ->
                 cmykConversion?.fromCmyk(inks, alpha) ?: ColorSpaces.fromCmyk(inks, alpha) }
             ColorSliderMode.LAB -> ColorSpaces.fromLab(Lab(v[0], v[1], v[2]), alpha)
+            ColorSliderMode.LCH -> ColorSpaces.fromOkLch(OkLch(v[0] / 100f, v[1] / 100f * OkLch.FULL_CHROMA, v[2]), alpha)
         }
     }
 

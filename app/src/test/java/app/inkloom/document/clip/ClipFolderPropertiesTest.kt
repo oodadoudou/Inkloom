@@ -22,6 +22,15 @@ class ClipFolderPropertiesTest {
         assertTrue(plan.children.isEmpty())
     }
 
+    /** .clip's own edge is always outside: another one is written as the pixels it shows. */
+    @Test fun aFolderWithAnInsideEdgeIsWrittenAsWhatItShows() {
+        val folder = InkLayer(id = "f", name = "Folder", role = LayerRole.FOLDER, borderEffect = LayerBorderEffect.Edge(2f, 0xFFFFFFFF, antiAlias = true,
+            placement = app.inkloom.engine.v5.selection.SelectionStrokePlacement.INSIDE))
+        val plan = ClipExportPlanner.plan(page(folder), 100, 100, 72f, true).layers.single()
+        assertEquals(false, plan.folder)
+        assertEquals(null, plan.effects)
+    }
+
     @Test fun aFolderWithOnlyAnEdgeStaysAFolderWithTheEdgeAsALayerProperty() {
         val folder = InkLayer(id = "f", name = "Folder", role = LayerRole.FOLDER, borderEffect = LayerBorderEffect.Edge(2f, 0xFFFFFFFF, antiAlias = true))
         val plan = ClipExportPlanner.plan(page(folder), 100, 100, 72f, true).layers.single()

@@ -516,6 +516,7 @@ internal fun bindCanvasRulers(view: InkCanvasView, page: app.inkloom.document.In
         view.showSelectionBorder = snap.selectionBorder
         view.showVectorPaths = snap.vectorPaths
         view.showToneArea = snap.toneArea
+        view.greyPreview = snap.greyMode.takeIf { snap.greyPreview }
     }
     view.toolRulerSnapping = settings.toolRulerSnapping
     if (view.rulerTool.mode != settings.rulerToolMode) { view.rulerTool.cancelDraft(); view.rulerTool.mode = settings.rulerToolMode }

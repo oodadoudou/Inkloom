@@ -49,6 +49,9 @@ data class ViewSnapSettings(
     val safetyMargin: Boolean = true,
     /** View > Paper: the paper shows on the canvas (display only). */
     val paper: Boolean = true,
+    /** View > Greyscale preview: the canvas in greys (display only), by luminance instead of the lightness the eye sees. */
+    val greyPreview: Boolean = false,
+    val greyByLuminance: Boolean = false,
     /** View > Transform launcher and Object launcher: the bars shown while transforming and for picked objects. */
     val transformLauncher: Boolean = true,
     val objectLauncher: Boolean = true,
@@ -61,6 +64,9 @@ data class ViewSnapSettings(
     val onScreenWidth: Float = 9f,
     val onScreenHeight: Float = 16f,
 ) {
+    /** How the greyscale preview and window make their greys. */
+    val greyMode: app.inkloom.color.GreyMode get() = if (greyByLuminance) app.inkloom.color.GreyMode.LUMINANCE else app.inkloom.color.GreyMode.LIGHTNESS
+
     /** The comic page marks the canvas shows. */
     /** Whether objects other than frame borders snap to the canvas edge and inner border. */
     val objectsSnapToBorders: Boolean get() = snapToBorders && !snapOnlyFrameBorder
@@ -109,6 +115,8 @@ object ViewSnapCodec {
             transparentArea = flag("transparent", defaults.transparentArea),
             safetyMargin = flag("safety", defaults.safetyMargin),
             paper = flag("paper", defaults.paper),
+            greyPreview = flag("grey", defaults.greyPreview),
+            greyByLuminance = flag("greylum", defaults.greyByLuminance),
             transformLauncher = flag("tlauncher", defaults.transformLauncher),
             objectLauncher = flag("olauncher", defaults.objectLauncher),
             textLauncher = flag("xlauncher", defaults.textLauncher),
@@ -130,6 +138,7 @@ object ViewSnapCodec {
         "fitnav" to settings.fitToNavigator.bit(), "scroll" to settings.scrollBar.bit(), "vpath" to settings.vectorPaths.bit(),
         "tonearea" to settings.toneArea.bit(), "fps" to settings.playbackFps.bit(),
         "screen" to settings.onScreenArea.bit(), "transparent" to settings.transparentArea.bit(), "safety" to settings.safetyMargin.bit(), "paper" to settings.paper.bit(),
+        "grey" to settings.greyPreview.bit(), "greylum" to settings.greyByLuminance.bit(),
         "tlauncher" to settings.transformLauncher.bit(), "olauncher" to settings.objectLauncher.bit(), "xlauncher" to settings.textLauncher.bit(), "celonly" to settings.editingCelOnly.bit(), "camera" to settings.cameraFrame.bit(), "sw" to settings.onScreenWidth.toString(), "sh" to settings.onScreenHeight.toString(),
     ).joinToString(",") { (key, value) -> "$key=$value" }
 

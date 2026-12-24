@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.edit
 import app.inkloom.color.ColorTriangle
+import app.inkloom.color.EvenLightnessField
+import app.inkloom.color.OkLch
 import app.inkloom.engine.v5.diagnostics.ColorPickerInteractionTrace
 import app.inkloom.settings.text
 import app.inkloom.settings.UiLanguage
@@ -64,7 +66,24 @@ import kotlin.math.*
 
 internal data class ColorPairControls(val foreground: Int, val background: Int, val secondarySelected: Boolean, val select: (Boolean) -> Unit)
 
-/** The wheel, marker and pointer inverse share one fixed HLS triangle / HSV square model. */
+/** What stands inside the hue ring, in the order the shape button steps through them. */
+internal enum class WheelShape {
+    /** HLS: white, the pure hue and black at the corners. */
+    TRIANGLE,
+    /** HSV: saturation across, value up. */
+    SQUARE,
+    /** OKLCH: chroma across, lightness up; turning the hue leaves the lightness the eye sees. */
+    EVEN_LIGHTNESS;
+
+    val next: WheelShape get() = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        /** The shape saved as [name]; before there were three, [triangle] told the first two apart. */
+        fun saved(name: String?, triangle: Boolean): WheelShape = entries.firstOrNull { it.name == name } ?: if (triangle) TRIANGLE else SQUARE
+    }
+}
+
+/** The wheel, marker and pointer inverse share one model per [WheelShape]. */
 @Composable
 internal fun ColorWheelPanel(
     color: Int,
@@ -88,7 +107,9 @@ internal fun ColorWheelPanel(
     val preferences = remember(context) { context.getSharedPreferences("inkloom_color_palette", Context.MODE_PRIVATE) }
     // A compact column starts on the saturation/value square; a choice the user made is kept everywhere.
     val defaultTriangle = panelMetrics.wheelTriangle
-    var triangleMode by remember { mutableStateOf(preferences.getBoolean("wheelHlsTriangle", defaultTriangle)) }
+    var shape by remember { mutableStateOf(WheelShape.saved(preferences.getString("wheelShape", null), preferences.getBoolean("wheelHlsTriangle", defaultTriangle))) }
+    val triangleMode = shape == WheelShape.TRIANGLE
+    val even = shape == WheelShape.EVEN_LIGHTNESS
     var rgbValues by remember { mutableStateOf(preferences.getBoolean("wheelRgbValues", true)) }
     var draft by remember { mutableStateOf(initialDraft ?: ColorPickerDraft.fromColor(color)) }
     var editStart by remember { mutableStateOf<ColorPickerDraft?>(null) }
@@ -110,9 +131,10 @@ internal fun ColorWheelPanel(
     val proof = app.inkloom.color.ColorPreviewProof.active
     fun shown(color: Int) = Color(proof?.proof(color) ?: color)
     val hueColor = shown(AndroidColor.HSVToColor(floatArrayOf(draft.hue, 1f, 1f)))
-    val spectrum = remember(proof) {
+    val spectrum = remember(proof, even) {
         ColorPickerInteractionTrace.hueRingAllocation()
-        if (proof == null) Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red))
+        if (even) Brush.sweepGradient((0..36).map { shown(EvenLightnessField.ring(it * 10f)) })
+        else if (proof == null) Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red))
         else Brush.sweepGradient((0..24).map { shown(AndroidColor.HSVToColor(floatArrayOf(it * 15f, 1f, 1f))) })
     }
     val saturation = remember(hueColor, proof) {
@@ -120,9 +142,18 @@ internal fun ColorWheelPanel(
         Brush.horizontalGradient(listOf(shown(AndroidColor.WHITE), hueColor))
     }
     val darkness = remember(proof) { Brush.verticalGradient(listOf(Color.Transparent, shown(AndroidColor.BLACK))) }
+    // Hues a quarter of a degree apart look the same: the field is made again only past that.
+    val fieldHue = (draft.lch.hue * 4f).roundToInt() / 4f
+    val evenField = if (!even) null else remember(fieldHue, proof) {
+        val size = if (proof == null) 96 else 32
+        android.graphics.Bitmap.createBitmap(EvenLightnessField.pixels(fieldHue, size) { proof?.proof(it) ?: it }, size, size, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+    val evenReach = if (!even) 1f else remember(fieldHue) { EvenLightnessField.reach(fieldHue) }
+    val checkerLight = Color(LocalCanvasPreferences.current.checkerColor1.toInt())
+    val checkerDark = Color(LocalCanvasPreferences.current.checkerColor2.toInt())
     val vertexPaint = remember { Paint().apply { this.color = Color.White } }
     val ringLabel = tr("Hue ring", "色相环")
-    val fieldLabel = tr("Saturation and brightness field", "饱和度和明度区域")
+    val fieldLabel = if (even) tr("Chroma and lightness field", "彩度和明度区域") else tr("Saturation and brightness field", "饱和度和明度区域")
     val screenDensity = LocalDensity.current
     var panelWidth by remember { mutableStateOf(Dp.Unspecified) }
     val narrow = panelWidth != Dp.Unspecified && panelWidth < PanelMetrics.NarrowWheelWidth
@@ -131,7 +162,7 @@ internal fun ColorWheelPanel(
     val valuesLine = narrow && maximumHeight >= SHORT_VALUES_HEIGHT
     Column(Modifier.fillMaxWidth().background(Paper).onSizeChanged { panelWidth = with(screenDensity) { it.width.toDp() } }) {
         var visibleWheelSize by remember { mutableStateOf(IntSize.Zero) }
-        val wheelInput = Modifier.onSizeChanged { visibleWheelSize = it }.pointerInput(triangleMode, visibleWheelSize) {
+        val wheelInput = Modifier.onSizeChanged { visibleWheelSize = it }.pointerInput(shape, visibleWheelSize) {
             if (size.width == 0 || size.height == 0) return@pointerInput
             val side = size.height.toFloat()
             val ringCenter = Offset(size.width / 2f, side / 2f)
@@ -152,13 +183,16 @@ internal fun ColorWheelPanel(
                 if (hueGesture) {
                     val relative = point - ringCenter
                     val angle = atan2(relative.y, relative.x) * 180f / PI.toFloat()
-                    base.withHsv(hue = ((angle - 210f) % 360f + 360f) % 360f)
+                    if (even) base.withLch(hue = angle - EvenLightnessField.RING_TURN)
+                    else base.withHsv(hue = ((angle - 210f) % 360f + 360f) % 360f)
                 } else {
                     val local = point - fieldOrigin
                     if (triangleMode) {
                         val weights = triangle.weights(local.x, local.y)
                         base.withHsv(saturation = if (weights.value > 0f) weights.saturation else base.saturation, value = weights.value)
-                    } else base.withHsv(saturation = local.x / fieldWidth, value = 1f - local.y / fieldHeight)
+                    } else if (even) base.withLch(lightness = 1f - local.y / fieldHeight,
+                        chroma = (local.x / fieldWidth).coerceIn(0f, 1f) * EvenLightnessField.reach(base.lch.hue))
+                    else base.withHsv(saturation = local.x / fieldWidth, value = 1f - local.y / fieldHeight)
                 }
             }, { updateLatest(it) }, { publishLatest(it) })
         }
@@ -166,10 +200,10 @@ internal fun ColorWheelPanel(
                 Canvas(Modifier.semantics { contentDescription = ringLabel }) {
                     val outer = size.minDimension / 2f - 3.dp.toPx()
                     val thickness = outer * .17f
-                    rotate(210f) { drawCircle(spectrum, outer - thickness / 2f, style = Stroke(thickness)) }
+                    rotate(if (even) EvenLightnessField.RING_TURN else 210f) { drawCircle(spectrum, outer - thickness / 2f, style = Stroke(thickness)) }
                     drawCircle(Color(0xff222222), outer, style = Stroke(.75.dp.toPx()))
                     drawCircle(Color(0xff222222), outer - thickness, style = Stroke(.75.dp.toPx()))
-                    rotate(draft.hue + 210f) {
+                    rotate(if (even) draft.lch.hue + EvenLightnessField.RING_TURN else draft.hue + 210f) {
                         val marker = Offset(center.x + outer - thickness - 1.dp.toPx(), center.y - 3.dp.toPx())
                         drawRect(Color.Black, marker, Size(thickness + 2.dp.toPx(), 6.dp.toPx()))
                         drawRect(Color.White, marker + Offset(1.dp.toPx(), 1.dp.toPx()), Size(thickness, 4.dp.toPx()), style = Stroke(1.5.dp.toPx()))
@@ -184,6 +218,15 @@ internal fun ColorWheelPanel(
                         drawPath(outline, Color(0xff222222), style = Stroke(.8.dp.toPx()))
                         val p = ColorTriangle(size.width, size.height).position(draft.saturation, draft.value)
                         marker = Offset(p.x, p.y)
+                    } else if (evenField != null) {
+                        // Where the screen has no such colour the field is a checkerboard, as for transparency.
+                        val cell = 5.dp.toPx()
+                        drawRect(checkerLight)
+                        for (y in 0..(size.height / cell).toInt()) for (x in 0..(size.width / cell).toInt()) if ((x + y) % 2 == 0)
+                            drawRect(checkerDark, Offset(x * cell, y * cell), Size(minOf(cell, size.width - x * cell), minOf(cell, size.height - y * cell)))
+                        drawImage(evenField, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+                        drawRect(Color(0xff222222), style = Stroke(.8.dp.toPx()))
+                        marker = Offset((draft.lch.chroma / evenReach).coerceIn(0f, 1f) * size.width, (1f - draft.lch.lightness) * size.height)
                     } else {
                         drawRect(saturation); drawRect(darkness)
                         drawRect(Color(0xff222222), style = Stroke(.8.dp.toPx()))
@@ -199,6 +242,7 @@ internal fun ColorWheelPanel(
                 .combinedClickable(onClick = { rgbValues = !rgbValues; preferences.edit { putBoolean("wheelRgbValues", rgbValues) } }, onLongClick = { editStart = draft }),
                 horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 val values = if (rgbValues) listOf("R" to AndroidColor.red(draft.color).toString(), "G" to AndroidColor.green(draft.color).toString(), "B" to AndroidColor.blue(draft.color).toString())
+                    else if (even) listOf("L" to "${(draft.lch.lightness * 100).roundToInt()}", "C" to "${(draft.lch.chroma / OkLch.FULL_CHROMA * 100).roundToInt()}", "H" to "${draft.lch.hue.roundToInt()}°")
                     else if (triangleMode) listOf("H" to "${draft.hue.roundToInt()}°", "L" to "${(draft.lightness * 100).roundToInt()}", "S" to "${(draft.hlsSaturation * 100).roundToInt()}")
                     else listOf("H" to "${draft.hue.roundToInt()}°", "S" to "${(draft.saturation * 100).roundToInt()}", "V" to "${(draft.value * 100).roundToInt()}")
                 values.forEach { (label, value) -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -230,9 +274,13 @@ internal fun ColorWheelPanel(
             IconButton(onClick = { editStart = draft }, modifier = Modifier.size(28.dp)) {
                 Icon(InkloomIcons.Properties, tr("Edit color values", "编辑颜色数值"), Modifier.size(17.dp), tint = MutedInk)
             }
-            IconButton(onClick = { triangleMode = !triangleMode; preferences.edit { putBoolean("wheelHlsTriangle", triangleMode) } }, modifier = Modifier.size(28.dp)) {
-                Icon(if (triangleMode) InkloomIcons.Square else InkloomIcons.Triangle,
-                    if (triangleMode) tr("Use HSV square", "切换 HSV 方形") else tr("Use HLS triangle", "切换 HLS 三角形"), Modifier.size(18.dp), tint = MutedInk)
+            IconButton(onClick = { shape = shape.next; preferences.edit { putString("wheelShape", shape.name) } }, modifier = Modifier.size(28.dp)) {
+                val (icon, label) = when (shape.next) {
+                    WheelShape.TRIANGLE -> InkloomIcons.Triangle to tr("Use HLS triangle", "切换 HLS 三角形")
+                    WheelShape.SQUARE -> InkloomIcons.Square to tr("Use HSV square", "切换 HSV 方形")
+                    WheelShape.EVEN_LIGHTNESS -> InkloomIcons.EvenLightness to tr("Use even-lightness wheel (LCH)", "切换等明度色轮（LCH）")
+                }
+                Icon(icon, label, Modifier.size(18.dp), tint = MutedInk)
             }
             if (onResizeWidth != null) Box(Modifier.size(20.dp, 30.dp).semantics { contentDescription = tr("Resize color picker", "调整色环大小") }
                 .pointerInput(onResizeWidth) { detectDragGestures { change, amount -> change.consume(); onResizeWidth(amount.x / density.density) } }, contentAlignment = Alignment.Center) {
@@ -259,6 +307,10 @@ internal fun ColorWheelPanel(
                             update(draft.withColor((draft.color and (255 shl shift).inv()) or (value.roundToInt() shl shift)))
                         }
                     }
+                } else if (even) {
+                    ColorValueInput("L", draft.lch.lightness * 100, 100f) { update(draft.withLch(lightness = it / 100)) }
+                    ColorValueInput("C", draft.lch.chroma / OkLch.FULL_CHROMA * 100, OkLch.MAX_CHROMA / OkLch.FULL_CHROMA * 100) { update(draft.withLch(chroma = it / 100 * OkLch.FULL_CHROMA)) }
+                    ColorValueInput("H", draft.lch.hue, 360f) { update(draft.withLch(hue = it)) }
                 } else {
                     ColorValueInput("H", draft.hue, 360f) { update(draft.withHsv(hue = it)) }
                     if (triangleMode) {

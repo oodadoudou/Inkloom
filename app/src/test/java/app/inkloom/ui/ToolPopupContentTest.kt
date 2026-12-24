@@ -146,6 +146,19 @@ class ToolPopupContentTest {
     }
 
     @Test
+    fun aViewToolOffersItsOwnSettingsWhateverDrawingToolIsUnderIt() {
+        fun ids(tool: EditorTool) = toolSettings(tool, ToolSettingsInput(AppSettings(), {})).map(ToolSetting::id)
+        try {
+            ViewToolSelection.pick(app.inkloom.settings.ViewToolKind.ROTATE)
+            assertTrue("rotate.stops" in ids(EditorTool.PEN))
+            assertEquals(ids(EditorTool.PEN), ids(EditorTool.SELECT))
+            ViewToolSelection.pick(app.inkloom.settings.ViewToolKind.HAND)
+            assertEquals(emptyList<String>(), ids(EditorTool.FILL))
+        } finally { ViewToolSelection.clear() }
+        assertTrue(ToolPropertyPins.TEXT_SIZE in ids(EditorTool.TEXT))
+    }
+
+    @Test
     fun theContextBarCarriesAtMostThreePinnedBars() {
         val rows = (1..5).map { index -> barSetting("bar$index", "Bar $index", ToolSettingValue(1f, 0f..2f, { "$it" }, {})) } +
             switchSetting("switch", "Switch", true) {}

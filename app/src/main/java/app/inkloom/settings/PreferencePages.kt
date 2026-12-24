@@ -20,6 +20,8 @@ data class ToolPreferences(
     val figureDoubleTapConfirm: Boolean = true,
     /** Transparent colour on a layer with Lock transparent pixels paints white. */
     val lockedTransparentWhite: Boolean = false,
+    /** The eraser, and brushes that erase, work on a layer with Lock transparent pixels. */
+    val eraseLockedTransparent: Boolean = false,
     /** Figure tool guidelines: how a figure being made is shown. */
     val figureGuidelines: FigureGuidelines = FigureGuidelines.LINE_POINTS,
     /** A finger or mouse stroke's pressure is lowered at its start and end. */

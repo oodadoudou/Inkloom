@@ -24,10 +24,10 @@ object LayerSwitches {
     /**
      * How a brush stroke lands on a layer: over its pixels, or, with transparent pixels locked,
      * only on the pixels it already has. Null: an erasing stroke on a locked layer, which would
-     * change the transparency the lock keeps, is refused.
+     * change the transparency the lock keeps, is refused, unless the user lets the eraser through ([eraseLocked]).
      */
-    fun strokeBlend(erase: Boolean, alphaLocked: Boolean): DryBlend? = when {
-        erase && alphaLocked -> null
+    fun strokeBlend(erase: Boolean, alphaLocked: Boolean, eraseLocked: Boolean = false): DryBlend? = when {
+        erase && alphaLocked && !eraseLocked -> null
         erase -> DryBlend.DESTINATION_OUT
         alphaLocked -> DryBlend.SOURCE_ATOP
         else -> DryBlend.SOURCE_OVER

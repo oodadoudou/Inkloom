@@ -26,6 +26,9 @@ internal class TransformSettingsInput(
     /** The open mesh's divisions along a side (none while there is no mesh), and what sets them. */
     val meshDivisions: Int? = null,
     val onMeshDivisions: (Int) -> Unit = {},
+    /** Turning turns the frame alone. */
+    val frameOnly: Boolean = false,
+    val onFrameOnly: (Boolean) -> Unit = {},
 )
 
 /** The modes the transform panel lists, in the reference app's order. */
@@ -93,6 +96,7 @@ internal fun transformSettings(input: ToolSettingsInput, transform: TransformSet
     val divisions = TransformPreferences.DIVISIONS.toList()
     val overlaps = SelectionOverlap.entries
     result.addAll(2, listOf(
+        switchSetting("transform.frameOnly", language.text("Turn only the frame", "只转框，不转内容"), transform.frameOnly) { transform.onFrameOnly(it) },
         switchSetting("transform.keepLineWidth", language.text("Keep shapes' line width", "维持图形的线宽"), kept.keepLineWidth) { keep(kept.copy(keepLineWidth = it)) },
         ToolSetting("transform.mesh", language.text("Divisions", "分割数"), pinnable = false) { modifier ->
             PropertyChoice(language.text("Divisions", "分割数"), divisions.map { "$it × $it" }, divisions.indexOf(transform.meshDivisions ?: kept.divisions),

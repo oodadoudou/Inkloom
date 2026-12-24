@@ -135,20 +135,17 @@ internal fun WorkspaceToolPropertiesPanel(
     title: String? = null,
     /** The tool's sub tools, switched with a tap above its settings; empty where another palette lists them. */
     subtools: List<ToolSubtool> = emptyList(),
+    /** The view tool picked over [tool], whose few settings stand here in full instead of the drawing tool's. */
+    viewTool: app.inkloom.settings.ViewToolKind? = null,
 ) {
     val language = settings.language
+    if (viewTool != null) return ViewToolPropertiesPanel(viewTool, toolSettings, subtools, language, modifier, topDivider)
     val dynamicsPopup = rememberBrushDynamicsPopupState()
     val brushLike = tool in setOf(EditorTool.PEN, EditorTool.ERASER, EditorTool.HIGHLIGHTER, EditorTool.SMUDGE, EditorTool.LIQUIFY)
     Column(modifier.fillMaxSize().background(Paper)) {
         if (topDivider) HorizontalDivider(color = app.inkloom.ui.theme.OutlineSoft)
         // The brush's own header names it, so the tool's name shows only for other tools.
-        if (brushSettings == null) {
-            Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title ?: toolLabel(tool, language), Modifier.weight(1f), color = Ink, fontSize = 13.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            HorizontalDivider(color = app.inkloom.ui.theme.OutlineSoft)
-        }
+        if (brushSettings == null) ToolPropertiesHeader(title ?: toolLabel(tool, language))
         // Short docked panels and large fonts: every property stays reachable by scrolling.
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
             .padding(horizontal = panelMetrics.panelPadding, vertical = panelMetrics.panelPaddingVertical),
@@ -178,6 +175,29 @@ internal fun WorkspaceToolPropertiesPanel(
     }
 }
 
+@Composable
+private fun ToolPropertiesHeader(title: String) {
+    Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), color = Ink, fontSize = 13.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    HorizontalDivider(color = app.inkloom.ui.theme.OutlineSoft)
+}
+
+@Composable
+private fun ViewToolPropertiesPanel(kind: app.inkloom.settings.ViewToolKind, rows: List<ToolSetting>, subtools: List<ToolSubtool>,
+    language: app.inkloom.settings.UiLanguage, modifier: Modifier, topDivider: Boolean) {
+    Column(modifier.fillMaxSize().background(Paper)) {
+        if (topDivider) HorizontalDivider(color = app.inkloom.ui.theme.OutlineSoft)
+        ToolPropertiesHeader(viewToolLabel(kind, language))
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+            .padding(horizontal = panelMetrics.panelPadding, vertical = panelMetrics.panelPaddingVertical),
+            verticalArrangement = Arrangement.spacedBy(PropertyRowGap)) {
+            if (subtools.isNotEmpty()) ToolSubtoolGrid(subtools)
+            rows.forEach { it.row(Modifier.fillMaxWidth()) }
+        }
+    }
+}
 
 /** A tool's short name, as the tool rail and its organizer show it. */
 internal fun toolLabel(tool: EditorTool, language: app.inkloom.settings.UiLanguage): String = when (tool) {

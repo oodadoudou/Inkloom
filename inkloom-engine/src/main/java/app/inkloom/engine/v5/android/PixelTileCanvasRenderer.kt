@@ -87,6 +87,15 @@ class PixelTileCanvasRenderer(
 
     /** How many bytes of tile bitmaps are kept from frame to frame. */
     val cacheCapacityBytes: Long get() = maximumCacheBytes
+
+    /**
+     * The most bytes of tile bitmaps one frame can take for a surface of [surfaceBytes] on a screen of
+     * [screenPixels], whatever the zoom: reduced bitmaps have at most two pixels to a screen pixel each way.
+     */
+    fun largestFrameBytes(surfaceBytes: Long, format: PixelTileFormat, screenPixels: Long): Long =
+        if (nearestNeighbor || format != PixelTileFormat.PREMULTIPLIED_SRGB_8888) surfaceBytes
+        else minOf(surfaceBytes, screenPixels * 4L * format.bytesPerPixel)
+
     val retainedBitmapByteSize: Long get() = retainedBytes
     val retainedConversionByteSize: Long get() = conversionScratch.size.toLong() * Int.SIZE_BYTES
     val retainedByteSize: Long get() = retainedBitmapByteSize + retainedConversionByteSize

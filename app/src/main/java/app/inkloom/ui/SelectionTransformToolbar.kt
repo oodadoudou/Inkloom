@@ -54,6 +54,7 @@ internal fun SelectionTransformToolbar(
     onReset: () -> Unit,
     onSnapping: (Boolean, Boolean, Float) -> Unit,
     onKeepOriginal: (Boolean) -> Unit,
+    onFrameOnly: (Boolean) -> Unit,
     onFinish: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     alignToTextPixels: Boolean = true,
@@ -80,6 +81,8 @@ internal fun SelectionTransformToolbar(
             TransformField("°", String.format(Locale.ROOT, "%.1f", state.pose.angle), t("Rotation angle", "旋转角度")) { text ->
                 typed(text)?.let { angle -> onScale(widthPercent, heightPercent, angle) }
             }
+            if (!state.mode.cornerHandles && !state.mode.meshHandles) TransformIcon(InkloomIcons.TurnFrame,
+                t("Turn only the frame, not the picture (hold ~)", "只转框，不转内容（按住 ~）"), state.frameOnly) { onFrameOnly(!state.frameOnly) }
             TransformIcon(InkloomIcons.Flip, t("Flip horizontal", "水平翻转"), false) { onFlip(true) }
             TransformIcon(InkloomIcons.Flip, t("Flip vertical", "垂直翻转"), false, Modifier.graphicsLayer { rotationZ = 90f }) { onFlip(false) }
             TransformIcon(InkloomIcons.Reset, t("Reset transform", "重置变换"), false, onClick = onReset)

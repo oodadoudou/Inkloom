@@ -93,6 +93,9 @@ object ClipCorrection {
             LayerAdjustmentKind.BRIGHTNESS_CONTRAST -> BRIGHTNESS_CONTRAST to ints(scaled(adjustment.brightness, 100), scaled(adjustment.contrast, 100))
             LayerAdjustmentKind.HUE_SATURATION -> HUE_SATURATION to ints(finite(adjustment.hueDegrees).roundToInt().coerceIn(-180, 180),
                 scaled(adjustment.saturation, 100), scaled(adjustment.luminosity, 100))
+            // The format has no vibrance: the nearest it holds is a saturation of half the amount, a middling colour's share.
+            LayerAdjustmentKind.VIBRANCE -> HUE_SATURATION to ints(0,
+                scaled(((1f + finite(adjustment.vibrance) / 2f) * (1f + finite(adjustment.saturation)) - 1f).coerceIn(-1f, 1f), 100), 0)
             LayerAdjustmentKind.LEVELS -> LEVELS to encodeLevels(adjustment)
             LayerAdjustmentKind.CURVES -> TONE_CURVE to encodeCurves(adjustment)
             LayerAdjustmentKind.COLOR_BALANCE -> COLOR_BALANCE to encodeColorBalance(adjustment)
