@@ -15,7 +15,13 @@ enum class SelectionTransformMode {
     SKEW,
     /** Perspective: a corner dragged along an edge moves the corner across that edge the other way. */
     PERSPECTIVE,
-    WARP, PUPPET;
+    /** Mesh: the picture passes through every point. */
+    WARP, PUPPET,
+    /** Lattice: the points form a control net that only pulls the picture toward them. */
+    LATTICE;
+
+    /** Modes whose handles are the points of a mesh. */
+    val meshHandles: Boolean get() = this == WARP || this == LATTICE || this == PUPPET
 
     /** Modes whose handles are the four corners of a quad rather than the box. */
     val cornerHandles: Boolean get() = this == DISTORT || this == EDGE_DISTORT || this == SKEW || this == PERSPECTIVE
@@ -37,11 +43,12 @@ data class SelectionTransformPose(
     val mesh: List<Pair<Float, Float>>? = null,
     val meshColumns: Int = 4,
     val meshRows: Int = 4,
+    val meshSurface: SelectionMeshSurface = SelectionMeshSurface.THROUGH,
 ) {
     init {
         require(listOf(centerX, centerY, width, height, angle).all(Float::isFinite))
         require(width > 0 && height > 0)
-        require(meshColumns in 3..9 && meshRows in 3..9)
+        require(meshColumns in 3..MAX_MESH_NODES && meshRows in 3..MAX_MESH_NODES)
         require(mesh == null || mesh.size == meshColumns * meshRows)
     }
 
@@ -84,8 +91,8 @@ data class SelectionTransformPose(
     fun translated(dx: Float, dy: Float): SelectionTransformPose = copy(centerX = centerX + dx, centerY = centerY + dy,
         corners = corners?.map { (x, y) -> x + dx to y + dy }, mesh = mesh?.map { (x, y) -> x + dx to y + dy })
 
-    fun rasterMappingFrom(original: SelectionTransformPose): SelectionRasterTransform =
-        mesh?.let { SelectionMeshMapping(original.centerX-original.width/2, original.centerY-original.height/2, original.width, original.height, it, meshColumns, meshRows) } ?: corners?.let { SelectionProjectiveMapping(original.centerX-original.width/2, original.centerY-original.height/2,
+    fun rasterMappingFrom(original: SelectionTransformPose, overlap: SelectionOverlap = SelectionOverlap.COVER): SelectionRasterTransform =
+        mesh?.let { SelectionMeshMapping(original.centerX-original.width/2, original.centerY-original.height/2, original.width, original.height, it, meshColumns, meshRows, meshSurface, overlap) } ?: corners?.let { SelectionProjectiveMapping(original.centerX-original.width/2, original.centerY-original.height/2,
             original.width, original.height, it) } ?: affineFrom(original)
 
     /** Affine controls after Distort operate on the retained original quad, never its raster preview. */
@@ -108,9 +115,12 @@ data class SelectionTransformPose(
 
     /** Changes mesh density without baking the current deformation into pixels. */
     fun withMeshDensity(columns: Int, rows: Int): SelectionTransformPose {
-        val nextColumns = columns.coerceIn(3, 9)
-        val nextRows = rows.coerceIn(3, 9)
+        val nextColumns = columns.coerceIn(3, MAX_MESH_NODES)
+        val nextRows = rows.coerceIn(3, MAX_MESH_NODES)
         if (nextColumns == meshColumns && nextRows == meshRows) return copy(mesh = lattice())
+        // A net's points do not lie on the picture: it is measured as a mesh, then hung on the new net.
+        if (mesh != null && meshSurface == SelectionMeshSurface.PULLED)
+            return withMeshSurface(SelectionMeshSurface.THROUGH).withMeshDensity(nextColumns, nextRows).withMeshSurface(meshSurface)
         val old = mesh?.let {
             SelectionMeshMapping(
                 0f,
@@ -120,6 +130,7 @@ data class SelectionTransformPose(
                 it,
                 meshColumns,
                 meshRows,
+                meshSurface,
             )
         }
         val q = sourceCorners()
@@ -133,6 +144,22 @@ data class SelectionTransformPose(
             }
         }
         return copy(corners = null, mesh = sampled, meshColumns = nextColumns, meshRows = nextRows)
+    }
+
+    /** The same deformation held by points that shape it the other way ([surface]), as Mesh and Lattice trade places. */
+    fun withMeshSurface(surface: SelectionMeshSurface): SelectionTransformPose {
+        val nodes = mesh
+        if (surface == meshSurface || nodes == null) return copy(meshSurface = surface)
+        fun shown(points: List<Pair<Float, Float>>, by: SelectionMeshSurface) =
+            SelectionMeshMapping.sampleNodes(points, meshColumns, meshRows, by)
+        if (surface == SelectionMeshSurface.THROUGH) return copy(meshSurface = surface, mesh = shown(nodes, meshSurface))
+        // The net's points are pushed out until the picture lies where each point of the mesh held it.
+        var net: List<Pair<Float, Float>> = nodes
+        repeat(NET_FIT_PASSES) {
+            val at = shown(net, surface)
+            net = net.mapIndexed { i, p -> p.first + nodes[i].first - at[i].first to p.second + nodes[i].second - at[i].second }
+        }
+        return copy(meshSurface = surface, mesh = net)
     }
 
     fun aligned(alignment: SelectionAlignment, referenceWidth: Float, referenceHeight: Float): SelectionTransformPose {
@@ -352,6 +379,8 @@ data class SelectionTransformPose(
     }
 
     companion object {
+        private const val NET_FIT_PASSES = 40
+
         fun rotate(x: Float, y: Float, angle: Float): Pair<Float, Float> {
             val rad = Math.toRadians(angle.toDouble())
             return (x * cos(rad) - y * sin(rad)).toFloat() to (x * sin(rad) + y * cos(rad)).toFloat()

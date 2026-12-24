@@ -40,8 +40,8 @@ class QuickBrushEditSession private constructor(
          * Ids this brush's production program doesn't offer are left out, so they never show.
          */
         fun start(source: ImportedBrush, optionIds: List<String>): QuickBrushEditSession {
-            require(source.toolBinding.role in setOf(BrushToolRole.PAINT, BrushToolRole.ERASE)) {
-                "Quick brush properties apply to painting and erasing. Use the tool controls for this tool."
+            require(source.toolBinding.role in setOf(BrushToolRole.PAINT, BrushToolRole.ERASE, BrushToolRole.SMUDGE, BrushToolRole.LIQUIFY)) {
+                "Quick brush properties apply to painting, erasing, blending and liquifying. Use the tool controls for this tool."
             }
             val preset = BrushPresetV5Import.requirePreset(source)
             require(preset.identity.id == source.id) { "Brush identity does not match its saved program" }
@@ -49,7 +49,7 @@ class QuickBrushEditSession private constructor(
             val owned = OwnedBrushPreset(preset, if (source.format == BrushFormat.SYSTEM) {
                 PresetOwnership.Factory(source.id)
             } else PresetOwnership.User(source.id, source.derivedFromFactoryId))
-            val available = BrushOptionDescriptors.productionPanels(preset).flatMap { it.second }.associateBy { it.id }
+            val available = BrushOptionDescriptors.offered(source, preset).flatMap { it.second }.associateBy { it.id }
             return QuickBrushEditSession(source, EditorWorkingCopy.start(owned), optionIds.distinct().mapNotNull(available::get))
         }
 

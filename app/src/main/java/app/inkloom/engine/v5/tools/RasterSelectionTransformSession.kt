@@ -83,11 +83,48 @@ class RasterSelectionTransformSession(
     private val occupiedSourceKeys = sourceKeys.intersect(originalPixels.tileKeys)
     // Immutable source data can be shared across all destination tiles and drag updates.
     // Bound the cache; large selections retain the existing sparse ROI path.
-    private val cachedNativeSource: NativeSource? by lazy {
-        val bounds = PixelRect(sourceBounds.left - 3, sourceBounds.top - 3,
-            sourceBounds.right + 3, sourceBounds.bottom + 3)
-            .intersect(PixelRect(0, 0, surface.logicalWidth, surface.logicalHeight))
-        if (bounds.width.toLong() * bounds.height > 1_048_576L) null else copyNativeSource(bounds)
+    private inner class Sampled(val pixels: PixelTileSurfaceSnapshot, val coverage: MaskTileSurfaceSnapshot, val selection: MaskTileSurfaceSnapshot,
+                                val reduction: SelectionReduction) {
+        private val area = PixelRect(0, 0, pixels.logicalWidth, pixels.logicalHeight)
+        val pixelTiles = if (reduction.isNone) samplingSource else SelectionSamplerSource(pixels, coverage)
+        /** The selection beside the pixels it was lifted with. */
+        val maskTiles = if (reduction.isNone) samplingSource else SelectionSamplerSource(pixels, selection)
+        private val cachedNative: NativeSource? by lazy {
+            val bounds = PixelRect(sourceBounds.left / reduction.x - 3, sourceBounds.top / reduction.y - 3,
+                (sourceBounds.right + reduction.x - 1) / reduction.x + 3, (sourceBounds.bottom + reduction.y - 1) / reduction.y + 3).intersect(area)
+            if (bounds.width.toLong() * bounds.height > 1_048_576L) null else copyNative(bounds)
+        }
+
+        fun native(destination: PixelRect, inverse: InverseSelectionMapping, halo: Int): NativeSource? {
+            val corners = listOf(destination.left to destination.top, destination.right to destination.top,
+                destination.right to destination.bottom, destination.left to destination.bottom)
+            if (inverse.crossesHorizon(corners)) return null
+            cachedNative?.let { return it }
+            val xs = corners.map { inverse.x(it.first.toFloat(), it.second.toFloat()) }
+            val ys = corners.map { inverse.y(it.first.toFloat(), it.second.toFloat()) }
+            val bounds = PixelRect(floor(xs.min()).toInt().coerceIn(0, area.right) - halo - 1,
+                floor(ys.min()).toInt().coerceIn(0, area.bottom) - halo - 1,
+                ceil(xs.max()).toInt().coerceIn(0, area.right) + halo + 1,
+                ceil(ys.max()).toInt().coerceIn(0, area.bottom) + halo + 1)
+                .intersect(area)
+            // A source this large stays sparse and uses the bounded per-pixel sampler instead of
+            // allocating an entire large logical page as an input ROI.
+            if (bounds.isEmpty || bounds.width.toLong() * bounds.height > 1_048_576L) return null
+            return copyNative(bounds)
+        }
+
+        private fun copyNative(bounds: PixelRect) = NativeSource(bounds,
+            if (pixels.pixelFormat.isHighPrecision) pixels.copyPremultipliedF16(bounds) else pixels.copyPremultipliedPixels(bounds),
+            if (reduction.isNone) rasterAlpha(bounds) else ByteArray(bounds.width * bounds.height) { -1 })
+    }
+    private val original = Sampled(originalPixels, originalSelection, originalSelection, SelectionReduction.NONE)
+    /** The last one made: a drag seldom changes how far the source is reduced. */
+    private var reduced: Sampled? = null
+    private fun sampled(reduction: SelectionReduction): Sampled = when {
+        reduction.isNone -> original
+        reduced?.reduction == reduction -> requireNotNull(reduced)
+        else -> ReducedSelectionSource(originalPixels, occupiedSourceKeys, ::rasterAlpha, originalSelection, maskSourceKeys, reduction)
+            .let { Sampled(it.pixels, it.whole, it.selection, reduction) }.also { reduced = it }
     }
     private var previewRecord: PixelTileTransactionRecord? = null
     private var previewDirty: PixelRect? = null
@@ -105,9 +142,11 @@ class RasterSelectionTransformSession(
 
         val affine = transform as? SelectionAffineTransform
         val identity = transform.isIdentity
-        val sampler = SelectionPixelSampler(originalPixels, originalSelection, interpolation, samplingSource)
-        val inverse = InverseSelectionMapping(transform)
-        val halo = interpolation.halo
+        val source = sampled(SelectionReduction.of(transform, interpolation, sourceBounds))
+        val reduction = source.reduction
+        val sampler = SelectionPixelSampler(source.pixels, source.coverage, interpolation, source.pixelTiles)
+        val inverse = InverseSelectionMapping(transform, reduction)
+        val halo = interpolation.halo * maxOf(reduction.x, reduction.y)
         val samplingBounds = PixelRect(sourceBounds.left - halo, sourceBounds.top - halo, sourceBounds.right + halo, sourceBounds.bottom + halo)
         val transformedBounds = transformedBounds(samplingBounds, transform, surface.logicalWidth, surface.logicalHeight)
         val dirty = sourceBounds.union(transformedBounds)
@@ -133,7 +172,7 @@ class RasterSelectionTransformSession(
                     tileBounds.right - tileLeft,
                     tileBounds.bottom - tileTop,
                 )
-                val nativeSource = if (identity || transform is SelectionMeshMapping) null else nativeSource(tileBounds, inverse, halo)
+                val nativeSource = if (identity || transform is SelectionMeshMapping) null else source.native(tileBounds, inverse, interpolation.halo)
                 val retainedAlpha = nativeSource?.let { if (keepOriginal) ByteArray(tileBounds.width * tileBounds.height) else rasterAlpha(tileBounds) }
                 when (surface.pixelFormat) {
                     PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> transaction.editTile(key, localDirty) { pixels, stride ->
@@ -142,7 +181,8 @@ class RasterSelectionTransformSession(
                             val original = pixels[(y - tileTop) * stride + x - tileLeft]
                             val value = if (identity) original else {
                                 val retained = if (keepOriginal) original else leftBehind(original, retainedMaskSource.mask(((x + .5f) * maskScaleX).toInt(), ((y + .5f) * maskScaleY).toInt()))
-                                sourceOver(sampler.selectedArgb(inverse.x(x + .5f, y + .5f), inverse.y(x + .5f, y + .5f)), retained)
+                                inverse.foldedOver(x + .5f, y + .5f)?.fold(retained) { below, (sx, sy) -> sourceOver(sampler.selectedArgb(sx, sy), below) }
+                                    ?: sourceOver(sampler.selectedArgb(inverse.x(x + .5f, y + .5f), inverse.y(x + .5f, y + .5f)), retained)
                             }
                             pixels[(y - tileTop) * stride + x - tileLeft] = value
                         }
@@ -153,7 +193,8 @@ class RasterSelectionTransformSession(
                             val original = pixels[(y - tileTop) * stride + x - tileLeft]
                             val value = if (identity) original else {
                                 val retained = if (keepOriginal) original else leftBehindF16(original, retainedMaskSource.mask(((x + .5f) * maskScaleX).toInt(), ((y + .5f) * maskScaleY).toInt()))
-                                SelectionPixelSampler.overF16(sampler.selectedF16(inverse.x(x + .5f, y + .5f), inverse.y(x + .5f, y + .5f)), retained)
+                                inverse.foldedOver(x + .5f, y + .5f)?.fold(retained) { below, (sx, sy) -> SelectionPixelSampler.overF16(sampler.selectedF16(sx, sy), below) }
+                                    ?: SelectionPixelSampler.overF16(sampler.selectedF16(inverse.x(x + .5f, y + .5f), inverse.y(x + .5f, y + .5f)), retained)
                             }
                             pixels[(y - tileTop) * stride + x - tileLeft] = value
                         }
@@ -178,7 +219,7 @@ class RasterSelectionTransformSession(
             if (interpolation == SelectionInterpolation.NEAREST) transformMaskTranslation(originalSelection, maskSourceKeys,
                 ceil(maskTranslation.translateX - .5f).toInt(), ceil(maskTranslation.translateY - .5f).toInt())
             else translateFilteredMask(maskDestinationKeys, maskTranslation.translateX, maskTranslation.translateY, interpolation)
-        } else transformMask(originalSelection, maskDestinationKeys, transform, sampler, interpolation)
+        } else transformMask(source, maskDestinationKeys, transform, interpolation)
         return RasterSelectionTransformResult(previewSelection, dirty)
     }
 
@@ -266,28 +307,6 @@ class RasterSelectionTransformSession(
     override fun close() = cancel()
 
     private data class NativeSource(val bounds: PixelRect, val pixels: Any, val alpha: ByteArray)
-    private fun nativeSource(destination: PixelRect, inverse: InverseSelectionMapping, halo: Int): NativeSource? {
-        val corners = listOf(destination.left to destination.top, destination.right to destination.top,
-            destination.right to destination.bottom, destination.left to destination.bottom)
-        if (inverse.crossesHorizon(corners)) return null
-        cachedNativeSource?.let { return it }
-        val xs = corners.map { inverse.x(it.first.toFloat(), it.second.toFloat()) }
-        val ys = corners.map { inverse.y(it.first.toFloat(), it.second.toFloat()) }
-        val bounds = PixelRect(floor(xs.min()).toInt().coerceIn(0, surface.logicalWidth) - halo - 1,
-            floor(ys.min()).toInt().coerceIn(0, surface.logicalHeight) - halo - 1,
-            ceil(xs.max()).toInt().coerceIn(0, surface.logicalWidth) + halo + 1,
-            ceil(ys.max()).toInt().coerceIn(0, surface.logicalHeight) + halo + 1)
-            .intersect(PixelRect(0, 0, surface.logicalWidth, surface.logicalHeight))
-        // Extreme minification stays sparse and uses the bounded per-pixel sampler instead of
-        // allocating an entire large logical page as an input ROI.
-        if (bounds.isEmpty || bounds.width.toLong() * bounds.height > 1_048_576L) return null
-        return copyNativeSource(bounds)
-    }
-    private fun copyNativeSource(bounds: PixelRect): NativeSource {
-        val pixels = if (surface.pixelFormat.isHighPrecision) originalPixels.copyPremultipliedF16(bounds)
-            else originalPixels.copyPremultipliedPixels(bounds)
-        return NativeSource(bounds, pixels, rasterAlpha(bounds))
-    }
     private fun nativeTile(source: NativeSource, pixels: Any, retainedAlpha: ByteArray, destination: PixelRect,
                            stride: Int, inverse: InverseSelectionMapping, interpolation: SelectionInterpolation): Boolean =
         NativeRasterOps.affineSelectionTile(source.pixels, source.alpha, source.bounds.left, source.bounds.top, source.bounds.width, source.bounds.height,
@@ -353,13 +372,14 @@ class RasterSelectionTransformSession(
     }
 
     private fun transformMask(
-        source: MaskTileSurfaceSnapshot,
+        sampled: Sampled,
         destinationKeys: Set<PixelTileKey>,
         transform: SelectionRasterTransform,
-        sampler: SelectionPixelSampler,
         interpolation: SelectionInterpolation,
     ): MaskTileSurfaceSnapshot {
-        val inverse = InverseSelectionMapping(transform)
+        val source = originalSelection
+        val inverse = InverseSelectionMapping(transform, sampled.reduction)
+        val sampler = SelectionPixelSampler(sampled.pixels, sampled.selection, interpolation, sampled.maskTiles)
         val destination = MaskTileSurface(source.logicalWidth, source.logicalHeight, source.tileSize)
         if (destinationKeys.isEmpty()) return destination.snapshot()
         val transaction = destination.beginWrite("transform sparse selection alpha")
@@ -374,13 +394,14 @@ class RasterSelectionTransformSession(
                     minOf(tileTop + source.tileSize, source.logicalHeight),
                 )
                 val alpha = ByteArray(tileBounds.width * tileBounds.height)
-                val nativeCount = if (transform is SelectionMeshMapping) -1 else affineMaskTile(source, tileBounds, alpha, inverse, interpolation)
+                val nativeCount = if (transform is SelectionMeshMapping) -1 else affineMaskTile(sampled.selection, tileBounds, alpha, inverse, interpolation)
                 var nonZero = nativeCount > 0
                 if (nativeCount < 0) for (y in tileBounds.top until tileBounds.bottom) for (x in tileBounds.left until tileBounds.right) {
                     // The transform is in raster pixels; mask storage has independent dimensions.
                     // Sample the original mask directly so previews never resample a previous mask.
                     val px = (x + .5f) / maskScaleX; val py = (y + .5f) / maskScaleY
-                    val value = sampler.maskAlpha(inverse.x(px, py) * maskScaleX, inverse.y(px, py) * maskScaleY)
+                    val value = inverse.foldedOver(px, py)?.maxOf { (sx, sy) -> sampler.maskAlpha(sx * maskScaleX, sy * maskScaleY) }
+                        ?: sampler.maskAlpha(inverse.x(px, py) * maskScaleX, inverse.y(px, py) * maskScaleY)
                     alpha[(y - tileBounds.top) * tileBounds.width + x - tileBounds.left] = value.toByte()
                     nonZero = nonZero || value != 0
                 }
@@ -540,13 +561,21 @@ class RasterSelectionTransformSession(
         }
     }
 
-    private class InverseSelectionMapping(transform: SelectionRasterTransform) {
+    /** From a place on the page to the place it comes from, in the pixels of a source reduced by [reduction]. */
+    private class InverseSelectionMapping(transform: SelectionRasterTransform, private val reduction: SelectionReduction) {
         private val mesh = transform as? SelectionMeshMapping
-        val coefficients = if (mesh == null) transform.inverseCoefficients() else floatArrayOf(1f,0f,0f,1f,0f,0f)
+        val coefficients = if (mesh == null) transform.inverseCoefficients().copyOf().also {
+            it[0] /= reduction.x; it[1] /= reduction.x; it[4] /= reduction.x
+            it[2] /= reduction.y; it[3] /= reduction.y; it[5] /= reduction.y
+        } else floatArrayOf(1f,0f,0f,1f,0f,0f)
+        private fun reduced(point: Pair<Float,Float>) = if (reduction.isNone) point else point.first / reduction.x to point.second / reduction.y
         private var lastX=Float.NaN; private var lastY=Float.NaN; private var mapped=0f to 0f
         private fun meshPoint(x: Float,y: Float): Pair<Float,Float> {
-            if(x!=lastX || y!=lastY) { mapped=requireNotNull(mesh).inverse(x,y); lastX=x; lastY=y }; return mapped
+            if(x!=lastX || y!=lastY) { mapped=reduced(requireNotNull(mesh).inverse(x,y)); lastX=x; lastY=y }; return mapped
         }
+        private val blended = mesh?.takeIf { it.overlap == SelectionOverlap.BLEND }
+        /** The places of the source that lie over each other at ([x], [y]), lowest first; null where one place says it all. */
+        fun foldedOver(x: Float, y: Float): List<Pair<Float, Float>>? = blended?.inverseAll(x, y)?.takeIf { it.size > 1 }?.map(::reduced)
         fun denominator(x: Float, y: Float) = if (coefficients.size == 9) coefficients[6]*x+coefficients[7]*y+coefficients[8] else 1f
         fun x(x: Float, y: Float) = if(mesh != null) meshPoint(x,y).first else (coefficients[0]*x+coefficients[1]*y+coefficients[4])/denominator(x,y)
         fun y(x: Float, y: Float) = if(mesh != null) meshPoint(x,y).second else (coefficients[2]*x+coefficients[3]*y+coefficients[5])/denominator(x,y)

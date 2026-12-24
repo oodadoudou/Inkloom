@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import app.inkloom.engine.v5.tools.BlendBrush
 import app.inkloom.document.*
 import app.inkloom.brushpresetv5.BrushPresetV5
 import app.inkloom.brushpresetv5.BrushToolTipReuse
@@ -126,22 +127,14 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     // the debug dexer gave that local a register it later overwrote with 0 (see rememberRasterSurfaceRuntime).
     val rasterSurfaceRuntime = rememberRasterSurfaceRuntime(documentId, page.id, renderedPage.width, renderedPage.height,
         page.pixelArt, page.colorManagement.highPrecision, assets::renderRasterLayerSurface)
-    val latestRasterAssets = remember(documentId, page.id) {
-        page.layers.associate { layer ->
-            layer.id to (layer.rasterTileSurface to layer.rasterRotationQuarterTurns)
-        }.toMutableMap()
-    }
+    val latestRasterAssets = remember(documentId, page.id) { LatestRasterAssets(page.layers) }
     val filterController = remember(documentId, page.id, rasterSurfaceRuntime) {
         RasterFilterController(context, documentId, page.id, assets, rasterSurfaceRuntime,
             rasterCommitMutex, pendingRasterSaves, gradientCommitScope, { currentMergePage },
             { edit, undo, expected -> onApplyRasterLayerFilter(documentId, page.id, edit, undo, expected) },
             settings.language)
     }
-    LaunchedEffect(page.layers) {
-        page.layers.forEach { layer ->
-            latestRasterAssets[layer.id] = layer.rasterTileSurface to layer.rasterRotationQuarterTurns
-        }
-    }
+    LaunchedEffect(page.layers) { latestRasterAssets.composed(page.layers) }
     val gradientSaveFailure = tr("The gradient mask could not be saved", "渐变蒙版保存失败")
     val rasterSaveFailure = tr("The stroke could not be saved", "笔画保存失败")
     val commitGradient: (String, Float, Float, Float, Float, GradientDefinition, app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot?) -> Unit = commit@{ capturedLayerId, sx, sy, ex, ey, definition, selectionMask ->
@@ -379,12 +372,13 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
 
         view.onRasterLayerCommitted = commit@{ commit ->
             val layerId = commit.layerId
-            val capturedPage = page
+            val capturedPage = view.surfaceHandoff.pageFor(page)
             val layer = capturedPage.layers.firstOrNull { it.id == layerId && it.isPaintSurfaceLayer() }
             if (layer == null || gradientCommitScope.coroutineContext[Job]?.isActive != true) {
                 return@commit
             }
             pendingRasterSaves.incrementAndGet()
+            val generation = view.surfaceHandoff.generation(layerId)
             gradientCommitScope.launch(NonCancellable) {
                 var newReference: RasterTileSurfaceRef? = null
                 var patch: RasterLayerPatch? = null
@@ -417,13 +411,15 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                         }
                         val savedReference = requireNotNull(newReference)
                         withContext(Dispatchers.Main.immediate) {
-                            latestRasterAssets[layerId] = savedReference to previous.second
+                            // A page edit undone or redone while this was saved gave the layer its own pixels.
+                            if (view.surfaceHandoff.generation(layerId) != generation) return@withContext
+                            latestRasterAssets.saved(layerId, savedReference to previous.second)
                             // The live surface can already contain later gestures. Associate this
                             // checkpoint with it before publishing the document reference so the
                             // resulting Compose update cannot replace newer pixels with older disk
                             // projection data. Document/Compose state is always published on main,
                             // even when a test or future host supplies a non-main parent scope.
-                            rasterSurfaceRuntime.acceptPublished(capturedPage, layerId, savedReference, previous.second)
+                            view.surfaceHandoff.accept(capturedPage, layerId, savedReference, previous.second)
                             onSetLayerRasterTileSurface(documentId, capturedPage.id, layerId, savedReference, previous.second, commit.layerElements, commit.vector)
                         }
                         assets.releaseRasterTileReservation(savedReference)
@@ -492,6 +488,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     // This page-scoped runtime, rather than a disk-derived Compose value, owns editable pixels.
     // Brush imports, preset switches and asynchronous checkpoint publication are UI changes and
     // must never reconstruct or replace the live painting surface.
+    editorBridge?.canvas?.surfaceHandoff?.attach(rasterSurfaceRuntime, page)
     val rasterLayerSurfaces = rasterSurfaceRuntime.reconcile(page, onionSkin.keys)
     val activeLayerGuide = page.layers.firstOrNull { it.id == activeLayerId && it.drawingAssist }?.drawingGuide
     val symmetryMode = activeLayerGuide?.let { enumOrDefault(it.symmetryMode, settings.symmetryMode) } ?: settings.symmetryMode
@@ -507,15 +504,16 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     // paint layer explicitly opts in. From that point, assistance follows the layer badges.
     val hasLayerDrawingAssist = page.layers.any { it.drawingAssist }
     val activeDrawingAssist = !hasLayerDrawingAssist || page.layers.firstOrNull { it.id == activeLayerId }?.drawingAssist == true
+    val gradientStops = remember(settings.canvasPreferences, settings.gradientStops, brushColor, secondaryBrushColor) {
+        app.inkloom.settings.GradientExtras.painted(settings, brushColor, secondaryBrushColor)
+    }
     val gradientDefinition = GradientDefinition(
         kind = settings.gradientKind,
         edgeMode = settings.gradientEdgeMode,
         reverse = settings.gradientReverse,
         dither = settings.gradientDither,
         ellipseRatio = settings.gradientEllipseRatio,
-        stops = GradientColors.normalize(settings.gradientStops).mapIndexed { index, stop ->
-            (if (index == 0) stop.copy(colorArgb = brushColor.toUInt().toLong()) else stop).let { if (tool == EditorTool.GRADIENT) GradientColors.withOpacity(it, brushOpacity) else it }
-        },
+        stops = gradientStops.map { if (tool == EditorTool.GRADIENT) GradientColors.withOpacity(it, brushOpacity) else it },
     ).normalized()
     BoxWithConstraints(
         modifier
@@ -717,6 +715,10 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.pixelArt = renderedPage.pixelArt
                 view.infinitePage = page.infinite
                 view.pendingRasterSaves = pendingRasterSaves::get
+                view.surfaceHandoff.attach(rasterSurfaceRuntime, page)
+                view.surfaceHandoff.onHandedOver = { edited, changed ->
+                    edited.layers.forEach { if (it.id in changed) latestRasterAssets.replaced(it.id, it.rasterTileSurface to it.rasterRotationQuarterTurns) }
+                }
                 view.pixelGrid = settings.pixelGrid
                 view.pixelWrap = settings.pixelWrap
                 view.pixelDither = app.inkloom.pixel.DitherLevel.entries.firstOrNull { it.name == checkerLook.pixelDither } ?: app.inkloom.pixel.DitherLevel.HALF
@@ -988,6 +990,7 @@ internal fun InkCanvasView.applyBrushConfiguration(
     selectionInterpolation = settings.selectionInterpolation
     transformDragInterpolation = settings.transformDragResampling
     transformPreviewInterpolation = settings.transformPreviewResampling
+    transformOverlap = ActiveCanvasPreferences.value.transform.overlap
     liquifyMode = activeBrush?.toolBinding?.liquifyMode ?: LiquifyMode.PUSH
     liquifyStrength = ((activeBrush?.flow ?: .55f) * settings.liquifyStrengthScale).coerceIn(0f, 1f)
     liquifyHardness = activeBrush?.hardness ?: .5f
@@ -1044,17 +1047,11 @@ internal fun InkCanvasView.applyBrushConfiguration(
     brushSpacing = activeBrush?.spacing ?: .12f
     brushSpacingMode = activeBrush?.spacingMode ?: BrushGap.FIXED
     brushAntiAliasMode = figureBrush?.antiAlias ?: activeBrush?.antiAliasMode ?: BrushAntiAlias.MEDIUM
-    brushColorMix = activeBrush?.colorMix ?: 0f
     val borrowedSmudge = if (selectedTool == EditorTool.SMUDGE && borrowPaintTipForSmudge)
         BrushToolTipReuse.forSmudge(activeBrush?.v5PresetJson).getOrNull() else null
     setBorrowedSmudgeTip(borrowedSmudge)
-    smudgeHardness = borrowedSmudge?.tip?.hardness ?: activeBrush?.hardness ?: .5f
-    smudgeBlendMode = activeBrush?.toolBinding?.blendMode ?: app.inkloom.model.BlendToolMode.SMEAR
-    smudgeWidthPressure = borrowedSmudge?.dynamics?.pressure?.let { pressure ->
-        app.inkloom.engine.v5.material.PressureResponse(pressure.widthEnabled, pressure.widthMinimum,
-            pressure.widthCurve.map { it.x to it.y })
-    } ?: app.inkloom.engine.v5.material.PressureResponse.CONSTANT
-    smudgeStrength = borrowedSmudge?.let { (brushOpacity * it.deposition.opacity * it.deposition.flow).coerceIn(0f, 1f) } ?: 1f
+    blendBrush = borrowedSmudge?.let { BlendBrush.of(it, brushOpacity * it.deposition.opacity * it.deposition.flow) }
+        ?: compiledBrushProgramV5Cache.resolveEncoded(activeBrush?.v5PresetJson)?.preset?.let { BlendBrush.of(it, brushOpacity) } ?: BlendBrush()
     cloneStamp.enabled = selectedTool == EditorTool.SMUDGE && BrushRoleClassifier.isClone(activeBrush)
     cloneStamp.opacity = brushOpacity.coerceIn(0f, 1f)
     cloneStamp.hardness = activeBrush?.hardness ?: .6f

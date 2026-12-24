@@ -111,6 +111,7 @@ internal fun basicKindLabel(kind: String, language: UiLanguage): String = when (
     "pencil" -> language.text("Pencil", "铅笔"); "airbrush" -> language.text("Airbrush", "喷枪"); "brush" -> language.text("Brush", "画笔")
     "watercolor" -> language.text("Watercolor", "水彩笔"); "marker" -> language.text("Marker", "马克笔"); "eraser" -> language.text("Eraser", "橡皮擦")
     "blur" -> language.text("Blur / Smudge", "模糊/涂抹"); "effect" -> language.text("Effect", "特效笔"); "scatter" -> language.text("Scatter", "散布")
+    "ball-pen" -> language.text("Ball pen", "球形钢笔"); "pixel-pen" -> language.text("Pixel pen", "像素画钢笔")
     "binary" -> language.text("Binary", "二值")
     else -> kind
 }

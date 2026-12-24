@@ -13,14 +13,21 @@ object EdgeSoftness {
 
     val steps = listOf(Step(.25f, .25f), Step(.8f, .25f), Step(.85f, .35f), Step(.85f, .55f), Step(.9f, 1f))
 
+    /** The steps of a brush that smudges or blurs: how far its full-strength middle reaches; it has no flow. */
+    private val blendSteps = listOf(0f, .3f, .55f, .8f, 1f)
+
+    /** The steps [preset] chooses from; a blend brush keeps the flow it has. */
+    fun stepsFor(preset: BrushPresetV5): List<Step> =
+        if (preset.blend == null) steps else blendSteps.map { Step(it, preset.deposition.flow) }
+
     /** The step a brush is on, or null when its hardness and flow are its own. */
-    fun stepOf(preset: BrushPresetV5): Int? = steps.indexOfFirst {
+    fun stepOf(preset: BrushPresetV5): Int? = stepsFor(preset).indexOfFirst {
         abs(it.hardness - preset.tip.hardness) < TOLERANCE && abs(it.flow - preset.deposition.flow) < TOLERANCE
     }.takeIf { it >= 0 }
 
     /** [preset] on [step]: its hardness and flow set, nothing else changed. */
     fun apply(preset: BrushPresetV5, step: Int): BrushPresetV5 {
-        val chosen = steps[step.coerceIn(steps.indices)]
+        val chosen = stepsFor(preset)[step.coerceIn(steps.indices)]
         return preset.copy(tip = preset.tip.copy(hardness = chosen.hardness), deposition = preset.deposition.copy(flow = chosen.flow))
     }
 

@@ -11,6 +11,7 @@ object TransformModeCommands {
         Triple("selection.transform.skew", SelectionTransformMode.SKEW, "Skew" to "斜切"),
         Triple("selection.transform.perspective", SelectionTransformMode.PERSPECTIVE, "Perspective" to "透视"),
         Triple("selection.transform.mesh", SelectionTransformMode.WARP, "Mesh transformation" to "网格变形"),
+        Triple("selection.transform.lattice", SelectionTransformMode.LATTICE, "Lattice transformation" to "晶格变形"),
         Triple("selection.transform.puppet", SelectionTransformMode.PUPPET, "Puppet warp" to "操控变形"),
     )
 

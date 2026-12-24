@@ -39,6 +39,39 @@ class SparseDisplacementFieldTest {
         assertTrue(contact.retainedByteSize <= 4L * 64 * 64 * 2 * Float.SIZE_BYTES)
     }
 
+    @Test fun aLongPushCarriesThePictureAlongAllTheWay() {
+        for (step in listOf(5f, 30f)) {
+            val field = SparseDisplacementField(2048, 1024)
+            var x = 300f
+            while (x < 900f) {
+                field.appendSegment(x, 510f, x + step, 510f, 50f, 1f, .5f, LiquifyMode.PUSH)
+                x += step
+            }
+            val moved = field.displacementAt(300f, 510f).first
+            assertTrue("the middle of the brush holds on to its paint over 600 px, moved $moved in steps of $step", moved > 590f)
+        }
+    }
+
+    @Test fun aStillModesStrokeIsTheSameAtEveryPenAndFrameRate() {
+        for (mode in listOf(LiquifyMode.TWIRL_CLOCKWISE, LiquifyMode.PINCH, LiquifyMode.EXPAND, LiquifyMode.CRYSTALS)) {
+            fun stroke(events: Int) = SparseDisplacementField(1024, 512).also { field ->
+                for (at in 0 until events) {
+                    field.appendSegment(200f + 300f * at / events, 256f, 200f + 300f * (at + 1) / events, 256f, 60f, .5f, .3f, mode, seconds = .5f / events)
+                }
+            }
+            fun rest(frames: Int) = SparseDisplacementField(1024, 512).also { field ->
+                repeat(frames) { field.appendSegment(300f, 256f, 300f, 256f, 60f, .5f, .3f, mode, seconds = 1f / frames) }
+            }
+            for ((name, slow, fast) in listOf(Triple("stroke", stroke(15), stroke(120)), Triple("rest", rest(60), rest(120)))) {
+                for (y in listOf(226f, 246f, 276f)) {
+                    val a = slow.displacementAt(320f, y); val b = fast.displacementAt(320f, y)
+                    val apart = hypot(a.first - b.first, a.second - b.second)
+                    assertTrue("$mode $name at $y: $a and $b", apart < 1.5f + hypot(a.first, a.second) * .12f)
+                }
+            }
+        }
+    }
+
     @Test fun missingTilesAreIdentityAndOneLocalStrokeStaysSparseOn8kPage() {
         val field = SparseDisplacementField(8192, 8192)
         assertEquals(0f, field.displacementAt(4000f, 4000f).first, 0f)
@@ -69,6 +102,18 @@ class SparseDisplacementFieldTest {
         }
         val after = field.displacementAt(230f, 256f)
         assertTrue(hypot(after.first, after.second) < hypot(before.first, before.second))
+    }
+
+    @Test fun aHarderBrushPushesFurtherOutAtFullForceAndEveryBrushFadesAtItsRim() {
+        fun push(hardness: Float, away: Float): Float {
+            val field = SparseDisplacementField(512, 512)
+            field.appendSegment(250f, 256f, 256f, 256f, 80f, 1f, hardness, LiquifyMode.PUSH)
+            return field.displacementAt(252f, 256f + away).first
+        }
+        assertTrue("middle: soft ${push(0f, 0f)}, hard ${push(1f, 0f)}", push(0f, 0f) > 5.4f && push(1f, 0f) > 5.4f)
+        assertTrue("half way out: soft ${push(0f, 40f)}, hard ${push(1f, 40f)}", push(1f, 40f) > push(0f, 40f) * 2f)
+        assertTrue("${push(1f, 60f)}", push(1f, 60f) > 5.4f)
+        assertTrue("${push(1f, 78f)}", push(1f, 78f) < 1f)
     }
 
     @Test fun stationaryProfessionalModesProduceFiniteLocalFields() {

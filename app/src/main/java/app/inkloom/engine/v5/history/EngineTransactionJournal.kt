@@ -114,24 +114,40 @@ class EngineTransactionJournal(
 
     /**
      * Undoes the newest step. An infinite canvas's growth goes back together with the step before
-     * it, so one undo takes back the work and the room it made. False when there is nothing to undo.
+     * it, so one undo takes back the work and the room it made. Growth with no work before it (a new
+     * canvas filling the window) stays. False when there is nothing to undo.
      */
-    fun undoStep(): Boolean {
-        val edit = takeUndo() ?: return false
+    fun undoStep(): Boolean = replaying {
+        if (onlyGrowthLeft()) return@replaying false
+        val edit = takeUndo() ?: return@replaying false
         edit.undo()
         if (edit.step == HistoryStep.GROWTH) {
             while (peekUndoStep() == HistoryStep.GROWTH) takeUndo()?.undo()
             takeUndo()?.undo()
         }
-        return true
+        true
+    }
+
+    @Synchronized private fun onlyGrowthLeft() = undo.all { it.step == HistoryStep.GROWTH }
+
+    /** Whether undone steps wait to be redone. */
+    val canRedo: Boolean @Synchronized get() = redo.isNotEmpty()
+
+    /** Whether steps are being undone or redone right now, rather than made. */
+    @Volatile var isReplaying: Boolean = false
+        private set
+
+    private inline fun replaying(work: () -> Boolean): Boolean {
+        isReplaying = true
+        try { return work() } finally { isReplaying = false }
     }
 
     /** Redoes the next step and the growth that followed it. False when there is nothing to redo. */
-    fun redoStep(): Boolean {
-        val edit = takeRedo() ?: return false
+    fun redoStep(): Boolean = replaying {
+        val edit = takeRedo() ?: return@replaying false
         edit.redo()
         while (peekRedoStep() == HistoryStep.GROWTH) takeRedo()?.redo()
-        return true
+        true
     }
 
     /** The step undo would take next, or null. */

@@ -44,6 +44,7 @@ class InkCanvasGradientTest {
             dispatch(view, MotionEvent.ACTION_DOWN, 100f, 200f, 10L)
             dispatch(view, MotionEvent.ACTION_MOVE, 800f, 700f, 20L)
             dispatch(view, MotionEvent.ACTION_UP, 800f, 700f, 30L)
+            view.finishGradientDraft(apply = true)
         }
 
         val gradient = requireNotNull(result)
@@ -53,6 +54,33 @@ class InkCanvasGradientTest {
         assertEquals(.7f, gradient[3], .001f)
         assertEquals(GradientKind.RADIAL, committedDefinition!!.kind)
         assertTrue(committedDefinition!!.stops.first().colorArgb != committedDefinition!!.stops.last().colorArgb)
+    }
+
+    @Test fun aGradientStaysOpenUntilAppliedAndAFurtherDragMovesItsNearerEnd() {
+        val results = mutableListOf<FloatArray>()
+        val view = InkCanvasView(ApplicationProvider.getApplicationContext()).apply {
+            layout(0, 0, 1_000, 1_000)
+            tool = EditorTool.GRADIENT
+            onGradientCommitted = { sx, sy, ex, ey, _, _ -> results += floatArrayOf(sx, sy, ex, ey) }
+        }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            fun drag(fromX: Float, fromY: Float, toX: Float, toY: Float, at: Long) {
+                dispatch(view, MotionEvent.ACTION_DOWN, fromX, fromY, at)
+                dispatch(view, MotionEvent.ACTION_MOVE, toX, toY, at + 10)
+                dispatch(view, MotionEvent.ACTION_UP, toX, toY, at + 20)
+            }
+            drag(200f, 500f, 800f, 500f, 10L)
+            assertTrue(view.gradientDraftOpen && results.isEmpty())
+            drag(700f, 300f, 750f, 200f, 100L)
+            view.finishGradientDraft(apply = true)
+            assertEquals(listOf(.2f, .5f, .85f, .4f), results.single().map { kotlin.math.round(it * 1000f) / 1000f })
+            drag(200f, 500f, 800f, 500f, 200L)
+            view.undo()
+            assertTrue("Undo drops the open gradient", !view.gradientDraftOpen && results.size == 1)
+            drag(200f, 500f, 800f, 500f, 300L)
+            view.tool = EditorTool.PEN
+            assertEquals("Another tool applies it", 2, results.size)
+        }
     }
 
     @Test fun configuredAngleSnapConstrainsTheCommittedHandle() {
@@ -68,6 +96,7 @@ class InkCanvasGradientTest {
             dispatch(view, MotionEvent.ACTION_DOWN, 200f, 300f, 10L)
             dispatch(view, MotionEvent.ACTION_MOVE, 800f, 520f, 20L)
             dispatch(view, MotionEvent.ACTION_UP, 800f, 520f, 30L)
+            view.finishGradientDraft(apply = true)
         }
 
         val gradient = requireNotNull(result)
@@ -129,6 +158,7 @@ class InkCanvasGradientTest {
             dispatch(view, MotionEvent.ACTION_DOWN, 100f, 200f, 40L)
             dispatch(view, MotionEvent.ACTION_MOVE, 800f, 700f, 50L)
             dispatch(view, MotionEvent.ACTION_UP, 800f, 700f, 60L)
+            view.finishGradientDraft(apply = true)
         }
 
         val mask = requireNotNull(committedMask)
@@ -164,6 +194,7 @@ class InkCanvasGradientTest {
             dispatch(view, MotionEvent.ACTION_DOWN, 100f, 100f, 30L)
             dispatch(view, MotionEvent.ACTION_MOVE, 900f, 900f, 40L)
             dispatch(view, MotionEvent.ACTION_UP, 900f, 900f, 50L)
+            view.finishGradientDraft(apply = true)
         }
         val mask = requireNotNull(committedMask)
         assertTrue(mask.alphaAt(mask.logicalWidth / 5, mask.logicalHeight / 5) > 200)

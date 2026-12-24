@@ -291,7 +291,14 @@ object BrushOptionDescriptors {
      * when a representative edit still compiles to a program the production dispatcher can
      * execute. This prevents the editor from offering controls before the corresponding PaintOp exists.
      */
+    /** What [brush], whose saved program is [preset], offers: a liquify brush has its hardness only; its force and the rest belong to the tool. */
+    fun offered(brush: app.inkloom.model.ImportedBrush, preset: BrushPresetV5): List<Pair<BrushOptionGroup, List<BrushOptionDescriptor>>> =
+        if (brush.toolBinding.role != app.inkloom.model.BrushToolRole.LIQUIFY) productionPanels(preset)
+        else listOf(BrushOptionGroup.TIP to TIP.filter { it.id == "hardness" }.map { it.copy(capability = null, valueRange = 0f..1f) })
+
     fun productionPanels(preset: BrushPresetV5): List<Pair<BrushOptionGroup, List<BrushOptionDescriptor>>> {
+        if (preset.blend != null) return ((COMMON + TIP + PRESSURE + STROKE).filter { it.id in BrushBlendOptions.shared }.map { it.copy(capability = null,
+            valueRange = if (it.id == "hardness") 0f..1f else it.valueRange) } + BrushBlendOptions.forPreset(preset)).groupBy { it.group }.toList()
         val backend = CompiledBrushProgramV5.compile(preset).backend
         val stampFootprint = backend in setOf(RenderBackend.ASSET_STAMP, RenderBackend.PROCEDURAL_STAMP, RenderBackend.WET_PAINT)
         val footprintOptions = if (stampFootprint) (TIP + SPACING).map { option ->
@@ -327,7 +334,7 @@ object BrushOptionDescriptors {
 
     fun byId(id: String): BrushOptionDescriptor? = ALL[id] ?: (BrushMaterialOptions.all + DualBrushEditorOptions.all + BrushAdvancedOptions.all + BrushStrokeShapeOptions.all + BrushInkOptions.all +
         BrushSprayOptions.all + BrushColorJitterOptions.all + BrushDynamicsInputOptions.all + BrushValueDynamicsOptions.all +
-        BrushTipRows.all).firstOrNull { it.id == id }
+        BrushTipRows.all + BrushBlendOptions.all).firstOrNull { it.id == id }
 
     fun option(id: String): BrushOptionDescriptor = requireNotNull(byId(id)) { "Unknown option: $id" }
 }

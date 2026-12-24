@@ -336,7 +336,7 @@ data class BrushTree(
 
     companion object {
         /** 2: Basic has a sub-category for each kind of brush. */
-        const val SCHEMA = 2
+        const val SCHEMA = 3
         /** Sub-categories reach at most this many levels below the tabs. */
         const val MAX_DEPTH = 5
         const val MAX_NAME = 40

@@ -45,6 +45,9 @@ import app.inkloom.document.GradientEdgeMode
 import app.inkloom.document.GradientKind
 import app.inkloom.settings.AppSettings
 import app.inkloom.settings.BuiltInGradients
+import app.inkloom.settings.CanvasPreferences
+import app.inkloom.settings.GradientEnds
+import app.inkloom.settings.GradientExtras
 import app.inkloom.settings.NamedGradientPreset
 import app.inkloom.settings.ToolPropertyPins as Ids
 import app.inkloom.settings.UiLanguage
@@ -81,6 +84,9 @@ internal fun gradientToolSettings(input: ToolSettingsInput, gradient: GradientSe
         choiceSetting(Ids.GRADIENT_EDGE, language.text("Edge process", "边缘处理"), edges.map { gradientEdgeLabel(it, language) },
             edges.indexOf(s.gradientEdgeMode)) { input.change { copy(gradientEdgeMode = edges[it]) } },
         switchSetting(Ids.GRADIENT_REVERSE, language.text("Reverse", "反转"), s.gradientReverse) { input.change { copy(gradientReverse = it) } },
+        switchSetting("gradient.smooth", language.text("S curve", "S 形过渡"), CanvasPreferences.decode(s.canvasPreferences).gradient.smooth) { on ->
+            input.change { GradientExtras.change(this) { it.copy(smooth = on) } }
+        },
         blendSetting("gradient.blend", s.gradientBlendMode, language) { input.change { copy(gradientBlendMode = it) } },
         switchSetting("gradient.dither", language.text("Dither", "抖动"), s.gradientDither) { input.change { copy(gradientDither = it) } },
         gradientAntiAliasSetting(input),
@@ -103,23 +109,20 @@ internal fun gradientEdgeLabel(edge: GradientEdgeMode, language: UiLanguage): St
     GradientEdgeMode.TRANSPARENT -> language.text("Do not draw", "不绘制")
 }
 
-/** The gradient's stops with the main colour as the first, as the canvas draws it. */
-private fun shownStops(settings: AppSettings, brushColor: Int): List<GradientColorStop> =
-    GradientColors.normalize(settings.gradientStops).mapIndexed { index, stop ->
-        if (index == 0) stop.copy(colorArgb = brushColor.toUInt().toLong()) else stop
-    }
-
 /** The gradient as a strip, a boxed field naming the preset that opens the presets, and "…" for the library. */
 @Composable
 private fun GradientPresetRow(settings: AppSettings, gradient: GradientSettingsInput, onSettings: (AppSettings) -> Unit, modifier: Modifier) {
     val language = settings.language
     val context = LocalContext.current
-    var selectedId by remember { mutableStateOf<String?>(null) }
+    var chosenId by remember { mutableStateOf<String?>(null) }
+    // The gradients of the drawing colours are kept as such, so they stay named after a restart.
+    val selectedId = BuiltInGradients.idOf(CanvasPreferences.decode(settings.canvasPreferences).gradient.ends)
+        ?: chosenId.takeIf { BuiltInGradients.endsOf(it) == GradientEnds.OWN }
     var choosing by remember { mutableStateOf(false) }
     var actions by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf<String?>(null) }
     var name by remember { mutableStateOf("") }
-    val stops = shownStops(settings, gradient.brushColor)
+    val stops = GradientExtras.stops(settings, gradient.brushColor, gradient.secondaryColor)
     val builtIns = BuiltInGradients.all(gradient.brushColor, gradient.secondaryColor)
     val mine = settings.gradientPresets.presets
     val registerMaterial = rememberPaletteMaterialRegistration()
@@ -127,11 +130,9 @@ private fun GradientPresetRow(settings: AppSettings, gradient: GradientSettingsI
     fun current() = GradientDefinition(settings.gradientKind, settings.gradientEdgeMode, settings.gradientReverse, settings.gradientDither,
         settings.gradientEllipseRatio, stops)
     fun apply(preset: NamedGradientPreset) {
-        choosing = false; selectedId = preset.id
-        val definition = preset.definition
-        gradient.onBrushColor(definition.stops.first().colorArgb.toInt())
-        onSettings(settings.copy(gradientKind = definition.kind, gradientEdgeMode = definition.edgeMode, gradientReverse = definition.reverse,
-            gradientDither = definition.dither, gradientEllipseRatio = definition.ellipseRatio, gradientStops = definition.stops))
+        choosing = false; chosenId = preset.id
+        gradient.onBrushColor(preset.definition.stops.first().colorArgb.toInt())
+        onSettings(GradientExtras.withPreset(settings, preset))
     }
     fun edit(change: () -> app.inkloom.settings.GradientPresetLibrary) {
         runCatching(change).onSuccess { onSettings(settings.copy(gradientPresets = it)) }
@@ -178,7 +179,7 @@ private fun GradientPresetRow(settings: AppSettings, gradient: GradientSettingsI
                     StudioMenuItem(text = { Text(language.text("Update preset", "更新预设")) }, onClick = { actions = false; edit { settings.gradientPresets.replace(selected.id, current()) } })
                     StudioMenuItem(text = { Text(language.text("Rename…", "重命名…")) }, onClick = { actions = false; name = selected.name; naming = "rename" })
                     StudioMenuItem(text = { Text(language.text("Duplicate…", "复制…")) }, onClick = { actions = false; name = "${selected.name} copy"; naming = "duplicate" })
-                    StudioMenuItem(text = { Text(language.text("Delete", "删除")) }, onClick = { actions = false; edit { settings.gradientPresets.remove(selected.id) }; selectedId = null })
+                    StudioMenuItem(text = { Text(language.text("Delete", "删除")) }, onClick = { actions = false; edit { settings.gradientPresets.remove(selected.id) }; chosenId = null })
                 }
                 HorizontalDivider()
                 StudioMenuItem(text = { Text(language.text("Import…", "导入…")) }, onClick = { actions = false; gradient.onImport() })
@@ -220,8 +221,8 @@ internal fun builtInGradientName(id: String, language: UiLanguage): String = whe
 @Composable
 private fun GradientStopsEditor(settings: AppSettings, gradient: GradientSettingsInput, onSettings: (AppSettings) -> Unit, modifier: Modifier) {
     val language = settings.language
-    val stops = shownStops(settings, gradient.brushColor)
-    fun update(changed: List<GradientColorStop>) = onSettings(settings.copy(gradientStops = GradientColors.normalize(changed)))
+    val stops = GradientExtras.stops(settings, gradient.brushColor, gradient.secondaryColor)
+    fun update(changed: List<GradientColorStop>) = onSettings(GradientExtras.withStops(settings, changed))
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         stops.forEachIndexed { index, stop ->
             val movable = index in 1 until stops.lastIndex

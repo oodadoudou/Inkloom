@@ -162,6 +162,14 @@ class InfiniteCanvasTest {
         assertTrue(journal.redoStep())
         assertEquals(listOf("redo stroke", "redo growth"), log)
 
+        // Room made before any work, to fill the window, is not a step of its own to undo.
+        val fresh = EngineTransactionJournal()
+        fresh.record(step("window", HistoryStep.GROWTH)); fresh.record(step("line", HistoryStep.STROKE))
+        log.clear()
+        assertTrue(fresh.undoStep()); assertEquals(false, fresh.undoStep())
+        assertEquals(listOf("undo line"), log)
+        assertTrue(fresh.canRedo)
+
         // The growth itself is one exact page edit: undo restores the page as it was.
         val before = page()
         grow(before, InfiniteCanvas.Growth(1, 1, 0, 0)).use { prepared ->
@@ -270,5 +278,43 @@ class InfiniteCanvasTest {
         assertEquals(grown, edit.apply(small.copy(handwritingIndexFingerprint = "x"), undo = false))
         // Anything else that changed since still stops it.
         assertEquals(null, edit.apply(indexed.copy(title = "Other"), undo = true))
+    }
+
+    @Test
+    fun aGrowthIsUndoneAndRedoneAfterMoreStrokesWereDrawnAndUndone() {
+        fun ref(name: String, width: Int, height: Int, revision: Long) = RasterTileSurfaceRef(name, "s", width, height, 128, revision)
+        fun page(width: Float, ref: RasterTileSurfaceRef) = InkPage(id = "p", width = width, height = 2560f, infinite = true,
+            layers = listOf(InkLayer(id = "ink", name = "Layer 1", rasterTileSurface = ref)))
+        val small = page(2560f, ref("small", 2560, 2560, 4)); val grown = page(3584f, ref("grown", 3584, 2560, 1))
+        val edit = PageGeometryEdit(small, grown).copy(replay = true)
+        // A stroke drawn after the growth and undone again leaves the same pixels under another reference.
+        val later = page(3584f, ref("later", 3584, 2560, 3)).copy(title = "Renamed")
+        assertEquals(small.copy(title = "Renamed"), edit.apply(later, undo = true))
+        // The stroke before the growth, undone and redone, is saved anew too.
+        val again = page(2560f, ref("again", 2560, 2560, 6))
+        assertEquals(grown, edit.apply(again, undo = false))
+        // A page of another size is not the one the edit left.
+        assertEquals(null, edit.apply(small, undo = true))
+        assertEquals(setOf("ink"), edit.replacedRasterLayers())
+    }
+
+    @Test
+    fun aLayerThatWasEmptyWhenThePageGrewIsEmptyAgainOnTheSmallerPage() {
+        val small = InkPage(id = "p", width = 2048f, height = 2048f, layers = listOf(InkLayer(id = "ink", name = "Layer 1")))
+        val edit = PageGeometryEdit(small, small.copy(width = 3584f, height = 2560f)).copy(replay = true)
+        // Drawn on after the growth, then undone: its blank surface still has the grown page's size.
+        val now = edit.after.copy(layers = edit.after.layers.map { it.copy(rasterTileSurface = RasterTileSurfaceRef("blank", "s", 3584, 2560, 128, 7)) })
+        assertEquals(small, edit.apply(now, undo = true))
+    }
+
+    @Test
+    fun anUndonePageEditKeepsWhatWasDrawnOnLayersItNeverTouched() {
+        fun ref(name: String) = RasterTileSurfaceRef(name, "s", 1600, 1600, 128, 1)
+        val ink = InkLayer(id = "ink", name = "Layer 1", rasterTileSurface = ref("a"))
+        val before = InkPage(id = "p", width = 1600f, height = 1600f, layers = listOf(ink))
+        val edit = PageGeometryEdit(before, before.copy(layers = listOf(ink, InkLayer(id = "tone", name = "Tone")))).copy(replay = true)
+        val now = edit.after.copy(layers = edit.after.layers.map { if (it.id == "ink") it.copy(rasterTileSurface = ref("b"), visible = false) else it })
+        assertEquals(before.copy(layers = listOf(ink.copy(rasterTileSurface = ref("b"), visible = false))), edit.apply(now, undo = true))
+        assertEquals(setOf("tone"), edit.replacedRasterLayers())
     }
 }

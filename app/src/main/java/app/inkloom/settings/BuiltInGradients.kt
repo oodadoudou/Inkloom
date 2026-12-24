@@ -29,6 +29,16 @@ object BuiltInGradients {
         preset("daytime-sky", "Daytime sky", 0xFF3B82D6, 0xFF86BDEB, 0xFFDDEEFA),
     )
 
+    /** What choosing the gradient [id] makes the tool run to. */
+    fun endsOf(id: String?): GradientEnds = GradientEnds.entries.firstOrNull { idOf(it) == id && it != GradientEnds.OWN } ?: GradientEnds.OWN
+
+    /** The built-in gradient that runs to [ends], or null for stops of the user's own. */
+    fun idOf(ends: GradientEnds): String? = when (ends) {
+        GradientEnds.OWN -> null
+        GradientEnds.BACKGROUND -> ID_PREFIX + "main-to-secondary"
+        GradientEnds.TRANSPARENT -> ID_PREFIX + "main-to-transparent"
+    }
+
     /** Two colours in hard halves, repeated along the drag. */
     private fun banded(key: String, name: String, first: Long, second: Long) = NamedGradientPreset(ID_PREFIX + key, name,
         GradientDefinition(kind = GradientKind.LINEAR, edgeMode = app.inkloom.document.GradientEdgeMode.REPEAT, dither = false, stops = listOf(

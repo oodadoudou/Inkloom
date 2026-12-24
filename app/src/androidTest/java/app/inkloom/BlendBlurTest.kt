@@ -58,7 +58,7 @@ class BlendBlurTest {
                 setRasterLayerSurfaces(mapOf("paint" to surface))
                 applyBrushConfiguration(EditorTool.SMUDGE, AppSettings(), blur, 400f, 1f, Color.BLACK, EraserPreset.NORMAL_FREE)
             }
-            assertEquals(BlendToolMode.BLUR, view.smudgeBlendMode)
+            assertTrue(view.blendBrush.settings.blurs)
             listOf(Triple(MotionEvent.ACTION_DOWN, 100f, 30f), Triple(MotionEvent.ACTION_MOVE, 100f, 100f),
                 Triple(MotionEvent.ACTION_MOVE, 100f, 170f), Triple(MotionEvent.ACTION_UP, 100f, 170f)).forEachIndexed { index, (action, x, y) ->
                 stylus(index * 16L, action, x, y).also { try { view.onTouchEvent(it) } finally { it.recycle() } }

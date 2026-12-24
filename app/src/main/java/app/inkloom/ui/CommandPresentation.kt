@@ -94,6 +94,7 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.SNAP_TO_BORDERS -> InkloomIcons.SnapRuler
     CommandCatalog.TRANSPARENT_COLOR -> InkloomIcons.GridDense
     CommandCatalog.RESELECT, CommandCatalog.SELECTION_FROM_LAYER -> InkloomIcons.SelectArea
+    CommandCatalog.COPY_SELECTED_PIXELS -> InkloomIcons.Copy
     CommandCatalog.PASTE_KEEPING_SELECTION -> InkloomIcons.Paste
     CommandCatalog.EXPAND_SELECTION, CommandCatalog.EXPAND_SELECTION_1 -> InkloomIcons.Expand
     CommandCatalog.SHRINK_SELECTION, CommandCatalog.SHRINK_SELECTION_1 -> InkloomIcons.ShrinkSelect

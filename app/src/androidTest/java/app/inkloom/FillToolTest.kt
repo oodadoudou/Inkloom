@@ -16,6 +16,7 @@ import app.inkloom.settings.ReferenceTarget
 import app.inkloom.ui.InkCanvasView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,11 +52,7 @@ class FillToolTest {
                     committed = !mask.isEmpty && mask.nonZeroBounds() != null
                 }
             }
-            send(view, 0L, MotionEvent.ACTION_DOWN, 40f, 40f)
-            send(view, 20L, MotionEvent.ACTION_MOVE, 160f, 40f)
-            send(view, 40L, MotionEvent.ACTION_MOVE, 160f, 160f)
-            send(view, 60L, MotionEvent.ACTION_MOVE, 40f, 160f)
-            send(view, 80L, MotionEvent.ACTION_UP, 40f, 40f)
+            trace(view, 0L, 40f to 40f, 160f to 40f, 160f to 160f, 40f to 160f, 40f to 40f)
             assertTrue("$subTool must commit a reusable fill mask", committed)
         }
     }
@@ -89,11 +86,17 @@ class FillToolTest {
 
     /** A lasso around the whole 200 px page. */
     private fun lassoAround(view: InkCanvasView, start: Long) {
-        send(view, start, MotionEvent.ACTION_DOWN, 20f, 20f)
-        send(view, start + 20L, MotionEvent.ACTION_MOVE, 180f, 20f)
-        send(view, start + 40L, MotionEvent.ACTION_MOVE, 180f, 180f)
-        send(view, start + 60L, MotionEvent.ACTION_MOVE, 20f, 180f)
-        send(view, start + 80L, MotionEvent.ACTION_UP, 20f, 20f)
+        trace(view, start, 20f to 20f, 180f to 20f, 180f to 180f, 20f to 180f, 20f to 20f)
+    }
+
+    /** A pen line through [corners], with as many points as a pen sends: the steadied line trails behind a sparse one. */
+    private fun trace(view: InkCanvasView, start: Long, vararg corners: Pair<Float, Float>) {
+        var time = start
+        send(view, time, MotionEvent.ACTION_DOWN, corners.first().first, corners.first().second)
+        corners.toList().zipWithNext { (x0, y0), (x1, y1) ->
+            for (step in 1..40) send(view, ++time, MotionEvent.ACTION_MOVE, x0 + (x1 - x0) * step / 40, y0 + (y1 - y0) * step / 40)
+        }
+        send(view, ++time, MotionEvent.ACTION_UP, corners.last().first, corners.last().second)
     }
 
     private fun linedCanvas(subTool: FillSubTool, block: InkCanvasView.() -> Unit = {}) = canvas {
@@ -115,6 +118,17 @@ class FillToolTest {
         assertEquals("the region outside the square touches the lasso, so it stays empty", 0, result.alphaAt(30, 30))
         val bounds = checkNotNull(result.nonZeroBounds())
         assertTrue("the fill never crosses the line: $bounds", bounds.left >= 46 && bounds.right <= 155)
+    }
+
+    @Test fun encloseAndFillWorksOnAPageWithNothingSelected() {
+        var mask: app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot? = null
+        val view = linedCanvas(FillSubTool.ENCLOSE_AND_FILL) {
+            // As in the editor, where a page always has a selection, empty until something is selected.
+            bindDocumentSelectionState(app.inkloom.engine.v5.selection.DocumentSelectionRuntime(64).stateFor("enclose", "page", 200, 200))
+            onSparseFillCommitted = { committed, _, _, _ -> mask = committed }
+        }
+        lassoAround(view, 0L)
+        assertTrue("an empty selection does not hold the fill back", (mask?.alphaAt(100, 100) ?: 0) > 0)
     }
 
     @Test fun encloseAndEraseClearsTheClosedRegionOfTheColourLayer() {
@@ -199,7 +213,11 @@ class FillToolTest {
         val props = MotionEvent.PointerProperties().apply { id = 0; this.toolType = toolType }
         val coords = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 1f; size = .1f; touchMajor = 8f }
         val event = MotionEvent.obtain(0L, time, action, 1, arrayOf(props), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
-        try { InstrumentationRegistry.getInstrumentation().runOnMainSync { view.onTouchEvent(event) } } finally { event.recycle() }
+        try { InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            view.onTouchEvent(event)
+            // The fill is worked out after the pen lifts; the tests look at what it did.
+            if (action == MotionEvent.ACTION_UP) view.finishPendingFill()
+        } } finally { event.recycle() }
     }
 
     @Test fun lassoFillAndEraseOnAPixelArtPageAreWholePixels() {
@@ -643,7 +661,7 @@ class FillToolTest {
         assertTrue("Selection launcher fill must commit the exact selection mask", committed)
     }
 
-    @Test fun bucketTapWithActiveSelectionFillsTheWholeSelectionRegardlessOfSeed() {
+    @Test fun bucketFillsInsideTheSelectionOnlyAndATapOutsideItDoesNothing() {
         var committedMask: app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot? = null
         val view = canvas {
             pageModelWidth = 200f
@@ -663,10 +681,13 @@ class FillToolTest {
             view.tool = EditorTool.FILL
             sendDirect(view, 60L, MotionEvent.ACTION_DOWN, 10f, 10f)
             sendDirect(view, 80L, MotionEvent.ACTION_UP, 10f, 10f)
+            view.finishPendingFill()
+            assertNull("Outside the selection nothing fills", committedMask)
+            sendDirect(view, 100L, MotionEvent.ACTION_DOWN, 100f, 100f)
+            sendDirect(view, 120L, MotionEvent.ACTION_UP, 100f, 100f)
+            view.finishPendingFill()
         }
         val mask = requireNotNull(committedMask)
-        assertEquals(200, mask.logicalWidth)
-        assertEquals(200, mask.logicalHeight)
         assertTrue(mask.alphaAt(mask.logicalWidth / 2, mask.logicalHeight / 2) > 0)
         assertEquals(0, mask.alphaAt(mask.logicalWidth / 20, mask.logicalHeight / 20))
     }

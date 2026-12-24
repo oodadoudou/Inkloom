@@ -1,4 +1,14 @@
 # What's new
+## 1.6.0
+- Smudge and blur are new: the colour follows the pen, pressure sets how strong, and a fast stroke gives the same result as a slow one. Tool property has five edges; Smudge can lay colour as it goes, with a pressure below which it only smudges; Blur has a blur width.
+- Liquify: a harder brush now works at full force from the middle nearly to its rim, and small brushes bend more smoothly. Hardness is in the Liquify panel. Working over the same place again no longer leaves holes, hard edges or fine white lines. A long push carries the picture all the way; twirl, pinch and expand start at once, go on while the pen rests and are equally fast on every device; thin lines stay whole when pinched.
+- Gradient: a drag no longer paints at once. Change colours, shape and options and watch the result, drag again to move the nearer end, then choose Apply gradient or press Enter; Esc cancels. Applied gradients and shapes can now be undone. A diamond gradient is sharp at any size. New S curve option, and Drawing color to background color and Drawing color to transparent follow the current colours.
+- Fill: with a selection, only the area you tap inside it fills, no longer the whole selection, and a tap outside it does nothing. New options Ignore filled areas, where paint in the drawing colour is no edge, so a fill can be completed, and Detect through the selection. Enclose and fill and the leftover pen fill again on ordinary pages.
+- Ignore what is selected, for the magic wand and the lassos, now does what it says: turned on, a selected area no longer stops a new one; turned off, it does.
+- Transform: the new Lattice mode, a choice of divisions for mesh and lattice, Keep line width for shapes, and cover or blend where a fold overlaps. The Edit menu has Copy selection. Made smaller, a selection or the whole canvas keeps its thin lines, and a big picture bends in smooth curves.
+- Two new basic brushes, Ball Pen and Pixel Pen. The everyday eraser's size and density follow pressure, and Effect Pen and Scatter start from new settings.
+- Infinite canvas: the picture is no longer stretched when the canvas grows, strokes from before can still be undone and redone, and every one of several quick strokes is saved.
+
 ## 1.5.0
 - The infinite canvas stays smooth: brushes no longer lag on a big canvas, on filled areas, with translucent layers or zoomed out, and a canvas that grows no longer runs out of memory and closes the app.
 - Pick a tool and its sub tools appear as icons at the top of Tool property: one tap switches. Rest the pen or mouse on an icon, or hold it with a finger, to see its name. Shape no longer opens a dialog first.

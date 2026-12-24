@@ -10,7 +10,6 @@ import app.inkloom.engine.v5.tools.RasterTileEditSession
 import app.inkloom.engine.v5.tools.RasterRoiPlan
 import app.inkloom.engine.v5.tools.RasterSampleGeneration
 import app.inkloom.engine.v5.surface.PixelRect
-import app.inkloom.engine.v5.tools.RasterAbyssPolicy
 import app.inkloom.engine.v5.android.PixelTileBitmapAdapter
 import app.inkloom.engine.v5.surface.PixelTileSurface.HistoryDirection
 import app.inkloom.engine.v5.surface.PixelTileSurface
@@ -71,7 +70,6 @@ class RasterBlendSessionTest {
         val session = RasterTileBlendSession(surface)
 
         session.blend(34f, 32f, 66f, 32f, 24f, 1f, .8f)
-        assertEquals(RasterAbyssPolicy.TRANSPARENT, session.lastRoiPlan?.abyssPolicy)
         val preview = session.previewSnapshot().pixelAt(66, 32)
         assertTrue(Color.alpha(preview) > 100)
         assertEquals("Published tiles remain unchanged before the gesture commits", Color.TRANSPARENT, surface.pixelAt(66, 32))
@@ -94,8 +92,6 @@ class RasterBlendSessionTest {
             assertEquals(0L, session.workingByteSize)
             session.blend(200f, 200f, 230f, 210f, 24f, .8f, .7f)
             assertTrue(session.workingByteSize in 1..(4L * 128 * 128 * 4))
-            assertEquals(64, session.pigmentBucketCount)
-            assertEquals(64L * 8 * Float.SIZE_BYTES, session.pigmentReservoirByteSize)
         }
         bitmap.recycle()
     }
@@ -111,12 +107,12 @@ class RasterBlendSessionTest {
         }
         val pulled = surface.pixelAt(48, 24)
         assertTrue("Pigment is pulled into the destination", Color.alpha(pulled) > 100)
-        assertTrue("The sampled red pigment is preserved", Color.red(pulled) > 200)
+        assertTrue("The sampled red pigment is preserved", Color.red(pulled) * 255 / Color.alpha(pulled) > 200)
         assertTrue("No active brush color is injected", Color.blue(pulled) < 80)
         bitmap.recycle()
     }
 
-    @Test fun spatialBucketsCarryRedAndBlueWithoutCollapsingThemIntoOneAverageColor() {
+    @Test fun redAndBlueAreCarriedSideBySideWithoutMixingIntoOneAverageColor() {
         val bitmap = Bitmap.createBitmap(128, 80, Bitmap.Config.ARGB_8888)
         for (y in 12 until 40) for (x in 12 until 42) bitmap.setPixel(x, y, Color.RED)
         for (y in 40 until 68) for (x in 12 until 42) bitmap.setPixel(x, y, Color.BLUE)
@@ -127,8 +123,8 @@ class RasterBlendSessionTest {
         }
         val upper = surface.pixelAt(78, 28)
         val lower = surface.pixelAt(78, 52)
-        assertTrue("Upper carried bucket must remain red: ${Integer.toHexString(upper)}", Color.red(upper) > Color.blue(upper))
-        assertTrue("Lower carried bucket must remain blue: ${Integer.toHexString(lower)}", Color.blue(lower) > Color.red(lower))
+        assertTrue("Upper carried paint must remain red: ${Integer.toHexString(upper)}", Color.red(upper) > Color.blue(upper))
+        assertTrue("Lower carried paint must remain blue: ${Integer.toHexString(lower)}", Color.blue(lower) > Color.red(lower))
         bitmap.recycle()
     }
 

@@ -8,7 +8,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.inkloom.document.LiquifyMode
 import app.inkloom.engine.v5.tools.RasterTileLiquifySession
 import app.inkloom.engine.v5.tools.RasterLiquifyReconstructionState
-import app.inkloom.engine.v5.tools.RasterAbyssPolicy
 import app.inkloom.engine.v5.android.PixelTileBitmapAdapter
 import app.inkloom.engine.v5.surface.PixelTileSurface.HistoryDirection
 import app.inkloom.engine.v5.surface.PixelTileSurface
@@ -48,6 +47,35 @@ class RasterLiquifySessionTest {
             assertEquals(reconstructed, checksum(surface))
             assertTrue("History invalidates the transient reconstruction baseline", !state.matches(surface))
         } finally { push.close(); restore.close() }
+    }
+
+    /** What was pushed far away stays whole when a later contact redraws the place it now lies in. */
+    @Test fun aFlatPictureStaysFlatHoweverFarAndOftenItIsPushed() {
+        val color = Color.argb(200, 90, 120, 160)
+        for (hardness in listOf(0f, .5f, 1f)) {
+            val surface = PixelTileSurface(900, 700)
+            surface.beginWrite("flat").use { write ->
+                for (y in 0 until 700) for (x in 0 until 900) write.setPixel(x, y, color)
+                write.commit().close()
+            }
+            val state = RasterLiquifyReconstructionState(surface)
+            fun push(vararg points: Float) = RasterTileLiquifySession(surface, null, state).use { contact ->
+                for (at in 2 until points.size step 2) {
+                    contact.deform(points[at - 2], points[at - 1], points[at], points[at + 1], 80f, 1f, hardness, LiquifyMode.PUSH)
+                }
+                contact.commit().close()
+            }
+            push(300f, 300f, 420f, 330f, 560f, 400f)
+            push(560f, 400f, 480f, 300f, 330f, 260f)
+            push(400f, 200f, 420f, 330f, 430f, 470f)
+            val rendered = PixelTileBitmapAdapter.render(surface.snapshot())
+            // The page's own edge may be drawn inwards; these strokes stay clear of it.
+            for (y in 0 until 700) for (x in 0 until 900) {
+                val alpha = Color.alpha(rendered.getPixel(x, y))
+                assertTrue("hardness $hardness: alpha $alpha at $x, $y", alpha in 198..202)
+            }
+            rendered.recycle()
+        }
     }
 
     @Test fun canceledContactDoesNotPolluteNextReconstruction() {
@@ -106,7 +134,6 @@ class RasterLiquifySessionTest {
         val surface = PixelTileBitmapAdapter.import(display)
         val session = RasterTileLiquifySession(surface)
         assertTrue(session.deform(75f, 90f, 135f, 90f, 68f, 1f, .3f, LiquifyMode.PUSH) != null)
-        assertEquals(RasterAbyssPolicy.CLAMP_TO_EDGE, session.lastRoiPlan?.abyssPolicy)
         assertNotEquals(original, checksum(session.previewSnapshot()))
         val unpublished = PixelTileBitmapAdapter.render(surface.snapshot())
         assertEquals("Published tiles stay at gesture-start until commit", original, checksum(unpublished))

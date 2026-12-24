@@ -73,4 +73,55 @@ class SelectionMeshMappingTest {
         assertTrue(deformed.mesh!![neighbor].first < original.mesh!![neighbor].first+36f)
         assertFalse(deformed.rasterMappingFrom(original).isIdentity)
     }
+
+    @Test fun evenlyPlacedLatticeLeavesThePictureAsItIs() {
+        val original=SelectionTransformPose(150f,150f,240f,240f,meshSurface=SelectionMeshSurface.PULLED)
+        for(divisions in 2..10) {
+            val map=original.withMeshDensity(divisions+1,divisions+1).rasterMappingFrom(original)
+            for(at in 30..270 step 16) {
+                val p=map.forward(at.toFloat(),300f-at)
+                assertEquals("$divisions divisions",at.toFloat(),p.first,.01f); assertEquals(300f-at,p.second,.01f)
+            }
+        }
+    }
+
+    @Test fun aLatticePointOnlyPullsThePicture() {
+        val original=SelectionTransformPose(150f,150f,240f,240f,meshSurface=SelectionMeshSurface.PULLED)
+        fun middle(divisions: Int): Float {
+            val net=original.withMeshDensity(divisions+1,divisions+1)
+            return net.warp((divisions+1)*(divisions+1)/2,100f,0f).rasterMappingFrom(original).forward(150f,150f).first-150f
+        }
+        assertEquals("a quarter of the way with one point inside",25f,middle(2),.01f)
+        assertEquals("nine sixteenths among more points",56.25f,middle(4),.01f)
+        // A corner is held, not pulled.
+        assertEquals(50f,original.withMeshDensity(5,5).warp(0,20f,0f).rasterMappingFrom(original).forward(30f,30f).first,.01f)
+    }
+
+    @Test fun meshAndLatticeTradePlacesWithoutMovingThePicture() {
+        val original=SelectionTransformPose(150f,150f,240f,240f)
+        val mesh=original.withMeshDensity(5,5).warp(12,30f,-20f).warp(6,-12f,8f)
+        val lattice=mesh.withMeshSurface(SelectionMeshSurface.PULLED)
+        val shown=lattice.rasterMappingFrom(original)
+        for(row in 0..4) for(column in 0..4) {
+            val p=shown.forward(30f+60*column,30f+60*row); val held=mesh.mesh!![row*5+column]
+            assertEquals(held.first,p.first,.05f); assertEquals(held.second,p.second,.05f)
+        }
+        lattice.withMeshSurface(SelectionMeshSurface.THROUGH).mesh!!.zip(mesh.mesh!!).forEach { (a,b) -> assertEquals(a.first,b.first,.05f) }
+    }
+
+    @Test fun whatIsFoldedOverLiesOnTopFromEitherSide() {
+        val original=SelectionTransformPose(150f,150f,240f,240f)
+        for((column,to) in listOf(0 to 240f,2 to 60f)) {
+            // One whole side carried past the middle.
+            val folded=(0..2).fold(original.withMeshDensity(3,3)) { pose,row -> pose.warp(row*3+column,to-(30f+120*column),0f) }
+            val map=folded.rasterMappingFrom(original,SelectionOverlap.BLEND) as SelectionMeshMapping
+            val x=if(column==0) 200f else 100f
+            val sheets=map.inverseAll(x,150f)
+            assertEquals("two parts lie here",2,sheets.size)
+            val turned=sheets.single { if(column==0) it.first<150f else it.first>150f }
+            assertEquals("the side brought over is the last, the top one",turned,sheets.last())
+            assertEquals(turned.first,map.inverse(x,150f).first,.5f)
+        }
+        assertEquals(1,(original.lattice().let { original.copy(mesh=it) }.rasterMappingFrom(original,SelectionOverlap.BLEND) as SelectionMeshMapping).inverseAll(110f,110f).size)
+    }
 }

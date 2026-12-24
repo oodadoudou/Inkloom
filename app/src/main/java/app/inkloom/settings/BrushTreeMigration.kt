@@ -37,8 +37,13 @@ object BrushTreeMigration {
         "blur" to listOf("system-everyday-blur", "system-everyday-smudge"),
         "effect" to listOf("system-everyday-effect"),
         "scatter" to listOf("system-everyday-scatter"),
+        "ball-pen" to listOf("system-everyday-ball-pen"),
+        "pixel-pen" to listOf("system-everyday-pixel-pen"),
         "binary" to BrushPages.BINARY_IDS,
     )
+
+    /** The kinds each schema brought; a tree saved since an earlier one keeps those of its own time as the user left them. */
+    private val kindsSince = mapOf("ball-pen" to 3, "pixel-pen" to 3)
 
     fun kindId(kind: String) = "${BrushTree.BASIC}/kind-$kind"
 
@@ -52,7 +57,7 @@ object BrushTreeMigration {
         var at = 0
         KINDS.forEach { (kind, ids) ->
             val id = kindId(kind)
-            if (next.find(id) == null) next = next.addCategory(BrushTree.BASIC, names.kind(kind), id, at).addBrushes(id, ids.filter { it in shown })
+            if (tree.schema < (kindsSince[kind] ?: 2) && next.find(id) == null) next = next.addCategory(BrushTree.BASIC, names.kind(kind), id, at).addBrushes(id, ids.filter { it in shown })
             at++
         }
         return next.copy(schema = BrushTree.SCHEMA)

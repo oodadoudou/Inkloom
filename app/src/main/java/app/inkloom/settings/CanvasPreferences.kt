@@ -192,6 +192,8 @@ data class CanvasPreferences(
     val align: AlignPalette = AlignPalette(),
     /** Object tool Operation settings and the Select layer options. */
     val objectTool: ObjectToolSettings = ObjectToolSettings(),
+    /** The transform panel's divisions, overlap and line width. */
+    val transform: TransformPreferences = TransformPreferences(),
     /** Create ruler, Create special ruler and Create symmetrical ruler settings. */
     val rulerTool: RulerToolExtras = RulerToolExtras(),
     val frameTool: FrameToolExtras = FrameToolExtras(),
@@ -250,6 +252,7 @@ data class CanvasPreferences(
             raw?.takeIf { it.isNotBlank() }?.let { runCatching { json.decodeFromString(serializer(), it) }.getOrNull() }?.sanitized() ?: CanvasPreferences()
 
         private fun CanvasPreferences.sanitized() = copy(
+            transform = transform.sanitized(),
             edgeTouchKeys = edgeTouchKeys.map(app.inkloom.document.LegacyKeys::command),
             commandBar = commandBar.map(app.inkloom.document.LegacyKeys::command),
             scaleList = scaleList.filter { it.isFinite() && it in 1f..6400f }.distinct().sorted().ifEmpty { DEFAULT_SCALES },

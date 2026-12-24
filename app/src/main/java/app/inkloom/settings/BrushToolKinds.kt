@@ -44,6 +44,7 @@ object BrushToolKinds {
         "system-everyday-brush" to BrushToolKind.BRUSH, "system-everyday-watercolor" to BrushToolKind.BRUSH,
         "system-everyday-marker" to BrushToolKind.BRUSH, "system-everyday-effect" to BrushToolKind.DECORATION,
         "system-everyday-scatter" to BrushToolKind.DECORATION, "system-everyday-eraser" to BrushToolKind.ERASER,
+        "system-everyday-ball-pen" to BrushToolKind.PEN, "system-everyday-pixel-pen" to BrushToolKind.PEN,
         "system-everyday-blur" to BrushToolKind.BLEND, "system-everyday-smudge" to BrushToolKind.BLEND,
     )
 

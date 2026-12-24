@@ -53,7 +53,7 @@ object EditorMenus {
                 commands(C.SAVE_DUPLICATE, C.SAVE_AS, C.REVERT, "-", C.EXPORT_PDF) +
                 (if (notebook) commands(C.EXPORT_PAGE, C.EXPORT_PAGES) else emptyList()) +
                 commands(C.EXPORT_BUNDLE, "-", C.IMPORT_SVG, C.EXPORT_SVG)),
-            EditorMenu("Edit", "编辑", commands("UNDO", "REDO", "-", "CUT_SELECTION", "COPY_SELECTION", "PASTE_SELECTION", C.PASTE_KEEPING_SELECTION, "DELETE_SELECTION", "-",
+            EditorMenu("Edit", "编辑", commands("UNDO", "REDO", "-", "CUT_SELECTION", "COPY_SELECTION", "PASTE_SELECTION", C.COPY_SELECTED_PIXELS, C.PASTE_KEEPING_SELECTION, "DELETE_SELECTION", "-",
                 C.FILL_SELECTION, C.ADVANCED_FILL, C.TRANSFORM, C.FREE_TRANSFORM, "-", C.TRANSPARENT_COLOR, C.SWAP_COLORS, "-") +
                 MenuEntry.Host(MenuHostAction.CLEAR_HISTORY) + commands(C.AUTO_ACTIONS)),
             EditorMenu("Image", "图像", commands(C.CANVAS_SIZE, C.INFINITE_CANVAS, C.CANVAS_ORIENTATION, "-", C.ROTATE_CANVAS_CLOCKWISE,

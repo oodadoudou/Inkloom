@@ -99,10 +99,8 @@ internal fun LiquifyToolControls(settings: AppSettings, onSettingsChange: (AppSe
 
 @Composable
 internal fun GradientToolControls(settings: AppSettings, brushColor: Int, secondaryColor: Int, onBrushColor: (Int) -> Unit, onSettingsChange: (AppSettings) -> Unit, onImport: () -> Unit, onExport: () -> Unit) {
-    val stops = GradientColors.normalize(settings.gradientStops).mapIndexed { index, stop ->
-        if (index == 0) stop.copy(colorArgb = brushColor.toUInt().toLong()) else stop
-    }
-    fun updateStops(changed: List<GradientColorStop>) = onSettingsChange(settings.copy(gradientStops = GradientColors.normalize(changed)))
+    val stops = app.inkloom.settings.GradientExtras.stops(settings, brushColor, secondaryColor)
+    fun updateStops(changed: List<GradientColorStop>) = onSettingsChange(app.inkloom.settings.GradientExtras.withStops(settings, changed))
     fun currentDefinition() = GradientDefinition(settings.gradientKind, settings.gradientEdgeMode,
         settings.gradientReverse, settings.gradientDither, settings.gradientEllipseRatio, stops)
     var selectedPresetId by remember { mutableStateOf<String?>(null) }
@@ -123,12 +121,8 @@ internal fun GradientToolControls(settings: AppSettings, brushColor: Int, second
     }
     fun applyPreset(preset: app.inkloom.settings.NamedGradientPreset) {
         presetMenuOpen = false; selectedPresetId = preset.id
-        val definition = preset.definition
-        onBrushColor(definition.stops.first().colorArgb.toInt())
-        onSettingsChange(settings.copy(gradientKind = definition.kind,
-            gradientEdgeMode = definition.edgeMode, gradientReverse = definition.reverse,
-            gradientDither = definition.dither, gradientEllipseRatio = definition.ellipseRatio,
-            gradientStops = definition.stops))
+        onBrushColor(preset.definition.stops.first().colorArgb.toInt())
+        onSettingsChange(app.inkloom.settings.GradientExtras.withPreset(settings, preset))
     }
     val context = LocalContext.current
     fun editLibrary(change: () -> app.inkloom.settings.GradientPresetLibrary) {

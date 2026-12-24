@@ -31,9 +31,19 @@ internal object ElementHistory {
     private class Change(val id: String, val before: PageElement?, var after: PageElement, var at: Long)
     private var last: Change? = null
 
+    /** The pictures and masks [elements] draw from, which must outlive them while a step can bring them back. */
+    private fun assets(elements: List<PageElement>): List<String> = elements.mapNotNull {
+        when (it) {
+            is PageElement.Image -> it.assetPath
+            is PageElement.Shape -> it.maskAssetPath
+            is PageElement.Fill -> it.maskAssetPath
+            else -> null
+        }
+    }
+
     /** Writes [element] (as stored on [page]) and records a step that puts back what was there, or removes it if new. */
     fun upsert(page: InkPage, element: PageElement, view: InkCanvasView?, write: (PageElement) -> Unit, remove: (String) -> Unit,
-               now: Long = android.os.SystemClock.uptimeMillis()) {
+               retain: (List<String>) -> () -> Unit, now: Long = android.os.SystemClock.uptimeMillis()) {
         val before = page.elements.firstOrNull { it.id == element.id }
         if (before == element) return
         write(element)
@@ -43,8 +53,10 @@ internal object ElementHistory {
         }
         val change = Change(element.id, before, element, now)
         last = change
-        view?.recordExternalEdit(undo = { last = null; change.before?.let(write) ?: remove(change.id) },
-            redo = { last = null; write(change.after) }, step = HistoryStep.EDIT)
+        if (view == null) return
+        val release = retain(assets(listOfNotNull(before, element)))
+        view.recordExternalEdit(undo = { last = null; change.before?.let(write) ?: remove(change.id) },
+            redo = { last = null; write(change.after) }, dispose = release, step = HistoryStep.EDIT)
     }
 
     /** Writes several objects at once (a balloon with its text), as one step. */
@@ -64,7 +76,7 @@ internal object ElementHistory {
         val removed = page.elements.filter { it.id in ids }
         if (removed.isEmpty()) return
         last = null
-        val release = retain(removed.filterIsInstance<PageElement.Image>().map { it.assetPath })
+        val release = retain(assets(removed))
         removed.forEach { remove(it.id) }
         view?.recordExternalEdit(undo = { removed.forEach(write) }, redo = { removed.forEach { remove(it.id) } }, dispose = release, step = HistoryStep.EDIT)
             ?: release()

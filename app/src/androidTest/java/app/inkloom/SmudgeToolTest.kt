@@ -14,6 +14,7 @@ import app.inkloom.engine.v5.android.PixelTileBitmapAdapter
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.presentation.InvalidationReason
 import app.inkloom.engine.v5.material.PressureResponse
+import app.inkloom.engine.v5.tools.BlendBrush
 import app.inkloom.brushpresetv5.BrushPresetV5
 import app.inkloom.brushpresetv5.PresetIdentity
 import app.inkloom.brushpresetv5.BrushFamily
@@ -112,7 +113,7 @@ class SmudgeToolTest {
             seed.recycle()
             val view = canvas {
                 tool = EditorTool.SMUDGE; activeLayerId = "paint"; baseWidth = 120f
-                smudgeWidthPressure = PressureResponse(true, .15f)
+                blendBrush = BlendBrush(widthPressure = PressureResponse(true, .15f))
                 setRasterLayerSurfaces(mapOf("paint" to surface))
             }
             InstrumentationRegistry.getInstrumentation().runOnMainSync {

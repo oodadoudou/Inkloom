@@ -77,8 +77,22 @@ class QuickBrushEditSessionTest {
         val session = QuickBrushEditSession.start(factory, ids)
         assertThrows(IllegalArgumentException::class.java) { session.change("missing-option", .5f) }
         assertThrows(IllegalArgumentException::class.java) { session.change("flow", Float.NaN) }
-        val smudge = SystemBrushCatalog.brushes.first { it.id == "system-blend-smear" }
-        assertTrue(assertThrows(IllegalArgumentException::class.java) { QuickBrushEditSession.start(smudge, ids) }.message!!.contains("tool controls"))
+        val stamp = SystemBrushCatalog.brushes.first { it.id == "system-blend-copy-stamp" }
+        assertTrue(assertThrows(IllegalArgumentException::class.java) { QuickBrushEditSession.start(stamp, ids) }.message!!.contains("tool controls"))
+    }
+
+    @Test fun blendBrushesOfferOnlyWhatTheirEngineDoes() {
+        fun offered(id: String) = SystemBrushCatalog.brushes.first { it.id == id }.let { brush ->
+            QuickBrushEditSession.start(brush, BrushOptionDescriptors.offered(brush, BrushPresetV5Import.requirePreset(brush)).flatMap { it.second }.map { it.id })
+        }
+        val smudge = offered("system-everyday-smudge")
+        val names = smudge.options.map { it.id }
+        assertTrue(names.containsAll(listOf("hardness", "pressureSizeMinimum", "pressureOpacityMinimum", "blendColoringEnabled")))
+        assertFalse(names.any { it in setOf("flow", "spacing", "blendColoring", "blendBlurWidth") })
+        val coloring = QuickBrushEditSession.start(smudge.change("blendColoringEnabled", 1f).commit(), listOf("blendColoring", "blendSmudgeOnlyPressure"))
+        assertEquals(listOf(.2f, .9f), coloring.options.map { it.get(coloring.current) })
+        assertTrue(offered("system-everyday-blur").options.any { it.id == "blendBlurWidth" })
+        assertEquals(listOf("hardness"), offered("system-liquify-push").options.map { it.id })
     }
 
     @Test fun programIdentityMismatchCannotSilentlyProduceACopy() {

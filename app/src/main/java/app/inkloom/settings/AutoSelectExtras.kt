@@ -28,7 +28,7 @@ data class AutoSelectExtras(
     val drawnArea: Boolean = false,
     /** Fewer tiny misses at the tips where lines draw together. */
     val fewerMisses: Boolean = false,
-    /** What is selected already bounds the area. */
+    /** What is selected already is no edge to a further area; otherwise it bounds it. */
     val ignoreSelected: Boolean = false,
     /** The lassos' own edge smoothing. */
     val lassoAntiAlias: Boolean = true,

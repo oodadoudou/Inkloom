@@ -1652,6 +1652,18 @@ private fun EditorScreen(
     val appearanceScope = rememberCoroutineScope()
     val currentAppearancePage by rememberUpdatedState(storedPage)
     val currentAppearanceCanvas by rememberUpdatedState(canvasView)
+    // Every whole-page edit goes in and back through the canvas, which keeps its live layers and its undo steps together.
+    val publishPageGeometry = onApplyPageGeometry; val publishCanvasOrientation = onApplyCanvasOrientation
+    @Suppress("NAME_SHADOWING")
+    val onApplyPageGeometry: (String, String, PageGeometryEdit, Boolean) -> Boolean = { documentId, pageId, edit, undo ->
+        currentAppearanceCanvas?.applyPageEdit(edit, undo) { publishPageGeometry(documentId, pageId, it, undo) }
+            ?: publishPageGeometry(documentId, pageId, edit, undo)
+    }
+    @Suppress("NAME_SHADOWING")
+    val onApplyCanvasOrientation: (String, String, PageGeometryEdit, Int, Boolean) -> Boolean = { documentId, pageId, edit, turns, undo ->
+        currentAppearanceCanvas?.applyPageEdit(edit, undo) { publishCanvasOrientation(documentId, pageId, it, turns, undo) }
+            ?: publishCanvasOrientation(documentId, pageId, edit, turns, undo)
+    }
     val currentAppearanceApply by rememberUpdatedState(onApplyLayerAppearanceEdit)
     val appearanceFailure = tr("Could not change layer properties; finish the current operation or unlock the layer and try again", "无法修改图层属性，请完成当前操作或解锁图层后重试")
     val throughFailure by rememberUpdatedState(tr("Through folders cannot use clipping or be a clipping base. Remove clipping first.", "穿透组不能使用剪贴或作为剪贴底层，请先取消剪贴。"))
@@ -1903,7 +1915,7 @@ private fun EditorScreen(
     /** A page object added or changed (stored coordinates), as one undo step. */
     fun changeElement(element: PageElement) {
         val (write, remove) = elementWriters()
-        ElementHistory.upsert(selectedPage, element, canvasView, write, remove)
+        ElementHistory.upsert(selectedPage, element, canvasView, write, remove, maskAssets::retainHistoryAssets)
     }
     /** Several page objects added or changed together, as one undo step. */
     fun changeElements(elements: List<PageElement>) {
@@ -2123,8 +2135,12 @@ private fun EditorScreen(
     var growthLimitShown by remember(document.id) { mutableStateOf(false) }
     /** Work done while the page was growing: it is checked again once the growth lands. */
     val growthAgain = remember(document.id) { booleanArrayOf(false) }
-    /** Tries left for a growth carrying a transform's pixels whose page changed under it. */
-    val overflowRetries = remember(document.id) { intArrayOf(0) }
+    /** The window shows past the page, which waits to grow there until the pen comes down (see [growInfinitePage]). */
+    val growthHeld = remember(document.id) { booleanArrayOf(false) }
+    /** The view as undo or redo left it with the page: not the user looking further. */
+    val replayedView = remember(document.id) { arrayOfNulls<List<Float>>(1) }
+    /** Tries made for a growth whose page changed under it. */
+    val growthRetries = remember(document.id) { intArrayOf(0) }
     /** Applies one growth (or takes it back) and moves the view with the page, so nothing moves on screen. */
     fun applyGrowth(edit: PageGeometryEdit, undo: Boolean, offsetX: Float, offsetY: Float): Boolean {
         val from = if (undo) edit.after else edit.before
@@ -2134,6 +2150,7 @@ private fun EditorScreen(
         // The canvas takes the moved view at once: a pan before the next frame's composition would read the old one and undo the move.
         applyViewportNow(InfiniteCanvas.keepOnScreen(ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically),
             from.width, from.height, oldBox, to.width, to.height, newBox, if (undo) -offsetX else offsetX, if (undo) -offsetY else offsetY))
+        replayedView[0] = listOf(zoom, panX, panY)
         return true
     }
     /** What the window shows, in page pixels; it may reach past the page. */
@@ -2152,7 +2169,7 @@ private fun EditorScreen(
      * Grows an infinite page when the work nears an edge or the window shows past one. Runs after
      * the pen lifts and the strokes land, off the screen, and goes into the history as one quiet step.
      */
-    fun growInfinitePage() {
+    fun growInfinitePage(forWindow: Boolean = true) {
         val view = canvasView ?: return
         if (!currentAppearancePage.infinite) return
         if (growingPage) { growthAgain[0] = true; return }
@@ -2162,16 +2179,23 @@ private fun EditorScreen(
             var published = false
             try {
                 kotlinx.coroutines.withTimeout(15_000) {
-                    while (view.gestureInProgress || view.selectionLayerTransferPending || view.hasPendingPaintPublicationForMerge() ||
-                        // Pixels a transform put past the edges join the page once its own pixels are saved.
-                        (view.pendingTransformOverflow != null && view.pendingRasterSaves() > 0)) kotlinx.coroutines.delay(16)
+                    // The page grows from what is saved: a stroke still being saved has the old page's size.
+                    while (view.gestureInProgress || view.selectionLayerTransferPending || view.hasUnsavedPaint()) kotlinx.coroutines.delay(16)
                 }
+                // The canvas is composed for what was just saved.
+                androidx.compose.runtime.withFrameNanos {}
                 val before = currentAppearancePage
                 if (!before.infinite) return@launch
                 val overflow = view.pendingTransformOverflow
                 val content = overflow?.values?.fold(infiniteContent(before)) { work, spill -> work?.union(spill.bounds) ?: spill.bounds }
                     ?: infiniteContent(before)
                 val plan = InfiniteCanvas.plan(before.width.toInt(), before.height.toInt(), content, visiblePageRect(before))
+                // Filling the window can wait: as a new step it would drop the steps just undone.
+                if (!forWindow && view.canRedo && InfiniteCanvas.plan(before.width.toInt(), before.height.toInt(), content) == InfiniteCanvas.Plan.None) {
+                    growthHeld[0] = plan != InfiniteCanvas.Plan.None
+                    return@launch
+                }
+                growthHeld[0] = false
                 val growth = when (plan) {
                     InfiniteCanvas.Plan.None -> return@launch
                     InfiniteCanvas.Plan.AtLimit -> null
@@ -2194,19 +2218,16 @@ private fun EditorScreen(
                 // A stroke begun meanwhile lands first; the page is then grown again from it. A transform's pixels
                 // past the edges wait for its own save, and are dropped if it was taken back meanwhile.
                 if (overflow != null && view.pendingTransformOverflow !== overflow) { growthAgain[0] = true; return@launch }
-                if (view.gestureInProgress || view.hasPendingPaintPublicationForMerge() || !applyGrowth(transaction.edit, false, offsetX, offsetY)) {
-                    if (overflow != null && overflowRetries[0]++ < 40) { kotlinx.coroutines.delay(50); growthAgain[0] = true }
-                    else if (overflow != null) { overflowRetries[0] = 0; if (view.pendingTransformOverflow === overflow) view.pendingTransformOverflow = null }
+                if (view.gestureInProgress || view.hasUnsavedPaint() || !applyGrowth(transaction.edit, false, offsetX, offsetY)) {
+                    // The page just saved may not be the composed one yet: it is tried again from that.
+                    if (growthRetries[0]++ < 40) { kotlinx.coroutines.delay(50); growthAgain[0] = true }
+                    else { growthRetries[0] = 0; if (overflow != null && view.pendingTransformOverflow === overflow) view.pendingTransformOverflow = null }
                     return@launch
                 }
                 view.recordExternalEdit(undo = { applyGrowth(transaction.edit, true, offsetX, offsetY) },
-                    redo = {
-                        // Grown for a transform: its undo saved the smaller layers again, so the page differs from the
-                        // one this grew from only by that transform, and the grown page, which holds its result, comes back.
-                        if (overflow == null) applyGrowth(transaction.edit, false, offsetX, offsetY)
-                        else applyGrowth(PageGeometryEdit(currentAppearancePage, transaction.edit.after), false, offsetX, offsetY)
-                    }, dispose = transaction::close, step = HistoryStep.GROWTH)
-                if (overflow != null) { view.markTransformOverflowGrown(); overflowRetries[0] = 0 }
+                    redo = { applyGrowth(transaction.edit, false, offsetX, offsetY) }, dispose = transaction::close, step = HistoryStep.GROWTH)
+                if (overflow != null) { view.markTransformOverflowGrown(); }
+                growthRetries[0] = 0
                 published = true
             } catch (failure: Throwable) {
                 if (failure is kotlinx.coroutines.CancellationException && failure !is kotlinx.coroutines.TimeoutCancellationException) throw failure
@@ -2214,7 +2235,7 @@ private fun EditorScreen(
             } finally {
                 if (!published) prepared?.close()
                 growingPage = false
-                if (growthAgain[0]) { growthAgain[0] = false; growInfinitePage() }
+                if (growthAgain[0]) { growthAgain[0] = false; growInfinitePage(forWindow) }
             }
         }
     }
@@ -2231,7 +2252,7 @@ private fun EditorScreen(
     LaunchedEffect(document.id, selectedPage.id, selectedPage.infinite) {
         if (!selectedPage.infinite) return@LaunchedEffect
         androidx.compose.runtime.snapshotFlow { listOf(zoom, panX, panY, viewRotation, viewportWidthPx, viewportHeightPx) }
-            .collectLatest { kotlinx.coroutines.delay(450); growInfinitePage() }
+            .collectLatest { kotlinx.coroutines.delay(450); growInfinitePage(forWindow = replayedView[0] != listOf(zoom, panX, panY)) }
     }
     fun actualSize() {
         val view = canvasView ?: return
@@ -3242,7 +3263,7 @@ private fun EditorScreen(
                         appearanceScope.launch {
                             var prepared:PreparedPageGeometry?=null;var published=false
                             try {
-                                kotlinx.coroutines.withTimeout(15_000) { while(view.hasPendingPaintPublicationForMerge()) kotlinx.coroutines.delay(8) }
+                                kotlinx.coroutines.withTimeout(15_000) { while(view.hasUnsavedPaint()) kotlinx.coroutines.delay(8) }
                                 val before=currentAppearancePage
                                 prepared=withContext(Dispatchers.IO){maskAssets.prepareColorManagement(before,next)}
                                 val transaction=requireNotNull(prepared)
@@ -3440,7 +3461,7 @@ private fun EditorScreen(
                             var prepared: PreparedPageGeometry? = null
                             var published = false
                             try {
-                                kotlinx.coroutines.withTimeout(15_000) { while (view.hasPendingPaintPublicationForMerge()) kotlinx.coroutines.delay(8) }
+                                kotlinx.coroutines.withTimeout(15_000) { while (view.hasUnsavedPaint()) kotlinx.coroutines.delay(8) }
                                 // A template just added must be in the page before it is resized.
                                 templated?.let { expected -> kotlinx.coroutines.withTimeoutOrNull(2_000) {
                                     while (currentAppearancePage.layers.lastOrNull()?.id != expected.layers.lastOrNull()?.id) kotlinx.coroutines.delay(8) } }
@@ -3567,7 +3588,13 @@ private fun EditorScreen(
         HorizontalDivider(color = OutlineSoft)
     Row(Modifier.weight(1f).onSizeChanged { editorBodyWidth = it.width }) {
     if (settings.showPanelRail && settings.panelRailLeft) panelRail()
-    Box(Modifier.weight(1f).clipToBounds().onSizeChanged { editorAreaWidthPx = it.width.toFloat(); editorAreaHeightPx = it.height.toFloat() }) {
+    Box(Modifier.weight(1f).clipToBounds().onSizeChanged { editorAreaWidthPx = it.width.toFloat(); editorAreaHeightPx = it.height.toFloat() }
+        .pointerInput(document.id) { awaitPointerEventScope { while (true) {
+            // A pen coming down where an undone growth took the page away brings the page back there.
+            val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            if (growthHeld[0] && event.type == androidx.compose.ui.input.pointer.PointerEventType.Press &&
+                event.changes.any { it.type == androidx.compose.ui.input.pointer.PointerType.Stylus }) { growthHeld[0] = false; growInfinitePage() }
+        } } }) {
         // The material palette: placing is one undo step, and a material dropped on the canvas lands where it was dropped.
         val materialsPanel: @Composable () -> Unit = {
             MaterialsPanel(settings.language, maskAssets, activeLayerId, onPlain = { change -> applyPlainPageEdit(change) },
@@ -3635,7 +3662,8 @@ private fun EditorScreen(
                 onFinish = { canvasView?.finishSelectionTransform(apply = it) },
                 onFlip = { canvasView?.flipSelection(it) },
                 onRotate90 = { canvasView?.rotateSelectionTransform90(it) },
-                meshDivisions = state.pose.meshColumns - 1, onMeshDivisions = { canvasView?.setSelectionMeshDensity(it + 1, it + 1) }) },
+                meshDivisions = state.pose.mesh?.let { state.pose.meshColumns - 1 },
+                onMeshDivisions = { if (state.pose.mesh != null) canvasView?.setSelectionMeshDensity(it + 1, it + 1) }) },
             idleTransform = TransformSettingsInput(null,
                 onMode = { mode -> canvasView?.let { if (it.enterFreeTransform()) it.setSelectionTransformMode(mode) } }, onFinish = {},
                 onFlip = { horizontal -> canvasView?.let { if (it.enterFreeTransform()) it.flipSelection(horizontal) } },
@@ -3773,6 +3801,7 @@ private fun EditorScreen(
         /** Finishes what is in progress on the canvas, waits for it to be saved, then runs [then]. */
         fun leaveCanvas(then: () -> Unit) {
             canvasView?.takeIf { it.selectionTransformUiState != null }?.finishSelectionTransform(apply = true)
+            canvasView?.finishGradientDraft(apply = true)
             if (imageCanvasTransform != null) finishImageTransform(true)
             canvasTabScope.launch {
                 kotlinx.coroutines.withTimeoutOrNull(10_000) { while (canvasView?.hasUnsavedWork() == true) kotlinx.coroutines.delay(16) }
@@ -3788,6 +3817,7 @@ private fun EditorScreen(
             when {
                 canvasView?.selectionTransformUiState != null -> { canvasView?.finishSelectionTransform(apply = false); true }
                 imageCanvasTransform != null && imageTransformId == null -> { finishImageTransform(false); true }
+                canvasView?.finishGradientDraft(apply = false) == true -> true
                 selectionActive -> { finishSelectionTool(deselect = true); true }
                 else -> false
             }
@@ -3889,7 +3919,10 @@ private fun EditorScreen(
                     documentId = document.id,
                     onSetLayerRasterTileSurface = onSetLayerRasterTileSurface,
                     onSetLayerRulers = onSetLayerRulers,
-                    onElement = onElement,
+                    // What the canvas adds or changes itself, a gradient or a shape, is undone like every other page object.
+                    onElement = { documentId, pageId, element ->
+                        if (documentId == document.id && pageId == selectedPage.id) changeElement(element) else onElement(documentId, pageId, element)
+                    },
                     selectedElementId = selectedElementId,
                     onSelectElement = { selectedElementId = it },
                     onBeginQuickShapeEdit = {
@@ -4880,6 +4913,7 @@ private fun EditorScreen(
                 canvasView?.takeIf { tool == EditorTool.SELECT && settings.selectionShape == SelectionShape.OBJECT && settings.viewSnapSettings.objectLauncher }?.let { view ->
                     VectorLinePickBar(view, brushColor, Modifier.align(Alignment.BottomCenter).padding(bottom = ContextBarPlacement.MARGIN_DP.dp).zIndex(4f))
                 }
+                canvasView?.takeIf { tool == EditorTool.GRADIENT }?.let { GradientDraftBar(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 68.dp).zIndex(4f)) }
                 DrawingToolBar(tool, settings, brushSize, brushOpacity, activeBrush?.id, ::changeCurrentBrushSize, ::changeCurrentBrushOpacity, onSettingsChange, panelState.layout.locked, Modifier.matchParentSize())
                 if (settings.contextBar && settings.showToolOptions && settings.showToolbar && tool in ContextBarTools) {
                     BoxWithConstraints(Modifier.matchParentSize()) {
@@ -5029,6 +5063,7 @@ private fun EditorScreen(
                         selection = SelectionCommandHandlers({ settings }, onSettingsChange, { canvasView },
                             { commandHost.registry.run(CommandCatalog.OBJECT_TOOL) }, { en, zh -> Toast.makeText(context, settings.language.text(en, zh), Toast.LENGTH_SHORT).show() },
                             toSelectionLayer = ::convertToSelectionLayer, fromSelectionLayer = ::convertSelectionLayerToSelection,
+                            copySelectedPixels = { if (canvasView?.copySelectionToClipboard() != true) Toast.makeText(context, settings.language.text("Select something before copying.", "请先选择内容再复制。"), Toast.LENGTH_SHORT).show() },
                             pasteKeepingSelection = { clipboard().paste(atViewCenter = false, keepSelection = true) }),
                         target = EditorCommandWiring(commandHost, { canvasView }, { selectedPage }, { activeLayerId }, { secondaryLayers },
                             appearanceEditor, maskEditor,
@@ -5506,7 +5541,7 @@ private fun EditorScreen(
                         var bitmap:android.graphics.Bitmap?=null
                         try {
                             val view=canvasView ?: return@launch
-                            kotlinx.coroutines.withTimeout(15_000){while(view.hasPendingPaintPublicationForMerge() || view.selectionLayerTransferPending) kotlinx.coroutines.delay(8)}
+                            kotlinx.coroutines.withTimeout(15_000){while(view.hasUnsavedPaint() || view.selectionLayerTransferPending) kotlinx.coroutines.delay(8)}
                             val before=currentAppearancePage
                             val selection=view.selectionMaskSurfaceSnapshot()
                             bitmap=withContext(Dispatchers.Default){
@@ -5527,7 +5562,7 @@ private fun EditorScreen(
                         val view=canvasView
                         try {
                             requireNotNull(view)
-                            kotlinx.coroutines.withTimeout(15_000){while(view.hasPendingPaintPublicationForMerge() || view.selectionLayerTransferPending)kotlinx.coroutines.delay(8)}
+                            kotlinx.coroutines.withTimeout(15_000){while(view.hasUnsavedPaint() || view.selectionLayerTransferPending)kotlinx.coroutines.delay(8)}
                             view.selectionLayerTransferPending=true
                             val before=currentAppearancePage;val selection=view.selectionMaskSurfaceSnapshot()
                             prepared=withContext(Dispatchers.Default){maskAssets.prepareFilteredVisibleCopy(before,effect,selection){!isActive}}

@@ -35,7 +35,7 @@ internal fun applyPreparedPageEdit(scope: CoroutineScope, view: InkCanvasView, p
         try {
             // Another page operation may briefly own the canvas; wait for it rather than dropping the request.
             kotlinx.coroutines.withTimeout(15_000) {
-                while (view.selectionLayerTransferPending || view.hasPendingPaintPublicationForMerge()) kotlinx.coroutines.delay(8)
+                while (view.selectionLayerTransferPending || view.hasUnsavedPaint()) kotlinx.coroutines.delay(8)
             }
             view.finishSelectionTransform(apply = true)
             view.selectionLayerTransferPending = true; owned = true

@@ -1,5 +1,6 @@
 package app.inkloom.brushpresetv5
 
+import app.inkloom.model.BlendToolMode
 import app.inkloom.model.BrushFormat
 import app.inkloom.model.Compatibility
 import app.inkloom.model.ImportedBrush
@@ -128,7 +129,17 @@ object BrushPresetV5Import {
     /** Brushes imported before ribbon and the tip order executed carry them only in the source
      * fields; copy them into the stored preset once, when the library loads. */
     fun repairTipSequence(source: ImportedBrush): ImportedBrush =
-        repairImages(repairColorMixing(ImportedStrokeShaping.repairDynamics(repairTextureAndTips(repairTipOrder(repairDualTips(repairTextureCodes(source)))))))
+        repairBlend(repairImages(repairColorMixing(ImportedStrokeShaping.repairDynamics(repairTextureAndTips(repairTipOrder(repairDualTips(repairTextureCodes(source))))))))
+
+    /** A smudge or blur brush saved before those had settings of their own gets the usual ones. */
+    private fun repairBlend(source: ImportedBrush): ImportedBrush {
+        if (source.toolBinding.role != BrushToolRole.SMUDGE) return source
+        val preset = BrushPresetV5Codec.decodeOrNull(source.v5PresetJson)?.takeIf { it.blend == null } ?: return source
+        return source.copy(v5PresetJson = BrushPresetV5Codec.encode(preset.copy(blend = blendSettings(source))))
+    }
+
+    private fun blendSettings(source: ImportedBrush): BlendBrushSettings? = source.toolBinding.takeIf { it.role == BrushToolRole.SMUDGE }
+        ?.let { BlendBrushSettings(blurs = it.blendMode == BlendToolMode.BLUR) }
 
     /**
      * A .sut brush read again from its kept file (parser 43) has its images in full size and no tip
@@ -327,7 +338,7 @@ object BrushPresetV5Import {
         )
     }
 
-    fun fromDecodedSource(source: ImportedBrush): BrushPresetV5 = withStampedRoundTip(decodedPreset(source))
+    fun fromDecodedSource(source: ImportedBrush): BrushPresetV5 = withStampedRoundTip(decodedPreset(source)).copy(blend = blendSettings(source))
 
     /**
      * A round pen with no tip image runs as a ribbon, which has no dabs to texture, turn or

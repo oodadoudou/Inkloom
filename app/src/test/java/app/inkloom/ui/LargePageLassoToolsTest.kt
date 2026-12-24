@@ -85,6 +85,7 @@ class LargePageLassoToolsTest {
         var committed: MaskTileSurfaceSnapshot? = null
         canvas.tool = EditorTool.FILL
         canvas.fillSubTool = FillSubTool.LEFTOVER_PEN
+        canvas.pagePaperColor = Color.WHITE
         canvas.onSparseFillCommitted = { mask, _, _, _ -> committed = mask }
         stroke(canvas, *IntArray(42) { if (it % 2 == 0) 1600 + it / 2 * 50 else 2000 })
         val mask = requireNotNull(committed) { "the leftover pen filled nothing" }

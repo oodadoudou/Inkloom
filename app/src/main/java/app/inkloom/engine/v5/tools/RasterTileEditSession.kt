@@ -59,6 +59,20 @@ class RasterTileEditSession(
         return transaction.previewSnapshot()
     }
 
+    /** The gesture's current premultiplied pixels of [bounds] (inside the page), row by row in [output]. */
+    internal fun readPixels(bounds: PixelRect, output: IntArray): IntArray {
+        requireActive()
+        transaction.copyPremultipliedPixels(bounds, output)
+        return output
+    }
+
+    /** Replaces [bounds] (inside the page) with premultiplied [pixels]. */
+    internal fun writePixels(bounds: PixelRect, pixels: IntArray) {
+        requireActive()
+        transaction.replacePremultipliedPixels(bounds, pixels)
+        dirty = dirty?.union(bounds) ?: bounds
+    }
+
     /** Edits [bounds] in region-local coordinates. */
     fun edit(bounds: PixelRect, operation: (Bitmap) -> Unit): PixelRect? {
         requireActive()

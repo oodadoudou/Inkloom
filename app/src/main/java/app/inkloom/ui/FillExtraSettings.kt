@@ -9,7 +9,7 @@ import app.inkloom.settings.text
 
 /**
  * The Fill tool's rows beyond AppSettings' own: Include vector path (with Fill up to vector path),
- * Enclose and fill's Target color, and Refer multiple's target, all five.
+ * Enclose and fill's Target color, what the bucket leaves out, and Refer multiple's target, all five.
  */
 internal fun fillExtraSettings(input: ToolSettingsInput): List<ToolSetting> {
     val s = input.settings
@@ -23,6 +23,11 @@ internal fun fillExtraSettings(input: ToolSettingsInput): List<ToolSetting> {
         val targets = AdvancedFillTarget.offered(closedArea = true)
         rows += choiceSetting("fill.encloseTarget", language.text("Target color", "对象颜色"), targets.map { advancedFillTargetLabel(it, language) },
             targets.indexOf(extras.encloseTarget).coerceAtLeast(0)) { set(extras.copy(encloseTarget = targets[it])) }
+    }
+    if (s.fillSubTool == FillSubTool.BUCKET) {
+        rows += switchSetting("fill.ignoreFilled", language.text("Ignore filled areas", "忽略已填充的区域"), extras.ignoreFilled) { set(extras.copy(ignoreFilled = it)) }
+        rows += switchSetting("fill.throughSelection", language.text("Detect through the selection", "穿透选区进行识别"),
+            extras.detectThroughSelection) { set(extras.copy(detectThroughSelection = it)) }
     }
     val refer = ReferenceTarget.entries
     // The bucket picks its source among its sampling rows.

@@ -43,7 +43,11 @@ internal class SparseDisplacementField(
         result.maximumDisplacement = maximumDisplacement
     }
 
-    /** Appends only this input segment and returns the union of its old/new output extent. */
+    /**
+     * Appends only this input segment and returns the union of its old/new output extent. The modes that
+     * work without moving do so by the way covered and by [seconds], the time it took: the same stroke
+     * gives the same result whatever the pen's report rate and the screen's frame rate.
+     */
     fun appendSegment(
         previousX: Float,
         previousY: Float,
@@ -54,6 +58,7 @@ internal class SparseDisplacementField(
         hardness: Float,
         mode: LiquifyMode,
         distortion: Float = 0f,
+        seconds: Float = STILL_DAB_SECONDS,
     ): PixelRect? {
         if (radius <= .25f || strength <= 0f) return null
         val dx = currentX - previousX
@@ -61,8 +66,12 @@ internal class SparseDisplacementField(
         val moving = mode in MOVING_MODES
         val distance = hypot(dx, dy)
         if (moving && distance <= .01f) return null
-        val step = (radius * STAMP_SPACING_FACTOR).coerceAtLeast(nodeSpacing.toFloat())
-        val count = if (moving) ceil(distance / step).toInt().coerceAtLeast(1) else 1
+        // A hard brush has a steep rim: its stamps stay well inside that rim, or the picture folds over there.
+        val rim = 1f - hardness.coerceIn(0f, 1f) * MAX_HARD_SHARE
+        val step = (radius * minOf(STAMP_SPACING_FACTOR, rim / 2f)).coerceAtLeast(nodeSpacing.toFloat())
+        val count = ceil(distance / step).toInt().coerceAtLeast(1)
+        val dabs = if (moving) 1f else (seconds.coerceAtLeast(0f) / STILL_DAB_SECONDS + distance / radius * DABS_PER_RADIUS) / count
+        if (dabs <= 0f) return null
         var dirty: PixelRect? = null
         for (index in 1..count) {
             val t = index / count.toFloat()
@@ -81,6 +90,7 @@ internal class SparseDisplacementField(
                 hardness.coerceIn(0f, 1f),
                 mode,
                 distortion.coerceIn(0f, 1f),
+                dabs,
             )
             if (changed != null) dirty = dirty?.union(changed) ?: changed
             stamps++
@@ -94,8 +104,7 @@ internal class SparseDisplacementField(
         return output[0] to output[1]
     }
 
-    /** Allocation-free mesh sampling for the realtime liquify renderer. */
-    fun writeDisplacementAt(x: Float, y: Float, output: FloatArray, offset: Int) {
+    private fun writeDisplacementAt(x: Float, y: Float, output: FloatArray, offset: Int) {
         require(offset >= 0 && offset + 1 < output.size)
         if (!x.isFinite() || !y.isFinite()) {
             output[offset] = 0f
@@ -126,6 +135,81 @@ internal class SparseDisplacementField(
         output[offset + 1] = topY + (bottomY - topY) * ty
     }
 
+    /**
+     * The grid cells whose moved corners reach into [output], as a range of node indices; null when
+     * none does. What lies in [output] now may have been pushed there from far away.
+     */
+    fun sourceCells(output: PixelRect): PixelRect? {
+        if (output.isEmpty) return null
+        val reach = maximumDisplacement + nodeSpacing
+        val lastX = (logicalWidth + nodeSpacing - 1) / nodeSpacing
+        val lastY = (logicalHeight + nodeSpacing - 1) / nodeSpacing
+        val left = floor((output.left - reach) / nodeSpacing).toInt().coerceIn(0, lastX)
+        val right = ceil((output.right + reach) / nodeSpacing).toInt().coerceIn(0, lastX)
+        val top = floor((output.top - reach) / nodeSpacing).toInt().coerceIn(0, lastY)
+        val bottom = ceil((output.bottom + reach) / nodeSpacing).toInt().coerceIn(0, lastY)
+        val count = right - left + 1
+        var above = FloatArray(count * 2)
+        var row = FloatArray(count * 2)
+        writeNodeRow(top, left, right, above)
+        var minX = Int.MAX_VALUE
+        var minY = Int.MAX_VALUE
+        var maxX = Int.MIN_VALUE
+        var maxY = Int.MIN_VALUE
+        for (gridY in top + 1..bottom) {
+            writeNodeRow(gridY, left, right, row)
+            for (index in 0 until count - 1) {
+                val at = index * 2
+                val x0 = minOf(minOf(above[at], above[at + 2]), minOf(row[at], row[at + 2]))
+                val x1 = maxOf(maxOf(above[at], above[at + 2]), maxOf(row[at], row[at + 2]))
+                val y0 = minOf(minOf(above[at + 1], above[at + 3]), minOf(row[at + 1], row[at + 3]))
+                val y1 = maxOf(maxOf(above[at + 1], above[at + 3]), maxOf(row[at + 1], row[at + 3]))
+                if (x1 <= output.left || x0 >= output.right || y1 <= output.top || y0 >= output.bottom) continue
+                minX = minOf(minX, left + index)
+                maxX = maxOf(maxX, left + index + 1)
+                minY = minOf(minY, gridY - 1)
+                maxY = maxOf(maxY, gridY)
+            }
+            val swap = above
+            above = row
+            row = swap
+        }
+        return if (maxX < minX) null else PixelRect(minX, minY, maxX, maxY)
+    }
+
+    /** The shortest side of the [cells] as they lie now, as a share of its first length: how far the picture shrank. */
+    fun shortestSide(cells: PixelRect): Float {
+        val count = cells.width + 1
+        var above = FloatArray(count * 2)
+        var row = FloatArray(count * 2)
+        var shortest = Float.MAX_VALUE
+        for (gridY in cells.top..cells.bottom) {
+            writeNodeRow(gridY, cells.left, cells.right, row)
+            for (index in 0 until count) {
+                val at = index * 2
+                if (index > 0) shortest = minOf(shortest, hypot(row[at] - row[at - 2], row[at + 1] - row[at - 1]))
+                if (gridY > cells.top) shortest = minOf(shortest, hypot(row[at] - above[at], row[at + 1] - above[at + 1]))
+            }
+            val swap = above
+            above = row
+            row = swap
+        }
+        return shortest / nodeSpacing
+    }
+
+    /** Where the nodes [left]..[right] of row [gridY] have moved to, as x, y pairs from [offset] on. */
+    fun writeNodeRow(gridY: Int, left: Int, right: Int, output: FloatArray, offset: Int = 0) {
+        val nodeY = gridY.coerceAtMost(maxGridY())
+        var index = offset
+        for (gridX in left..right) {
+            val nodeX = gridX.coerceAtMost(maxGridX())
+            val tile = tiles[tileKey(nodeX, nodeY)]
+            val at = ((nodeY % tileNodes) * tileNodes + nodeX % tileNodes) * 2
+            output[index++] = gridX * nodeSpacing + (tile?.get(at) ?: 0f)
+            output[index++] = gridY * nodeSpacing + (tile?.get(at + 1) ?: 0f)
+        }
+    }
+
     private fun stamp(
         centerX: Float,
         centerY: Float,
@@ -136,15 +220,12 @@ internal class SparseDisplacementField(
         hardness: Float,
         mode: LiquifyMode,
         distortion: Float,
+        /** How many dabs of a still mode this one stands for. */
+        dabs: Float,
     ): PixelRect? {
-        // A source node can already have moved into the brush from outside its original radius.
-        // Search one bounded displacement halo so subsequent stamps operate in deformed space.
-        val searchRadius = radius + maximumDisplacement.coerceAtMost(radius)
-        val minGridX = floor((centerX - searchRadius) / nodeSpacing).toInt().coerceIn(0, maxGridX())
-        val maxGridX = ceil((centerX + searchRadius) / nodeSpacing).toInt().coerceIn(0, maxGridX())
-        val minGridY = floor((centerY - searchRadius) / nodeSpacing).toInt().coerceIn(0, maxGridY())
-        val maxGridY = ceil((centerY + searchRadius) / nodeSpacing).toInt().coerceIn(0, maxGridY())
-        val exponent = 1f + hardness * 4f
+        // Full force in the middle, as far out as the brush is hard, then a bell down to the rim. The
+        // rim never closes up entirely: a step there would tear the picture.
+        val hard = hardness * MAX_HARD_SHARE
         val deltaLength = hypot(deltaX, deltaY).coerceAtLeast(.0001f)
         val tangentX = deltaX / deltaLength
         val tangentY = deltaY / deltaLength
@@ -153,7 +234,7 @@ internal class SparseDisplacementField(
         var right = 0f
         var bottom = 0f
         var changed = false
-        for (gridY in minGridY..maxGridY) for (gridX in minGridX..maxGridX) {
+        forEachNodeNear(centerX, centerY, radius) { gridX, gridY ->
             val sourceX = (gridX * nodeSpacing).toFloat().coerceAtMost(logicalWidth - 1f)
             val sourceY = (gridY * nodeSpacing).toFloat().coerceAtMost(logicalHeight - 1f)
             val oldX = nodeComponent(gridX, gridY, 0)
@@ -163,9 +244,9 @@ internal class SparseDisplacementField(
             val relativeX = deformedX - centerX
             val relativeY = deformedY - centerY
             val distance = hypot(relativeX, relativeY)
-            if (distance >= radius) continue
-            val falloff = (1f - distance / radius).coerceIn(0f, 1f).pow(exponent) * strength
-            if (falloff <= .0001f) continue
+            if (distance >= radius) return@forEachNodeNear
+            val falloff = BlendDab.bell((distance / radius - hard) / (1f - hard)) * strength
+            if (falloff <= .0001f) return@forEachNodeNear
             var nextX: Float
             var nextY: Float
             when (mode) {
@@ -180,7 +261,7 @@ internal class SparseDisplacementField(
                 }
                 LiquifyMode.TWIRL_CLOCKWISE, LiquifyMode.TWIRL_COUNTERCLOCKWISE -> {
                     val direction = if (mode == LiquifyMode.TWIRL_CLOCKWISE) 1f else -1f
-                    val angle = direction * falloff * .28f
+                    val angle = direction * falloff * .28f * dabs
                     val cosine = cos(angle)
                     val sine = sin(angle)
                     val targetX = centerX + relativeX * cosine - relativeY * sine
@@ -189,15 +270,14 @@ internal class SparseDisplacementField(
                     nextY = targetY - sourceY
                 }
                 LiquifyMode.PINCH, LiquifyMode.EXPAND -> {
-                    val scale = (if (mode == LiquifyMode.PINCH) 1f - falloff * .12f else 1f + falloff * .12f)
-                        .coerceAtLeast(.2f)
+                    val scale = (if (mode == LiquifyMode.PINCH) 1f - falloff * .12f else 1f + falloff * .12f).pow(dabs)
                     nextX = centerX + relativeX * scale - sourceX
                     nextY = centerY + relativeY * scale - sourceY
                 }
                 LiquifyMode.CRYSTALS -> {
                     val sector = (Math.PI / 8.0).toFloat()
                     val shard = (atan2(relativeY, relativeX) / sector).toInt() * sector
-                    val push = radius * .13f * falloff
+                    val push = radius * .13f * falloff * dabs
                     nextX = oldX + cos(shard) * push
                     nextY = oldY + sin(shard) * push
                 }
@@ -207,7 +287,7 @@ internal class SparseDisplacementField(
                     nextY = oldY - tangentX * perpendicular * falloff
                 }
                 LiquifyMode.RECONSTRUCT -> {
-                    val retain = (1f - falloff).coerceIn(0f, 1f)
+                    val retain = (1f - falloff).coerceIn(0f, 1f).pow(dabs)
                     nextX = oldX * retain
                     nextY = oldY * retain
                 }
@@ -215,29 +295,61 @@ internal class SparseDisplacementField(
             if (distortion > 0f && mode != LiquifyMode.RECONSTRUCT) {
                 // Smooth document-anchored perturbation; no random values per MOVE or per frame.
                 // The effect is bounded by radius and follows the same selection/undo pipeline.
-                val amount = distortion * radius * .025f * falloff
+                val amount = distortion * radius * .025f * falloff * dabs
                 nextX += sin(sourceX * .071f + sourceY * .047f) * amount
                 nextY += sin(sourceX * -.039f + sourceY * .083f) * amount
             }
             if (kotlin.math.abs(nextX - oldX) < EPSILON &&
                 kotlin.math.abs(nextY - oldY) < EPSILON
-            ) continue
+            ) return@forEachNodeNear
             setNode(gridX, gridY, nextX, nextY)
             maximumDisplacement = maxOf(maximumDisplacement, hypot(nextX, nextY))
-            left = minOf(left, sourceX + minOf(oldX, nextX), sourceX)
-            top = minOf(top, sourceY + minOf(oldY, nextY), sourceY)
-            right = maxOf(right, sourceX + maxOf(oldX, nextX), sourceX)
-            bottom = maxOf(bottom, sourceY + maxOf(oldY, nextY), sourceY)
+            left = minOf(left, sourceX + minOf(oldX, nextX))
+            top = minOf(top, sourceY + minOf(oldY, nextY))
+            right = maxOf(right, sourceX + maxOf(oldX, nextX))
+            bottom = maxOf(bottom, sourceY + maxOf(oldY, nextY))
+            // The cells around this node change shape with it, however far they are stretched.
+            for (nearY in gridY - 1..gridY + 1) for (nearX in gridX - 1..gridX + 1) {
+                val x = nearX.coerceIn(0, maxGridX())
+                val y = nearY.coerceIn(0, maxGridY())
+                val movedX = x * nodeSpacing + nodeComponent(x, y, 0)
+                val movedY = y * nodeSpacing + nodeComponent(x, y, 1)
+                left = minOf(left, movedX)
+                top = minOf(top, movedY)
+                right = maxOf(right, movedX)
+                bottom = maxOf(bottom, movedY)
+            }
             changed = true
         }
         if (!changed) return null
-        val pad = nodeSpacing + 2
+        val pad = 2
         return PixelRect(
             (floor(left).toInt() - pad).coerceIn(0, logicalWidth),
             (floor(top).toInt() - pad).coerceIn(0, logicalHeight),
             (ceil(right).toInt() + pad + 1).coerceIn(0, logicalWidth),
             (ceil(bottom).toInt() + pad + 1).coerceIn(0, logicalHeight),
         )
+    }
+
+    /**
+     * Every node that may lie within [radius] of ([centerX], [centerY]) by now. The brush may have
+     * brought it there from far away, so each tile is searched as far round as its nodes have moved.
+     */
+    private inline fun forEachNodeNear(centerX: Float, centerY: Float, radius: Float, visit: (gridX: Int, gridY: Int) -> Unit) {
+        val tilePixels = tileNodes * nodeSpacing
+        val reach = radius + maximumDisplacement
+        val firstColumn = floor((centerX - reach) / tilePixels).toInt().coerceIn(0, maxGridX() / tileNodes)
+        val lastColumn = floor((centerX + reach) / tilePixels + 1f).toInt().coerceIn(0, maxGridX() / tileNodes)
+        val firstRow = floor((centerY - reach) / tilePixels).toInt().coerceIn(0, maxGridY() / tileNodes)
+        val lastRow = floor((centerY + reach) / tilePixels + 1f).toInt().coerceIn(0, maxGridY() / tileNodes)
+        for (row in firstRow..lastRow) for (column in firstColumn..lastColumn) {
+            val around = radius + (tiles[tileKey(column * tileNodes, row * tileNodes)]?.last() ?: 0f)
+            val left = maxOf(column * tileNodes, floor((centerX - around) / nodeSpacing).toInt())
+            val right = minOf(column * tileNodes + tileNodes - 1, maxGridX(), ceil((centerX + around) / nodeSpacing).toInt())
+            val top = maxOf(row * tileNodes, floor((centerY - around) / nodeSpacing).toInt())
+            val bottom = minOf(row * tileNodes + tileNodes - 1, maxGridY(), ceil((centerY + around) / nodeSpacing).toInt())
+            for (gridY in top..bottom) for (gridX in left..right) visit(gridX, gridY)
+        }
     }
 
     private fun nodeComponent(gridX: Int, gridY: Int, component: Int): Float {
@@ -247,10 +359,12 @@ internal class SparseDisplacementField(
 
     private fun setNode(gridX: Int, gridY: Int, x: Float, y: Float) {
         val key = tileKey(gridX, gridY)
-        val tile = tiles.getOrPut(key) { FloatArray(tileNodes * tileNodes * 2) }
+        // Each node's x and y, then how far any of them has moved.
+        val tile = tiles.getOrPut(key) { FloatArray(tileNodes * tileNodes * 2 + 1) }
         val index = ((gridY % tileNodes) * tileNodes + gridX % tileNodes) * 2
         tile[index] = if (kotlin.math.abs(x) < EPSILON) 0f else x
         tile[index + 1] = if (kotlin.math.abs(y) < EPSILON) 0f else y
+        tile[tile.size - 1] = maxOf(tile[tile.size - 1], hypot(x, y))
     }
 
     private fun tileKey(gridX: Int, gridY: Int): Long =
@@ -320,11 +434,16 @@ internal class SparseDisplacementField(
     private fun maxGridY(): Int = ceil((logicalHeight - 1) / nodeSpacing.toFloat()).toInt()
 
     private companion object {
-        // Bilinear 12 px nodes preserve sub-node continuity while avoiding the redundant 4 px
-        // field that was resampled onto a much coarser presentation mesh every MOVE.
-        const val DEFAULT_NODE_SPACING = 12
+        /** The hardest brush still falls off over the rest of its radius. */
+        const val MAX_HARD_SHARE = .85f
+        // Fine enough for a brush of a dozen pixels; the presentation mesh samples between nodes.
+        const val DEFAULT_NODE_SPACING = 6
         const val DEFAULT_TILE_NODES = 64
         const val STAMP_SPACING_FACTOR = .12f
+        /** A still mode's dab: one for as long as the brush rests ... */
+        const val STILL_DAB_SECONDS = .04f
+        /** ... and this many over a way as long as its radius. */
+        const val DABS_PER_RADIUS = 1.5f
         const val EPSILON = .0001f
         val MOVING_MODES = setOf(
             LiquifyMode.PUSH,

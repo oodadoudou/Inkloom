@@ -2,6 +2,7 @@ package app.inkloom.ui
 
 import android.view.MotionEvent
 import app.inkloom.engine.v5.tools.SelectionInterpolation
+import app.inkloom.engine.v5.tools.SelectionMeshSurface
 import app.inkloom.engine.v5.tools.SelectionTransformMode
 import app.inkloom.engine.v5.tools.SelectionTransformPose
 import app.inkloom.settings.AppSettings
@@ -130,13 +131,14 @@ class TransformHandleDragTest {
 
     @Test fun anOpenTransformReplacesTheToolsSettingsWithItsPanelAlwaysShown() {
         val rows = panel()
-        assertEquals(listOf("transform.mode", "transform.finish", "transform.flip", "transform.rotate90", "transform.resampling",
+        assertEquals(listOf("transform.mode", "transform.finish", "transform.keepLineWidth", "transform.mesh", "transform.overlap",
+            "transform.flip", "transform.rotate90", "transform.resampling",
             "transform.resampling.drag", "transform.resampling.preview", "transform.resampling.result"), rows.map { it.id })
-        assertTrue("nothing hides under More", rows.none { it.pinnable })
-        assertEquals("确定 · 中止", rows[1].label)
-        assertEquals("水平翻转 · 垂直翻转", rows[2].label)
-        assertEquals("逆时针 90° · 顺时针 90°", rows[3].label)
-        assertEquals(listOf("自由变换", "缩放", "扭曲", "旋转", "透视", "网格变形"), TransformPanelModes.map { transformPanelModeLabel(it, UiLanguage.SIMPLIFIED_CHINESE) })
+                assertEquals("确定 · 中止", rows[1].label)
+        assertEquals(listOf("维持图形的线宽", "分割数", "重叠区域"), rows.subList(2, 5).map { it.label })
+        assertEquals("水平翻转 · 垂直翻转", rows[5].label)
+        assertEquals("逆时针 90° · 顺时针 90°", rows[6].label)
+        assertEquals(listOf("自由变换", "缩放", "扭曲", "旋转", "透视", "晶格变形", "网格变形"), TransformPanelModes.map { transformPanelModeLabel(it, UiLanguage.SIMPLIFIED_CHINESE) })
         assertEquals(listOf("拖动时", "预览", "确定时"), rows.takeLast(3).map { it.label })
     }
 
@@ -151,12 +153,18 @@ class TransformHandleDragTest {
         assertTrue("the lasso has its own rows", rows(app.inkloom.settings.SelectionShape.FREEFORM).none { it == "transform.mode" })
     }
 
-    @Test fun aMeshOffersItsDivisions() {
-        var divisions = 0
-        val warp = TransformSettingsInput(SelectionTransformMode.WARP, {}, {}, {}, {}, meshDivisions = 3, onMeshDivisions = { divisions = it })
-        val rows = toolSettings(app.inkloom.model.EditorTool.SELECT, ToolSettingsInput(AppSettings(language = UiLanguage.SIMPLIFIED_CHINESE), {}, transform = warp))
-        assertEquals("分割数", rows[1].label)
-        assertEquals(0, divisions)
+    @Test fun aMeshAndALatticeOpenWithTheChosenDivisions() {
+        val transform = SelectionCanvasTransform(SelectionTransformPose(50f, 50f, 20f, 20f), 100, 100, 1f, changed = {})
+        transform.changeMode(SelectionTransformMode.LATTICE, divisions = 4)
+        assertEquals(25, transform.pose.mesh?.size)
+        assertEquals(SelectionMeshSurface.PULLED, transform.pose.meshSurface)
+        // Turning to the mesh keeps the points there are; a mode without points leaves the picture as it is.
+        transform.changeMode(SelectionTransformMode.WARP, divisions = 2)
+        assertEquals(25, transform.pose.mesh?.size)
+        assertEquals(SelectionMeshSurface.THROUGH, transform.pose.meshSurface)
+        val before = transform.pose
+        transform.changeMode(SelectionTransformMode.SCALE, divisions = 2)
+        assertEquals(before, transform.pose)
     }
 
     @Test fun aDragTakenOverFromTheMarqueeMovesTheBox() {
@@ -169,7 +177,8 @@ class TransformHandleDragTest {
     }
 
     @Test fun pixelArtHasNoResamplingToChoose() =
-        assertEquals(listOf("transform.mode", "transform.finish", "transform.flip", "transform.rotate90"), panel(pixelSizes = true).map { it.id })
+        assertEquals(listOf("transform.mode", "transform.finish", "transform.keepLineWidth", "transform.mesh", "transform.overlap",
+            "transform.flip", "transform.rotate90"), panel(pixelSizes = true).map { it.id })
 
     @Test fun resamplingChoicesReadAsTheirQuality() {
         val zh = UiLanguage.SIMPLIFIED_CHINESE

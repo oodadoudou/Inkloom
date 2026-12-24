@@ -105,13 +105,13 @@ class InkCanvasProfessionalToolsTest {
         assertEquals(inactiveRevision, inactive.revision)
     }
 
-    @Test fun stationaryExpandLiquifyAppliesAfterLongPress() {
+    @Test fun stationaryExpandLiquifyWorksWhileThePenRests() {
         val (view, surface) = rasterLiquifyCanvas { liquifyMode = app.inkloom.document.LiquifyMode.EXPAND }
         val wholePage = PixelRect(0, 0, surface.logicalWidth, surface.logicalHeight)
         val before = surface.snapshot().copyPremultipliedPixels(wholePage)
 
         send(view, MotionEvent.ACTION_DOWN, 500f, 500f, 0L)
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { view.runLiquifyLongPressFrameForTest() }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { view.runLiquifyHoldFrameForTest() }
         send(view, MotionEvent.ACTION_UP, 500f, 500f, 100L)
 
         assertFalse(before.contentEquals(surface.snapshot().copyPremultipliedPixels(wholePage)))

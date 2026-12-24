@@ -115,6 +115,7 @@ internal fun transformModeLabel(mode: SelectionTransformMode, t: (String, String
     SelectionTransformMode.SKEW -> t("Skew", "歪斜")
     SelectionTransformMode.PERSPECTIVE -> t("Perspective", "透视")
     SelectionTransformMode.WARP -> t("Warp", "网格变形")
+    SelectionTransformMode.LATTICE -> t("Lattice", "晶格变形")
     SelectionTransformMode.PUPPET -> t("Puppet", "操控变形")
 }
 
@@ -200,7 +201,7 @@ private fun TransformMoreMenu(
                     HorizontalDivider()
                     Forward(t("Align", "对齐"), TransformMenuPage.ALIGN)
                     Forward(t("Interpolation", "插值"), TransformMenuPage.INTERPOLATION)
-                    if (state.mode == SelectionTransformMode.WARP || state.mode == SelectionTransformMode.PUPPET)
+                    if (state.mode.meshHandles)
                         Forward(t("Grid", "网格"), TransformMenuPage.GRID)
                     if (state.mode == SelectionTransformMode.PUPPET)
                         StudioMenuItem(text = { Text(t("Clear pins", "清除控制点")) }, onClick = { onClearPuppetPins(); open = false })
@@ -221,7 +222,7 @@ private fun TransformMoreMenu(
                 }
                 TransformMenuPage.GRID -> {
                     Back(t("Grid", "网格"))
-                    (2..8).forEach { divisions ->
+                    app.inkloom.settings.TransformPreferences.DIVISIONS.forEach { divisions ->
                         Check("$divisions × $divisions", state.pose.meshColumns == divisions + 1 && state.pose.meshRows == divisions + 1) {
                             onMeshDensity(divisions + 1, divisions + 1); open = false
                         }

@@ -3,7 +3,10 @@ package app.inkloom.ui
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.sp
 import app.inkloom.engine.v5.tools.SelectionInterpolation
+import app.inkloom.engine.v5.tools.SelectionOverlap
 import app.inkloom.engine.v5.tools.SelectionTransformMode
+import app.inkloom.settings.CanvasPreferences
+import app.inkloom.settings.TransformPreferences
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 import app.inkloom.ui.theme.MutedInk
@@ -20,15 +23,15 @@ internal class TransformSettingsInput(
     val onRotate90: (Boolean) -> Unit,
     /** Off in the marquee's panel while no transform is open: OK and Cancel are greyed, a mode opens one. */
     val open: Boolean = true,
-    /** The mesh's divisions along a side, and what sets them. */
-    val meshDivisions: Int = 3,
+    /** The open mesh's divisions along a side (none while there is no mesh), and what sets them. */
+    val meshDivisions: Int? = null,
     val onMeshDivisions: (Int) -> Unit = {},
 )
 
 /** The modes the transform panel lists, in the reference app's order. */
 internal val TransformPanelModes = listOf(
     SelectionTransformMode.FREEFORM, SelectionTransformMode.SCALE, SelectionTransformMode.DISTORT, SelectionTransformMode.ROTATE,
-    SelectionTransformMode.PERSPECTIVE, SelectionTransformMode.WARP,
+    SelectionTransformMode.PERSPECTIVE, SelectionTransformMode.LATTICE, SelectionTransformMode.WARP,
 )
 
 internal fun transformPanelModeLabel(mode: SelectionTransformMode, language: UiLanguage): String = when (mode) {
@@ -65,7 +68,7 @@ internal val DragResamplingMethods = listOf(SelectionInterpolation.NEAREST, Sele
 
 /**
  * The transform's Tool property, shown in place of the tool's own while a transform is open:
- * the mode, OK and Cancel, flips and quarter turns, and how the pixels are resampled while a handle
+ * the mode, OK and Cancel, line width, a mesh's divisions and overlap, flips and quarter turns, and how the pixels are resampled while a handle
  * is dragged, at rest, and for the result. Every row is always shown.
  */
 internal fun transformSettings(input: ToolSettingsInput, transform: TransformSettingsInput): List<ToolSetting> {
@@ -84,13 +87,20 @@ internal fun transformSettings(input: ToolSettingsInput, transform: TransformSet
             language.text("Rotate 90° left", "逆时针 90°") to { transform.onRotate90(false) },
             language.text("Rotate 90° right", "顺时针 90°") to { transform.onRotate90(true) })),
     )
-    if (transform.mode == SelectionTransformMode.WARP) {
-        val divisions = (1..8).toList()
-        result.add(1, ToolSetting("transform.mesh", language.text("Divisions", "分割数"), pinnable = false) { modifier ->
-            PropertyChoice(language.text("Divisions", "分割数"), divisions.map { "$it × $it" }, divisions.indexOf(transform.meshDivisions),
-                { transform.onMeshDivisions(divisions[it]) }, modifier)
-        })
-    }
+    val preferences = CanvasPreferences.decode(s.canvasPreferences)
+    val kept = preferences.transform
+    fun keep(next: TransformPreferences) = input.change { copy(canvasPreferences = preferences.copy(transform = next).encode()) }
+    val divisions = TransformPreferences.DIVISIONS.toList()
+    val overlaps = SelectionOverlap.entries
+    result.addAll(2, listOf(
+        switchSetting("transform.keepLineWidth", language.text("Keep shapes' line width", "维持图形的线宽"), kept.keepLineWidth) { keep(kept.copy(keepLineWidth = it)) },
+        ToolSetting("transform.mesh", language.text("Divisions", "分割数"), pinnable = false) { modifier ->
+            PropertyChoice(language.text("Divisions", "分割数"), divisions.map { "$it × $it" }, divisions.indexOf(transform.meshDivisions ?: kept.divisions),
+                { keep(kept.copy(divisions = divisions[it])); transform.onMeshDivisions(divisions[it]) }, modifier)
+        },
+        radioSetting("transform.overlap", language.text("Overlap", "重叠区域"), listOf(language.text("Cover", "覆盖"), language.text("Blend", "混合")),
+            overlaps.indexOf(kept.overlap), pinnable = false) { keep(kept.copy(overlap = overlaps[it])) },
+    ))
     // Pixel art always moves whole pixels.
     if (input.pixelSizes) return result
     val methods = SelectionInterpolation.entries

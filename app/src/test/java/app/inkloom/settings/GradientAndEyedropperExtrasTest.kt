@@ -24,6 +24,23 @@ class GradientAndEyedropperExtrasTest {
     }
 
     @Test
+    fun theGradientsOfTheDrawingColoursFollowThem() {
+        val red = 0xFFFF0000.toInt(); val blue = 0xFF0000FF.toInt(); val green = 0xFF00FF00.toInt()
+        fun chosen(key: String) = GradientExtras.withPreset(AppSettings(), BuiltInGradients.all(red, blue).first { it.id.endsWith(":$key") })
+        assertEquals(listOf(0xFF00FF00L, 0xFF0000FFL), GradientExtras.stops(chosen("main-to-secondary"), green, blue).map { it.colorArgb })
+        assertEquals(listOf(0xFF00FF00L, 0x0000FF00L), GradientExtras.stops(chosen("main-to-transparent"), green, blue).map { it.colorArgb })
+        val own = GradientExtras.withStops(chosen("main-to-secondary"), listOf(GradientColorStop(0f, 0xFF000000), GradientColorStop(1f, 0xFFFFFFFF)))
+        assertEquals(0xFFFFFFFFL, GradientExtras.stops(own, green, blue).last().colorArgb)
+    }
+
+    @Test
+    fun theSCurveEasesInAndOutBetweenTheSameEnds() {
+        val eased = GradientColors.eased(listOf(GradientColorStop(0f, 0xFF000000), GradientColorStop(1f, 0xFFFFFFFF)))
+        fun at(position: Float) = GradientColors.sample(eased, position, GradientEdgeMode.CLAMP) and 0xFF
+        assertEquals(listOf(0, 39, 127, 215, 255), listOf(0f, .25f, .5f, .75f, 1f).map(::at))
+    }
+
+    @Test
     fun theEyedropperLeavesOutDraftAndLockedLayersWhenAsked() {
         val all = setOf("ink", "draft", "locked")
         assertNull(EyedropperExtras().referenced(null, all, setOf("draft"), setOf("locked")))

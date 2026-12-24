@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
 import app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot
+import app.inkloom.engine.v5.surface.PixelRect
 
 /** Read-only selection alpha sampled directly into a tool's dirty raster region. */
 internal class RasterSelectionMask(
@@ -13,6 +14,29 @@ internal class RasterSelectionMask(
     private val surfaceWidth: Int,
     private val surfaceHeight: Int,
 ) {
+    /** Nothing is selected, so a tool works everywhere. */
+    val selectsAll: Boolean get() = sparse?.takeUnless(MaskTileSurfaceSnapshot::isEmpty) == null
+
+    /** The selection's share of each pixel of [bounds], 0..1; null when nothing is selected. */
+    fun shares(bounds: PixelRect): FloatArray? {
+        val source = sparse?.takeUnless(MaskTileSurfaceSnapshot::isEmpty) ?: return null
+        val out = FloatArray(bounds.width * bounds.height)
+        eachAlpha(source, bounds.left, bounds.top, bounds.width, bounds.height) { index, alpha -> out[index] = alpha / 255f }
+        return out
+    }
+
+    private inline fun eachAlpha(source: MaskTileSurfaceSnapshot, left: Int, top: Int, width: Int, height: Int, use: (Int, Int) -> Unit) {
+        for (y in 0 until height) {
+            val sourceY = ((top + y + .5f) * source.logicalHeight / surfaceHeight)
+                .toInt().coerceIn(0, source.logicalHeight - 1)
+            for (x in 0 until width) {
+                val sourceX = ((left + x + .5f) * source.logicalWidth / surfaceWidth)
+                    .toInt().coerceIn(0, source.logicalWidth - 1)
+                use(y * width + x, source.alphaAt(sourceX, sourceY))
+            }
+        }
+    }
+
     fun apply(target: Bitmap, globalBounds: Rect): Boolean {
         if (target.isRecycled || globalBounds.isEmpty) return false
         val sparseMask = sparse?.takeUnless(MaskTileSurfaceSnapshot::isEmpty)
@@ -26,15 +50,8 @@ internal class RasterSelectionMask(
         val height = globalBounds.height().coerceAtMost(target.height)
         if (width <= 0 || height <= 0) return false
         val pixels = IntArray(width * height)
-        for (y in 0 until height) {
-            val sourceY = ((globalBounds.top + y + .5f) * source.logicalHeight / surfaceHeight)
-                .toInt().coerceIn(0, source.logicalHeight - 1)
-            for (x in 0 until width) {
-                val sourceX = ((globalBounds.left + x + .5f) * source.logicalWidth / surfaceWidth)
-                    .toInt().coerceIn(0, source.logicalWidth - 1)
-                val alpha = source.alphaAt(sourceX, sourceY)
-                pixels[y * width + x] = (alpha shl 24) or (Color.WHITE and 0x00ffffff)
-            }
+        eachAlpha(source, globalBounds.left, globalBounds.top, width, height) { index, alpha ->
+            pixels[index] = (alpha shl 24) or (Color.WHITE and 0x00ffffff)
         }
         val localMask = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         return try {

@@ -1,16 +1,15 @@
 package app.inkloom.document
 
-import android.graphics.Bitmap
-import android.graphics.BitmapShader
+import android.graphics.Color
+import android.graphics.ComposeShader
 import android.graphics.LinearGradient
 import android.graphics.Matrix
+import android.graphics.PorterDuff
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.os.Build
-import android.util.LruCache
 import kotlinx.serialization.Serializable
-import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -58,6 +57,22 @@ object GradientColors {
         val color = safe.firstOrNull()?.colorArgb ?: 0xFF111111L
         return listOf(GradientColorStop(0f, color), GradientColorStop(1f, 0xFFFFFFFFL))
     }
+
+    /** [stops] with each run between two colours easing in and out (an S curve) instead of running straight. */
+    fun eased(stops: List<GradientColorStop>): List<GradientColorStop> {
+        val normalized = normalize(stops)
+        return normalized.zipWithNext().flatMap { (left, right) ->
+            if (right.position - left.position < .000001f || left.colorArgb == right.colorArgb) listOf(left)
+            else (0 until EASE_STEPS).map { step ->
+                val t = step / EASE_STEPS.toFloat()
+                val color = sample(listOf(GradientColorStop(0f, left.colorArgb), GradientColorStop(1f, right.colorArgb)), t * t * (3f - 2f * t), GradientEdgeMode.CLAMP)
+                GradientColorStop(left.position + (right.position - left.position) * t, color.toUInt().toLong())
+            }
+        } + normalized.last()
+    }
+
+    /** Straight pieces an eased run is made of: within one level of the true curve. */
+    private const val EASE_STEPS = 16
 
     fun resolved(definition: GradientDefinition): List<GradientColorStop> {
         val stops = definition.normalized().stops
@@ -128,14 +143,6 @@ object GradientGeometry {
 }
 
 object GradientShaderFactory {
-    private const val DIAMOND_BITMAP_SIZE = 256
-    private val diamondCache = object : LruCache<String, Bitmap>(24) {
-        override fun sizeOf(key: String, value: Bitmap) = 1
-        override fun entryRemoved(evicted: Boolean, key: String, oldValue: Bitmap, newValue: Bitmap?) {
-            if (oldValue !== newValue && !oldValue.isRecycled) oldValue.recycle()
-        }
-    }
-
     fun create(definition: GradientDefinition, startX: Float, startY: Float, endX: Float, endY: Float): Shader {
         val normalized = definition.normalized()
         val stops = GradientColors.resolved(normalized)
@@ -176,37 +183,27 @@ object GradientShaderFactory {
                     tileMode,
                 )
             }
-            GradientKind.DIAMOND -> diamondShader(normalized, startX, startY, dx, dy, radius)
+            GradientKind.DIAMOND -> diamondShader(startX, startY, dx, dy, radius, colors, positions, tileMode)
         }
     }
 
-    private fun diamondShader(definition: GradientDefinition, startX: Float, startY: Float, dx: Float, dy: Float, radius: Float): Shader {
-        val resolved = GradientColors.resolved(definition)
-        val key = buildString {
-            append(definition.edgeMode.name).append(':').append(definition.reverse).append(':')
-            resolved.forEach { append(it.position).append('@').append(it.colorArgb).append(';') }
-        }
-        val bitmap = synchronized(diamondCache) {
-            diamondCache.get(key) ?: Bitmap.createBitmap(DIAMOND_BITMAP_SIZE, DIAMOND_BITMAP_SIZE, Bitmap.Config.ARGB_8888).also { created ->
-                val pixels = IntArray(DIAMOND_BITMAP_SIZE * DIAMOND_BITMAP_SIZE)
-                val center = (DIAMOND_BITMAP_SIZE - 1) / 2f
-                for (y in 0 until DIAMOND_BITMAP_SIZE) for (x in 0 until DIAMOND_BITMAP_SIZE) {
-                    val amount = (abs(x - center) + abs(y - center)) / center
-                    pixels[y * DIAMOND_BITMAP_SIZE + x] = GradientColors.sample(resolved, amount, definition.edgeMode)
-                }
-                created.setPixels(pixels, 0, DIAMOND_BITMAP_SIZE, 0, 0, DIAMOND_BITMAP_SIZE, DIAMOND_BITMAP_SIZE)
-                diamondCache.put(key, created)
-            }
-        }
-        val shader = BitmapShader(bitmap, tileMode(definition.edgeMode), tileMode(definition.edgeMode))
-        val angle = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
-        shader.setLocalMatrix(Matrix().apply {
-            postTranslate(-DIAMOND_BITMAP_SIZE / 2f, -DIAMOND_BITMAP_SIZE / 2f)
-            postScale(radius * 2f / DIAMOND_BITMAP_SIZE, radius * 2f / DIAMOND_BITMAP_SIZE)
-            postRotate(angle)
-            postTranslate(startX, startY)
-        })
-        return shader
+    /**
+     * Within a quarter of the plane a diamond is a straight gradient, so it is four of those, each showing
+     * in its own quarter: as exact, as finely dithered and as sharp at its colours' edges as the straight one.
+     */
+    private fun diamondShader(startX: Float, startY: Float, dx: Float, dy: Float, radius: Float, colors: IntArray, positions: FloatArray, tileMode: Shader.TileMode): Shader {
+        val length = hypot(dx, dy)
+        val alongX = if (length > 0f) dx / length else 1f
+        val alongY = if (length > 0f) dy / length else 0f
+        val turn = Matrix().apply { setRotate(Math.toDegrees(atan2(alongY.toDouble(), alongX.toDouble())).toFloat(), startX, startY) }
+        return listOf(1 to 1, -1 to 1, -1 to -1, 1 to -1).mapIndexed { quarter, (along, across) ->
+            val straight: Shader = LinearGradient(startX, startY, startX + radius * (along * alongX - across * alongY) / 2f,
+                startY + radius * (along * alongY + across * alongX) / 2f, colors, positions, tileMode)
+            // The same edges in every quarter's mask, so each point belongs to exactly one of them.
+            val mask = SweepGradient(startX, startY, IntArray(8) { if (it / 2 == quarter) Color.WHITE else Color.TRANSPARENT },
+                floatArrayOf(0f, .25f, .25f, .5f, .5f, .75f, .75f, 1f)).apply { setLocalMatrix(turn) }
+            ComposeShader(straight, mask, PorterDuff.Mode.DST_IN) as Shader
+        }.reduce { whole, part -> ComposeShader(whole, part, PorterDuff.Mode.ADD) }
     }
 
     private fun tileMode(mode: GradientEdgeMode): Shader.TileMode = when (mode) {

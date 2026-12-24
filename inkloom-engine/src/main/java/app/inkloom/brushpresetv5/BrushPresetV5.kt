@@ -71,7 +71,26 @@ data class BrushPresetV5(
      */
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val texture: BrushMaterialSettings? = null,
+    /** Set for a brush that smudges or blurs; it lays paint only when [BlendBrushSettings.coloringEnabled]. */
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val blend: BlendBrushSettings? = null,
 )
+
+/** A smudge or blur brush's own settings. Its density is the preset's opacity. */
+@Serializable
+data class BlendBrushSettings(
+    /** Softens the paint in place instead of dragging it along. */
+    val blurs: Boolean = false,
+    /** Smudge: the brush also lays down its own colour. */
+    val coloringEnabled: Boolean = false,
+    val coloring: Float = .2f,
+    /** Smudge: below this pen pressure the brush only drags and lays no colour. */
+    val smudgeOnlyPressure: Float = .9f,
+    /** Blur: how far one pass spreads the paint, as a share of the brush's radius. */
+    val blurWidth: Float = MAX_BLUR_WIDTH,
+) {
+    companion object { const val MAX_BLUR_WIDTH = .5f }
+}
 
 /**
  * A shape or texture picked from the brush settings: one of Inkloom's own ([BrushMaterials.BUILT_IN]

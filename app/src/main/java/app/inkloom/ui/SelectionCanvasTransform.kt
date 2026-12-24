@@ -107,6 +107,14 @@ internal class SelectionCanvasTransform(
         replace(next)
     }
     fun setMeshDensity(columns: Int, rows: Int) = replace(pose.withMeshDensity(columns, rows))
+    /** Turns to [next]; a mesh or lattice opens with [divisions] along a side unless the picture already has its points. */
+    fun changeMode(next: SelectionTransformMode, divisions: Int) {
+        mode = next
+        if (!next.meshHandles) return
+        val surface = if (next == SelectionTransformMode.LATTICE) SelectionMeshSurface.PULLED else SelectionMeshSurface.THROUGH
+        val turned = pose.withMeshSurface(surface)
+        replace(if (turned.mesh == null && next != SelectionTransformMode.PUPPET) turned.withMeshDensity(divisions + 1, divisions + 1) else turned)
+    }
     fun skewBy(horizontalPixels: Float, verticalPixels: Float): Boolean {
         if (!horizontalPixels.isFinite() || !verticalPixels.isFinite()) return false
         val horizontal = pose.skew(SelectionTransformNode.TOP, horizontalPixels, 0f) ?: return false
@@ -179,7 +187,7 @@ internal class SelectionCanvasTransform(
                 val radius = min(24f * density / zoom.coerceAtLeast(.1f),
                     min(pose.width * w / rasterWidth, pose.height * h / rasterHeight) * .3f).coerceAtLeast(6f * density / zoom.coerceAtLeast(.1f))
                 pivotDragging = pivotEditing && hypot(pivotX * w / rasterWidth - x, pivotY * h / rasterHeight - y) <= radius
-                meshNode = if (mode == SelectionTransformMode.WARP || mode == SelectionTransformMode.PUPPET) pose.lattice().indices.minByOrNull {
+                meshNode = if (mode.meshHandles) pose.lattice().indices.minByOrNull {
                     val p=pose.lattice()[it]; hypot(p.first*w/rasterWidth-x,p.second*h/rasterHeight-y)
                 } ?: -1 else -1
                 if (mode == SelectionTransformMode.PUPPET && meshNode >= 0) puppetPins += meshNode
@@ -202,12 +210,12 @@ internal class SelectionCanvasTransform(
                 }
                 val tap=event.actionMasked==MotionEvent.ACTION_UP && hypot(dx*w/rasterWidth,dy*h/rasterHeight)*zoom < 3*density
                 val outside=startX < start.centerX-start.width/2 || startX > start.centerX+start.width/2 || startY < start.centerY-start.height/2 || startY > start.centerY+start.height/2
-                if(tap && outside && mode != SelectionTransformMode.WARP && mode != SelectionTransformMode.PUPPET && (node==SelectionTransformNode.MOVE || outsideTurn)) {
+                if(tap && outside && !mode.meshHandles && (node==SelectionTransformNode.MOVE || outsideTurn)) {
                     val vx=startX-start.centerX; val vy=startY-start.centerY
                     replace(start); if(abs(vx/start.width)>abs(vy/start.height)) nudge(sign(vx),0f) else nudge(0f,sign(vy))
                 } else if (outsideIdle) {
                     // Scale: dragging around the box does nothing.
-                } else if (mode == SelectionTransformMode.WARP && meshNode >= 0) {
+                } else if ((mode == SelectionTransformMode.WARP || mode == SelectionTransformMode.LATTICE) && meshNode >= 0) {
                     replace(start.warp(meshNode,dx,dy))
                 } else if (mode == SelectionTransformMode.PUPPET && meshNode >= 0) {
                     replace(start.puppetWarp(meshNode, dx, dy, puppetPins - meshNode))
@@ -288,11 +296,43 @@ internal class SelectionCanvasTransform(
         node to (x to y)
     }
 
+    /** A control net's straight lines, those to the point being dragged lighter. */
+    private fun drawNet(canvas: Canvas, net: List<Pair<Float, Float>>, w: Int, h: Int) {
+        val ink = paint.color
+        fun line(from: Int, to: Int) {
+            paint.color = if (dragging && (from == meshNode || to == meshNode)) MESH_PULLED_LINE else ink
+            canvas.drawLine(net[from].first * w / rasterWidth, net[from].second * h / rasterHeight,
+                net[to].first * w / rasterWidth, net[to].second * h / rasterHeight, paint)
+        }
+        for (row in 0 until pose.meshRows) for (column in 0 until pose.meshColumns) {
+            val at = row * pose.meshColumns + column
+            if (column + 1 < pose.meshColumns) line(at, at + 1)
+            if (row + 1 < pose.meshRows) line(at, at + pose.meshColumns)
+        }
+        paint.color = ink
+    }
+
+    /** A mesh point: the corners are yellow diamonds, the others green dots, the one being dragged red. */
+    private fun drawMeshNode(canvas: Canvas, index: Int, x: Float, y: Float, radius: Float) {
+        val column = index % pose.meshColumns; val row = index / pose.meshColumns
+        val corner = (column == 0 || column == pose.meshColumns - 1) && (row == 0 || row == pose.meshRows - 1)
+        val fill = if (dragging && index == meshNode) MESH_HELD else if (corner) MESH_CORNER else MESH_POINT
+        for (pass in 0..1) {
+            paint.style = if (pass == 0) Paint.Style.FILL else Paint.Style.STROKE
+            paint.color = if (pass == 0) fill else Color.WHITE
+            if (!corner) { canvas.drawCircle(x, y, radius * .8f, paint); continue }
+            canvas.save(); canvas.rotate(45f, x, y)
+            canvas.drawRect(x - radius * .8f, y - radius * .8f, x + radius * .8f, y + radius * .8f, paint)
+            canvas.restore()
+        }
+    }
+
     fun draw(canvas: Canvas, w: Int, h: Int, zoom: Float) {
-        if(mode==SelectionTransformMode.WARP || mode==SelectionTransformMode.PUPPET) {
+        if(mode.meshHandles) {
             val lattice=pose.lattice()
             val mapping=SelectionMeshMapping(0f,0f,1f,1f,lattice,pose.meshColumns,pose.meshRows)
             paint.style=Paint.Style.STROKE; paint.strokeWidth=1.5f*density/zoom; paint.color=Color.rgb(57,103,85)
+            if(mode==SelectionTransformMode.LATTICE) drawNet(canvas,lattice,w,h) else
             for(axis in 0..1) for(line in 0 until if(axis==0) pose.meshColumns else pose.meshRows) {
                 val path=Path()
                 for(step in 0..48) {
@@ -305,8 +345,7 @@ internal class SelectionCanvasTransform(
             }
             lattice.forEachIndexed { index, p ->
                 if (mode == SelectionTransformMode.PUPPET && index !in puppetPins) return@forEachIndexed
-                paint.style=Paint.Style.FILL; paint.color=Color.WHITE; canvas.drawCircle(p.first*w/rasterWidth,p.second*h/rasterHeight,handleDp*density/zoom,paint)
-                paint.style=Paint.Style.STROKE; paint.color=Color.rgb(57,103,85); canvas.drawCircle(p.first*w/rasterWidth,p.second*h/rasterHeight,handleDp*density/zoom,paint)
+                drawMeshNode(canvas,index,p.first*w/rasterWidth,p.second*h/rasterHeight,handleDp*density/zoom)
             }
             return
         }
@@ -337,3 +376,8 @@ internal class SelectionCanvasTransform(
         canvas.drawLine(px, py - 12f * scale, px, py + 12f * scale, paint)
     }
 }
+
+private val MESH_CORNER = Color.rgb(238, 200, 40)
+private val MESH_POINT = Color.rgb(60, 160, 70)
+private val MESH_HELD = Color.rgb(215, 50, 45)
+private val MESH_PULLED_LINE = Color.rgb(120, 190, 235)

@@ -34,6 +34,7 @@ import app.inkloom.brushpresetv5.BrushBlendMode
 import app.inkloom.brushpresetv5.BrushOptionDescriptor
 import app.inkloom.brushpresetv5.BrushPresetV5
 import app.inkloom.brushpresetv5.QuickBrushEditSession
+import app.inkloom.model.BrushToolRole
 import app.inkloom.model.ImportedBrush
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.isPinnableBrushOption
@@ -117,11 +118,13 @@ internal fun BrushToolSettings(
             // A compact column keeps one order for every brush: the mode and the tip's edge, each
             // minimum under its own bar, then the everyday settings, then whatever else the user pinned.
             val fixed = if (compact) CompactBrushOrder.filter { it in byId } else emptyList()
+            // The five edges set hardness with flow, or a blend brush's own hardness; elsewhere it is a bar.
+            val edges = "hardness" in byId && ("flow" in byId || preset?.blend != null)
             val mode = if (compact) CompactHeadOptions.take(2).firstOrNull { it in byId }?.let(byId::get) else null
-            if (compact && session != null) CompactHeadRow(mode, requireNotNull(session).current, "hardness" in byId, language,
+            if (compact && session != null) CompactHeadRow(mode, requireNotNull(session).current, edges, language,
                 onMode = { value -> session = requireNotNull(session).change(requireNotNull(mode).id, value.toFloat()); commit() },
                 onEdge = { step ->
-                    val chosen = app.inkloom.brushpresetv5.EdgeSoftness.steps[step]
+                    val chosen = app.inkloom.brushpresetv5.EdgeSoftness.stepsFor(requireNotNull(session).current)[step]
                     session = requireNotNull(session).change("hardness", chosen.hardness)
                         .let { if ("flow" in byId) it.change("flow", chosen.flow) else it }
                     commit()
@@ -135,9 +138,11 @@ internal fun BrushToolSettings(
                     modifier = dynamicsAnchor("opacity"))
                 if (compact) byId[MinimumOpacityOption]?.let { PressureRow(it) }
             }
-            onAntiAlias?.let { AntiAliasRow(brush.antiAliasMode, it) }
+            // A blend brush moves the page's own pixels: it has no outline to smooth, paper or lines to keep within.
+            val paints = brush.toolBinding.role == BrushToolRole.PAINT || brush.toolBinding.role == BrushToolRole.ERASE
+            if (paints) onAntiAlias?.let { AntiAliasRow(brush.antiAliasMode, it) }
             // Shape and texture under the minimums, as in the reference; not for Liquify or a pixel page's brush.
-            if (showOpacity && !pixelSizes) preset?.let { current ->
+            if (showOpacity && !pixelSizes && paints) preset?.let { current ->
                 BrushMaterialRows(current, { next -> runCatching { latestPreset(next) }.onFailure { failure -> error = failure.message } },
                     { message -> error = message })
             }
@@ -154,7 +159,7 @@ internal fun BrushToolSettings(
                     else SettingRow(option)
                 }
                 // Below the brush's own rows, so those stay where the hand expects them.
-                AntiOverflowRows(draft.current) { next -> runCatching { latestPreset(next) }.onFailure { failure -> error = failure.message } }
+                if (paints) AntiOverflowRows(draft.current) { next -> runCatching { latestPreset(next) }.onFailure { failure -> error = failure.message } }
                 MoreToggle(more) { more = !more }
                 if (more) {
                     draft.options.filterNot { it in pinned || it.id in placed }.forEach { option ->
@@ -173,11 +178,13 @@ private const val MinimumOpacityOption = "pressureOpacityMinimum"
 
 /**
  * A compact column's settings after Size and Opacity, for every brush that has them: grain, then
- * how paint mixes (blending, water, persistence, keep opacity) and the pressure that only blurs.
+ * how paint mixes (blending, water, persistence, keep opacity) and the pressure that only blurs;
+ * for a smudge or blur brush, its own rows.
  */
 internal val CompactBrushOrder = listOf(
     "paperGrainStrength", "textureDensity",
     "paintBlending", "paintWater", "paintPersistence", "keepOpacityEnabled", "blurPressure",
+    "blendColoringEnabled", "blendColoring", "blendSmudgeOnlyPressure", "blendBlurWidth",
 )
 
 /**
@@ -209,7 +216,7 @@ private fun CompactHeadRow(mode: BrushOptionDescriptor?, preset: BrushPresetV5, 
 /** Every setting this brush offers, pinned ones first in their order. */
 private fun allSettings(brush: ImportedBrush, pins: List<String>): List<String> {
     val preset = runCatching { app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(brush) }.getOrNull() ?: return pins
-    val offered = app.inkloom.brushpresetv5.BrushOptionDescriptors.productionPanels(preset)
+    val offered = app.inkloom.brushpresetv5.BrushOptionDescriptors.offered(brush, preset)
         .flatMap { it.second }.map { it.id }.filter(::isPinnableBrushOption)
     return (pins + offered).distinct()
 }

@@ -216,6 +216,45 @@ class ReferenceSelectionToolsTest {
         assertEquals("the merged image is opaque under the tap", null, bucketOrNull(layers, "ink", configured(ReferenceTarget.ALL_VISIBLE)))
     }
 
+    private fun <T> withPreferences(preferences: app.inkloom.settings.CanvasPreferences, run: () -> T): T {
+        val before = ActiveCanvasPreferences.value
+        ActiveCanvasPreferences.value = preferences
+        return try { run() } finally { ActiveCanvasPreferences.value = before }
+    }
+
+    @Test fun ignoringFilledAreasTheBucketGoesOnThroughItsOwnColour() {
+        // An earlier fill in the drawing colour, soft at its edge, lies across the page.
+        fun bar(color: Int) = surface { x, _ -> when (x) { in 291..309 -> color; 290, 310 -> (color ushr 1 and 0x7f7f7f) or (0x7f shl 24); else -> null } }
+        fun beyond(ignore: Boolean, layers: Map<String, PixelTileSurface>): Int = withPreferences(app.inkloom.settings.CanvasPreferences(
+            fill = app.inkloom.settings.FillExtras(ignoreFilled = ignore))) {
+            bucket(layers, "ink") { inkColor = Color.BLUE; referenceTarget = ReferenceTarget.ALL_VISIBLE }.alphaAt(370, 200)
+        }
+        assertEquals("otherwise it is an edge", 0, beyond(false, mapOf("ink" to bar(Color.BLUE))))
+        assertEquals("it is no edge", 255, beyond(true, mapOf("ink" to bar(Color.BLUE))))
+        assertEquals("another colour stays an edge", 0, beyond(true, mapOf("ink" to bar(Color.RED))))
+        assertEquals("so does the same colour on another layer", 0, beyond(true, mapOf("ink" to PixelTileSurface(page, page), "lines" to bar(Color.BLUE))))
+    }
+
+    @Test fun whatIsSelectedBoundsTheWandUnlessItIsIgnored() {
+        fun beyond(ignore: Boolean): Int = withPreferences(app.inkloom.settings.CanvasPreferences(
+            autoSelect = app.inkloom.settings.AutoSelectExtras(ignoreSelected = ignore))) {
+            // Lines along the top and the bottom, so nothing passes round the ends of the strip.
+            val view = view(mapOf("ink" to surface { _, y -> if (y < 20 || y >= 380) Color.BLACK else null }))
+            view.tool = EditorTool.SELECT
+            view.selectionShape = SelectionShape.RECTANGLE
+            stroke(view, *line(190, 5, 210, 395))
+            assertEquals(255, view.alpha(200, 200))
+            view.selectionShape = SelectionShape.MAGIC_WAND
+            view.selectionEnclosedTransparent = true
+            stroke(view, 300, 200)
+            assertEquals("the touched side", 255, view.alpha(300, 200))
+            assertEquals("what was selected stays so", 255, view.alpha(200, 200))
+            view.alpha(100, 200)
+        }
+        assertEquals("the selected strip is an edge", 0, beyond(ignore = false))
+        assertEquals("ignored, it is none", 255, beyond(ignore = true))
+    }
+
     @Test fun theWandAndBucketRowsFollowTheReferenceOrder() {
         val language = app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE
         fun labels(state: RegionSamplingState) = regionSamplingSettings(state, RegionSamplingIds("t", "g", "p"), language,

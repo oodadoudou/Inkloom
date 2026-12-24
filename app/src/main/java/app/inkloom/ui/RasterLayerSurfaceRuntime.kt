@@ -80,6 +80,14 @@ internal class RasterLayerSurfaceRuntime(
         sourceKeys[layer.id] = RasterSurfaceSourceKey.from(page, layer, renderWidth)
     }
 
+    /** Shows [surface] as [layer]'s pixels: the live surface undo steps hold, brought back instead of read again. */
+    @Synchronized
+    fun adopt(page: InkPage, layer: InkLayer, surface: PixelTileSurface) {
+        surfaces[layer.id] = surface
+        sourceKeys[layer.id] = RasterSurfaceSourceKey.from(page, layer, renderWidth)
+        locallyPublishedKeys.remove(layer.id)
+    }
+
     /** Creation must retain hidden layers too: they can become visible and acquire paint history later. */
     @Synchronized
     fun retainCreatedLayerForHistory(page: InkPage, layer: InkLayer): PixelTileSurface {

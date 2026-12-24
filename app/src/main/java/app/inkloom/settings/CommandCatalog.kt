@@ -153,6 +153,7 @@ object CommandCatalog {
     const val SHRINK_SELECTION = "selection.shrink"
     const val EXPAND_SELECTION_1 = "selection.expand1"
     const val SHRINK_SELECTION_1 = "selection.shrink1"
+    const val COPY_SELECTED_PIXELS = "edit.copySelectedPixels"
     const val PASTE_KEEPING_SELECTION = "edit.pasteKeepingSelection"
     const val SELECT_OVERLAPPING_VECTORS = "selection.overlappingVectors"
     const val SELECT_VECTORS_IN_AREA = "selection.vectorsInArea"
@@ -411,6 +412,7 @@ object CommandCatalog {
         CommandSpec(SHRINK_SELECTION, ShortcutCategory.EDITING, "Shrink selected area", "缩小选择范围"),
         CommandSpec(EXPAND_SELECTION_1, ShortcutCategory.EDITING, "Expand selection by 1 pixel", "选区扩大 1 像素"),
         CommandSpec(SHRINK_SELECTION_1, ShortcutCategory.EDITING, "Shrink selection by 1 pixel", "选区缩小 1 像素"),
+        CommandSpec(COPY_SELECTED_PIXELS, ShortcutCategory.EDITING, "Copy selected area", "拷贝选区"),
         CommandSpec(PASTE_KEEPING_SELECTION, ShortcutCategory.EDITING, "Paste without deselecting", "粘贴（不取消选区）"),
         CommandSpec(SELECT_OVERLAPPING_VECTORS, ShortcutCategory.EDITING, "Select overlapping vectors", "选择重叠的矢量"),
         CommandSpec(SELECT_VECTORS_IN_AREA, ShortcutCategory.EDITING, "Select vectors within area", "选择范围内的矢量"),
