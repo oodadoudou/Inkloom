@@ -1610,6 +1610,12 @@ class InkCanvasView(context: Context) : View(context) {
     var correctLineAmount: Float = .55f
         set(value) { field = value.coerceIn(0f, 1f) }
     var pageModelWidth: Float = 1600f
+    /** The page width brush sizes are measured by, where it is not the page's own (InkPage.brushWidth). */
+    var brushWidth: Float? = null
+        set(value) { if (field != value) { field = value; invalidate() } }
+    /** How many units of a brush size the page is wide: REFERENCE_WIDTH, and more as an infinite page grows, so that brushes stay as wide as they were. */
+    private val brushUnits: Float
+        get() = brushWidth?.takeIf { it > 0f }?.let { REFERENCE_WIDTH * pageModelWidth.coerceAtLeast(1f) / it } ?: REFERENCE_WIDTH
     /** Page DPI, for the halftone frequency of the Tone layer property. */
     var pageDpi: Float = 300f
         set(value) { if (field != value) { field = value; invalidate() } }
@@ -4693,25 +4699,25 @@ class InkCanvasView(context: Context) : View(context) {
     private val sizeOnScreen: Boolean get() = compiledBrushProgramV5?.preset?.tip?.sizeOnScreen ?: brushSizeSyncViewScale
 
     private fun documentBrushSize(authoredSize: Float = baseWidth): Float =
-        ScreenBrushSize.documentSize(authoredSize, viewportScale, sizeOnScreen)
+        // A size on screen follows the page as it is shown, however far it has grown.
+        ScreenBrushSize.documentSize(authoredSize, viewportScale, sizeOnScreen) * if (sizeOnScreen) brushUnits / REFERENCE_WIDTH else 1f
 
     /** The authored size whose shape has [radius] in view pixels, as the size preview draws it. */
     private fun sizeForRadius(radius: Float): Float {
         val perUnit = (if (activeTool == EditorTool.ERASER) documentEraserSize(1f) else documentBrushSize(1f)).coerceAtLeast(1e-4f)
-        return (2f * radius * REFERENCE_WIDTH / width.coerceAtLeast(1) / perUnit).coerceIn(.5f, 400f)
+        return (2f * radius * brushUnits / width.coerceAtLeast(1) / perUnit).coerceIn(.5f, 400f)
     }
 
     /** [size]'s brush shape diameter on screen, for the size shape at the canvas centre. */
     fun brushDiameterOnScreen(size: Float): Float =
-        (if (activeTool == EditorTool.ERASER) documentEraserSize(size) else documentBrushSize(size)) * width.coerceAtLeast(1) / REFERENCE_WIDTH * viewportScale
+        (if (activeTool == EditorTool.ERASER) documentEraserSize(size) else documentBrushSize(size)) * width.coerceAtLeast(1) / brushUnits * viewportScale
 
-    private fun documentEraserSize(authoredSize: Float = eraserWidth): Float =
-        ScreenBrushSize.documentSize(authoredSize, viewportScale, sizeOnScreen)
+    private fun documentEraserSize(authoredSize: Float = eraserWidth): Float = documentBrushSize(authoredSize)
 
     private fun drawBrushSizePreview(canvas: Canvas) {
         if (!brushSizeDragActive) return
         val documentSize = if (activeTool == EditorTool.ERASER) documentEraserSize(brushSizeDragCurrentSize) else documentBrushSize(brushSizeDragCurrentSize)
-        val radius = (documentSize * width.coerceAtLeast(1) / REFERENCE_WIDTH / 2f).coerceAtLeast(3f / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE))
+        val radius = (documentSize * width.coerceAtLeast(1) / brushUnits / 2f).coerceAtLeast(3f / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE))
         brushSizePreviewPaint.strokeWidth = 4f
         brushSizePreviewPaint.color = Color.WHITE
         canvas.drawCircle(brushSizeDragPreviewX, brushSizeDragPreviewY, radius, brushSizePreviewPaint)
@@ -4828,7 +4834,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     private fun hoverCursorFootprint(): Pair<Float, Float> {
-        val scale = width.coerceAtLeast(1) / REFERENCE_WIDTH
+        val scale = width.coerceAtLeast(1) / brushUnits
         val calibratedPressure = PressureCalibration.apply(
             hoverCursorPressure,
             pressureMinimumInput,
@@ -5683,8 +5689,8 @@ class InkCanvasView(context: Context) : View(context) {
             val pageWidth = rasterTileSurfaceFor(activeLayerId)?.logicalWidth?.toFloat() ?: pageModelWidth
             // The transparent colour erases with the paint brush's own size.
             val size = if (erase && tool == EditorTool.ERASER) documentEraserSize() else documentBrushSize()
-            return app.inkloom.color.BoardBrush(program, brushPaintOps, size / REFERENCE_WIDTH * pageWidth * .5f,
-                inkOpacity, secondaryInkColor, brushAntiAliasMode, pageWidth)
+            return app.inkloom.color.BoardBrush(program, brushPaintOps, size / brushUnits * pageWidth * .5f,
+                inkOpacity, secondaryInkColor, brushAntiAliasMode, pageWidth * REFERENCE_WIDTH / brushUnits)
         }
 
         override fun pressure(raw: Float): Float =
@@ -7627,7 +7633,7 @@ class InkCanvasView(context: Context) : View(context) {
         val y = normalizedY.coerceIn(0f, 1f)
         if (cloneStamp.stroking) {
             val surface = rasterTileSurfaceFor(activeLayerId) ?: return
-            val radius = (gestureBrushSize.coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / REFERENCE_WIDTH * surface.logicalWidth *
+            val radius = (gestureBrushSize.coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / brushUnits * surface.logicalWidth *
                 blendBrush.widthPressure.evaluate(pressure)).coerceAtLeast(.5f)
             cloneStamp.extend(x, y, radius)?.let { invalidateV5Damage(surface, it, InvalidationReason.ACTIVE_DELTA) }
             invalidate()
@@ -7638,7 +7644,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (surface != null && tileSession != null) {
             val rasterWidth = surface.logicalWidth
             val rasterHeight = surface.logicalHeight
-            val radius = (gestureBrushSize.coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / REFERENCE_WIDTH * rasterWidth)
+            val radius = (gestureBrushSize.coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / brushUnits * rasterWidth)
             val touch = blendBrush.touch(radius, pressure, inkColor)
             // The symmetrical ruler blends each copy of the stroke, each carrying its own paint.
             var blended: Rect? = null
@@ -7807,7 +7813,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (surface != null && tileSession != null) {
             val rasterWidth = surface.logicalWidth
             val rasterHeight = surface.logicalHeight
-            val radius = (gestureBrushSize.coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / REFERENCE_WIDTH * rasterWidth).coerceAtLeast(.125f)
+            val radius = (gestureBrushSize.coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / brushUnits * rasterWidth).coerceAtLeast(.125f)
             val dirty = tileSession.deform(
                 liquifyLastX * rasterWidth,
                 liquifyLastY * rasterHeight,
@@ -7851,7 +7857,7 @@ class InkCanvasView(context: Context) : View(context) {
         pendingLiquify.clear()
         if (liquifyMomentum > 0f && liquifyMovedBeyondSlop && gestureLiquifyMode in setOf(
                 LiquifyMode.PUSH, LiquifyMode.PUSH_LEFT, LiquifyMode.PUSH_RIGHT, LiquifyMode.EDGE)) {
-            val maximumTail = (gestureBrushSize.coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / REFERENCE_WIDTH * .5f).coerceAtMost(.12f)
+            val maximumTail = (gestureBrushSize.coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / brushUnits * .5f).coerceAtMost(.12f)
             val distance = kotlin.math.hypot(liquifyLastDeltaX, liquifyLastDeltaY)
             if (distance > .00001f) {
                 val factor = minOf(liquifyMomentum * .75f, maximumTail / distance)
@@ -9180,7 +9186,7 @@ class InkCanvasView(context: Context) : View(context) {
     private fun vectorFingerTaperLength(program: app.inkloom.brushpresetv5.CompiledBrushProgramV5?): Float {
         if (!isAttachedToWindow || activeInputWasStylus || !ActiveCanvasPreferences.value.tool.fingerPressureTaper) return 0f
         if (program?.let { app.inkloom.engine.v5.stroke.StrokeShapingProgram.from(it)?.hasTaper } == true) return 0f
-        return app.inkloom.engine.v5.stroke.StrokeShapingProgram.FINGER_TAPER_REFERENCE_PIXELS * pageModelWidth / REFERENCE_WIDTH
+        return app.inkloom.engine.v5.stroke.StrokeShapingProgram.FINGER_TAPER_REFERENCE_PIXELS * pageModelWidth / brushUnits
     }
 
     /** The eraser brush's own vector erase mode, as the Vector eraser sub tool, or the app-wide one. */
@@ -9341,7 +9347,7 @@ class InkCanvasView(context: Context) : View(context) {
     private var dustOutline: MutableList<Float>? = null
     private val dustPen = PenStrokeInput(app.inkloom.settings.StrokeInputTool.DUST_PEN)
 
-    private fun dustPenRadius() = gestureBrushSize.coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / REFERENCE_WIDTH * .5f
+    private fun dustPenRadius() = gestureBrushSize.coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / brushUnits * .5f
 
     private fun beginDustOutline(x: Float, y: Float) {
         dustOutline = when (vectorEditOptions.dustArea) {
@@ -9476,8 +9482,8 @@ class InkCanvasView(context: Context) : View(context) {
             compiledBrushProgramV5?.takeIf { it.output == BrushOutputV5.PAINT } ?: lastPaintBrushProgramV5, inkOpacity, secondaryInkColor)
 
     /** A vector line's page-unit width for a brush size, and back. */
-    internal fun vectorDiameterForBrushSize(size: Float) = size * pageModelWidth.coerceAtLeast(1f) / REFERENCE_WIDTH
-    internal fun brushSizeForVectorDiameter(diameter: Float) = diameter * REFERENCE_WIDTH / pageModelWidth.coerceAtLeast(1f)
+    internal fun vectorDiameterForBrushSize(size: Float) = size * pageModelWidth.coerceAtLeast(1f) / brushUnits
+    internal fun brushSizeForVectorDiameter(diameter: Float) = diameter * brushUnits / pageModelWidth.coerceAtLeast(1f)
 
     /** A raster layer's published pixels, to trace at most [maximumDimension] wide or high, with the vector frame they map to. */
     internal fun vectorTraceSource(layerId: String, maximumDimension: Int): VectorTraceSource? {
@@ -9510,7 +9516,7 @@ class InkCanvasView(context: Context) : View(context) {
         val content = vectorContent(layerId) ?: return false
         val surface = rasterTileSurfaceFor(layerId)?.takeIf { it.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 } ?: return false
         val frame = vectorFrame(surface)
-        val diameter = (gestureBrushSize.coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / REFERENCE_WIDTH * surface.logicalWidth)
+        val diameter = (gestureBrushSize.coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / brushUnits * surface.logicalWidth)
             .coerceIn(.1f, app.inkloom.document.BrushSizeLimits.MAX_DAB_PIXELS)
         val reach = VECTOR_CORRECTION_SLOP_DP * resources.displayMetrics.density /
             viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE) * surface.logicalWidth / width.coerceAtLeast(1)
@@ -9616,10 +9622,10 @@ class InkCanvasView(context: Context) : View(context) {
         // Taper, speed and direction dynamics and post correction wrap the brush's own PaintOp.
         return configuration.copy(
             paintOp = app.inkloom.engine.v5.raster.StrokeShapingPaintOp.shapeIfNeeded(
-                configuration.paintOp, program, surface.logicalWidth / REFERENCE_WIDTH, viewportScale,
+                configuration.paintOp, program, surface.logicalWidth / brushUnits, viewportScale,
                 fingerTaper = isAttachedToWindow && !activeInputWasStylus && ActiveCanvasPreferences.value.tool.fingerPressureTaper),
             smoothingBySpeed = program.strokeShaping.smoothingBySpeed,
-            composite = program.strokeComposite(surface.logicalWidth / REFERENCE_WIDTH,
+            composite = program.strokeComposite(surface.logicalWidth / brushUnits,
                 plain = maskCoverageSurface != null || requestedTool == EditorTool.ERASER),
         )
     }
@@ -9713,7 +9719,7 @@ class InkCanvasView(context: Context) : View(context) {
         val recorder = vectorLayers.takeIf { it.isNotEmpty() }?.let { app.inkloom.engine.v5.raster.RecordingPaintOp(configuration.paintOp) }
         val fanOut = app.inkloom.engine.v5.raster.LayerFanOutPaintOp(recorder ?: configuration.paintOp, others)
         val surface = rasterTileSurfaceFor(activeLayerId)
-        val radius = (requestedDiameter ?: gestureEraserSize).coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / REFERENCE_WIDTH * (surface?.logicalWidth ?: 1) * .5f
+        val radius = (requestedDiameter ?: gestureEraserSize).coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / brushUnits * (surface?.logicalWidth ?: 1) * .5f
         return configuration.copy(paintOp = fanOut, otherLayers = fanOut,
             otherVectorLayers = recorder?.let { OtherVectorLayers(vectorLayers, it, radius) })
     }
@@ -9745,7 +9751,7 @@ class InkCanvasView(context: Context) : View(context) {
             (!maskCoverage && activeLayerId in alphaLockedLayers && (active == EditorTool.ERASER || transparentInk))
         ) return null
         val diameter = requestedDiameter ?: if (active == EditorTool.ERASER) gestureEraserSize else gestureBrushSize
-        val diameterPixels = (diameter.coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / REFERENCE_WIDTH * surface.logicalWidth)
+        val diameterPixels = (diameter.coerceIn(.01f, app.inkloom.document.BrushSizeLimits.DOCUMENT_MAX) / brushUnits * surface.logicalWidth)
             .coerceIn(.1f, app.inkloom.document.BrushSizeLimits.MAX_DAB_PIXELS)
         val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty }
         val antiOverflow = if (maskCoverage || strokeStart == null) null else antiOverflowClip(surface, strokeStart)
@@ -9784,7 +9790,8 @@ class InkCanvasView(context: Context) : View(context) {
                 val blend = app.inkloom.document.LayerSwitches.strokeBlend(erase,
                     alphaLocked = !maskCoverage && activeLayerId in alphaLockedLayers) ?: return null
                 val paint = brushPaintOps.build(app.inkloom.engine.v5.tools.BrushPaintRequest(program, surface, diameterPixels, inkColor,
-                    inkOpacity, if (maskCoverage) inkColor else secondaryInkColor, blend, selection, sampleTransforms, antiAlias = brushAntiAliasMode, clip = antiOverflow)) ?: return null
+                    inkOpacity, if (maskCoverage) inkColor else secondaryInkColor, blend, selection, sampleTransforms, antiAlias = brushAntiAliasMode, clip = antiOverflow,
+                    pageWidth = surface.logicalWidth * REFERENCE_WIDTH / brushUnits)) ?: return null
                 return V5PaintConfiguration(paint.paintOp, paint.maximumRadius, "preset-v5:${paint.backend}:${program.identity.id}",
                     program.strokeShaping.smoothing.coerceIn(0f, 1f), executionIdentity)
             }

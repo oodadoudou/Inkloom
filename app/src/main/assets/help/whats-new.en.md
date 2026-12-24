@@ -1,4 +1,7 @@
 # What's new
+## 1.7.1
+- Infinite canvas: a brush of the same size stays as thick after the canvas grows, instead of getting thicker each time; so do erasers, smudge, liquify and brush textures.
+
 ## 1.7.0
 - Faint brushes paint what they should: with an airbrush, a soft edge or a low density, the paint that many light passes add up to is no longer too pale, and soft edges are no longer too narrow. A brush set very faint paints darker than before; lower its density if that is too much.
 - Quick curves are round: the pen's positions are joined by a smooth curve, without corners.

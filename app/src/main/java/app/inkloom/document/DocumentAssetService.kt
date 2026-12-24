@@ -734,7 +734,9 @@ class DocumentAssetService(private val context: Context) {
                 (b.top * visible.height * sy + offset.second) / height,
                 (b.right * visible.width * sx + offset.first) / width,
                 (b.bottom * visible.height * sy + offset.second) / height)
-            val after = visible.copy(width = width.toFloat(), height = height.toFloat(), dpi = request.dpi,
+            // An infinite page grows around the work: its brushes stay as wide as they were.
+            val brushWidth = if (page.infinite && request.mode == CanvasResizeMode.CANVAS) page.brushPageWidth else page.brushWidth?.times(sx)
+            val after = visible.copy(width = width.toFloat(), height = height.toFloat(), dpi = request.dpi, brushWidth = brushWidth,
                 layers = layers, elements = elements, crop = PageCrop(),
                 backgroundFrame = PageBackgroundFrame(previousFrame.left * sx + offset.first, previousFrame.top * sy + offset.second,
                     previousFrame.width * sx, previousFrame.height * sy),

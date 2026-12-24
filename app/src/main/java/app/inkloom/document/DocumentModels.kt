@@ -86,6 +86,8 @@ data class InkPage(
      * (see [InfiniteCanvas]), shows no edge, and exports only what is drawn.
      */
     val infinite: Boolean = false,
+    /** The page width brush sizes are measured by ([brushPageWidth]), once an infinite page has grown from it; null is the page's own. */
+    val brushWidth: Float? = null,
     /** Pixel art's pixel shape, width over height: 1 square, 2 wide, 0.5 tall. Exports stretch to it. */
     val pixelAspect: Float = 1f,
     /** Pixel art's tileset: the tiles a tile map is built from, kept even while unused. */
@@ -131,7 +133,10 @@ data class InkPage(
     val spread: Boolean = false,
     /** Cover pages: which cover this page is; null is a body page. */
     val cover: CoverPage? = null,
-)
+) {
+    /** The page width brush sizes are measured by, in page pixels. */
+    val brushPageWidth: Float get() = brushWidth ?: width
+}
 
 @Serializable
 data class SavedSelection(

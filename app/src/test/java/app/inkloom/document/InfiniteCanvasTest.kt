@@ -52,6 +52,29 @@ class InfiniteCanvasTest {
 
     private fun pixels(page: InkPage) = assets.loadRasterTileSurface(page.layers.single().rasterTileSurface!!).snapshot()
 
+    @Test fun aBrushStaysAsWideAsItWasWhenThePageGrows() {
+        val page = page()
+        assertEquals(1664f, page.brushPageWidth, 0f)
+        grow(page, InfiniteCanvas.Growth(2, 0, 3, 1)).use { first ->
+            val grown = first.edit.after
+            assertEquals(1664f + 5 * 128, grown.width, 0f)
+            assertEquals(1664f, grown.brushPageWidth, 0f)
+            val request = CanvasSizeRequest(grown.width + 256f, grown.height, grown.dpi)
+            assets.prepareCanvasSize(grown, request).use { assertEquals(1664f, it.edit.after.brushPageWidth, 0f) }
+            // Scaled with its picture, the page's brushes scale too.
+            assets.prepareCanvasSize(grown, CanvasSizeRequest(grown.width * 2, grown.height * 2, grown.dpi, mode = CanvasResizeMode.RESAMPLE))
+                .use { assertEquals(3328f, it.edit.after.brushPageWidth, 0f) }
+            // Taken back, the page is as before.
+            assertEquals(page, first.edit.apply(grown, undo = true))
+            val out = java.io.ByteArrayOutputStream()
+            DocumentCheckpointCodec.write(InkDocument(title = "canvas", pages = listOf(grown)), out)
+            assertTrue(out.toString().contains("\"brushWidth\":1664.0"))
+        }
+        // An ordinary page's brushes follow its width, as ever.
+        val plain = page.copy(infinite = false)
+        assets.prepareCanvasSize(plain, CanvasSizeRequest(2000f, 1280f, plain.dpi)).use { assertEquals(2000f, it.edit.after.brushPageWidth, 0f) }
+    }
+
     @Test fun workNearEveryEdgeGrowsThePageThatWayByWholeTiles() {
         val plan = InfiniteCanvas.plan(width, height, PixelRect(10, 12, 1651, 1271))
         val growth = (plan as InfiniteCanvas.Plan.Grow).growth
