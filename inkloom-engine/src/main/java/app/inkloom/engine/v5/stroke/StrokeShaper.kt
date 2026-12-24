@@ -6,6 +6,7 @@ import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.hypot
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
@@ -24,6 +25,9 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
     private var previousY = 0f
     private var previousTime = 0L
     private var previousSample: StrokeSample? = null
+    /** The last two pen reports' numbers; samples in between take their Random between the two. */
+    private var reportBefore = 0L
+    private var report = 0L
     private var started = false
     private var speed = 0f
     private var speedKnown = false
@@ -72,7 +76,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
             if (index == count - 1) shaped else {
                 val t = (index + 1f) / count
                 val at = fromDistance + length * t
-                between(from, if (tiltKnown) sample else shaped, t).let { between ->
+                from.towards(if (tiltKnown) sample else shaped, t).let { between ->
                     val inputs = sampleInputs(between)
                     between.copy(
                         sizeScale = taperSize(at) * (fromMotionSize + (motionSize - fromMotionSize) * t) * inputs.first,
@@ -132,7 +136,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
      * multiplies deposition as opacity does.
      */
     private fun sampleInputs(sample: StrokeSample): Pair<Float, Float> {
-        fun random(channel: Int, minimum: Float?): Float = minimum?.let { it + (1f - it) * unit(sample.inputSequence, channel) } ?: 1f
+        fun random(channel: Int, minimum: Float?): Float = minimum?.let { it + (1f - it) * chance(sample, channel) } ?: 1f
         val tilt = (sample.tiltRadians / (PI.toFloat() / 2f)).coerceIn(0f, 1f)
         fun tilted(minimum: Float?, curve: List<app.inkloom.document.BrushCurvePoint>) =
             if (minimum == null || !tiltKnown) 1f else ramp(minimum, app.inkloom.document.BrushDynamics.curve(curve, tilt))
@@ -156,7 +160,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
             app.inkloom.document.BrushDynamics.curve(dynamics.tiltCurve, (sample.tiltRadians / (PI.toFloat() / 2f)).coerceIn(0f, 1f)))
         if (dynamics.speedEnabled && speedKnown) factor *= ramp(dynamics.speedMinimum.coerceIn(0f, 1f),
             app.inkloom.document.BrushDynamics.curve(dynamics.speedCurve, (speed / program.fullSpeedPixelsPerMs * program.speedScale).coerceIn(0f, 1f)))
-        if (dynamics.randomEnabled) factor *= ramp(dynamics.randomMinimum.coerceIn(0f, 1f), unit(sample.inputSequence, salt))
+        if (dynamics.randomEnabled) factor *= ramp(dynamics.randomMinimum.coerceIn(0f, 1f), chance(sample, salt))
         return factor
     }
 
@@ -175,6 +179,13 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
             channel(c.particleSize, sample, 13) * taper(program.taperParticleSizeMinimum),
             channel(c.particleDensity, sample, 14) * taper(program.taperParticleDensityMinimum), channel(c.hue, sample, 15),
             channel(c.saturation, sample, 16), channel(c.value, sample, 17), channel(c.subColor, sample, 18), dual)
+    }
+
+    private fun chance(sample: StrokeSample, channel: Int): Float {
+        val own = unit(sample.inputSequence, channel)
+        if (sample.reportShare >= 1f) return own
+        val last = unit(if (sample.inputSequence == report) reportBefore else report, channel)
+        return last + (own - last) * sample.reportShare
     }
 
     private fun unit(sequence: Long, channel: Int): Float {
@@ -211,7 +222,11 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
             val elapsedMs = (sample.eventTimeNanos - previousTime) / 1_000_000f
             if (elapsedMs > 0f) {
                 val instant = step / elapsedMs
-                speed = if (speedKnown) speed + (instant - speed) * SPEED_SMOOTHING else instant
+                // Samples in between two pen reports together move it as far as the one report would.
+                val last = previousSample?.reportShare?.takeIf { it < 1f } ?: 0f
+                val part = sample.reportShare - last
+                val response = if (part >= 1f) SPEED_SMOOTHING else 1f - (1f - SPEED_SMOOTHING).pow(part.coerceAtLeast(0f))
+                speed = if (speedKnown) speed + (instant - speed) * response else instant
                 speedKnown = true
             }
             if (step > MINIMUM_DIRECTION_STEP) {
@@ -222,6 +237,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
                 directionKnown = true
             }
         }
+        if (sample.reportShare >= 1f && (!started || sample.inputSequence != report)) { reportBefore = report; report = sample.inputSequence }
         started = true
         previousX = x
         previousY = y
@@ -250,18 +266,6 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
         private const val MAXIMUM_TAPER_STEP = 2f
         private const val MINIMUM_TAPER_STEP = .25f
         private const val TAPER_STEPS_PER_LENGTH = 16f
-
-        private fun between(start: StrokeSample, end: StrokeSample, t: Float) = StrokeSample(
-            inputSequence = end.inputSequence,
-            point = app.inkloom.engine.v5.coordinates.DocumentPoint(
-                start.point.x + (end.point.x - start.point.x) * t,
-                start.point.y + (end.point.y - start.point.y) * t,
-            ),
-            eventTimeNanos = start.eventTimeNanos + ((end.eventTimeNanos - start.eventTimeNanos) * t).toLong(),
-            pressure = start.pressure + (end.pressure - start.pressure) * t,
-            tiltRadians = start.tiltRadians + (end.tiltRadians - start.tiltRadians) * t,
-            orientationRadians = start.orientationRadians + (end.orientationRadians - start.orientationRadians) * t,
-        )
 
         /** Arc length of [samples] in document pixels. */
         fun pathLength(samples: List<StrokeSample>): Float {

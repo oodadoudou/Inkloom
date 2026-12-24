@@ -94,7 +94,7 @@ class StampPaintOpTest {
         session.finish(PaintBatch.empty(191, 1, terminal = true))
         val published = session.publish()
         val alpha = published.snapshot.pixelAt(32, 32) ushr 24 and 0xff
-        val expected = StampPaintOp.combineDualCoverage((.4f * 255f + .5f).toInt(), (.6f * 255f + .5f).toInt(), DualBrushCompositeMode.MULTIPLY)
+        val expected = (StampPaintOp.combineDualCoverage(.4f, .6f, DualBrushCompositeMode.MULTIPLY) * 255f + .5f).toInt()
 
         assertTrue("expected dual density $expected but was $alpha", kotlin.math.abs(expected - alpha) <= 1)
         assertTrue("dual result must not be sequential source-over", alpha < 100)

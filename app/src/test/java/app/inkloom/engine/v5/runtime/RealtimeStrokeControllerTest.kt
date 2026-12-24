@@ -36,7 +36,7 @@ class RealtimeStrokeControllerTest {
         val raw = listOf(sample(12f, 20f, 10), sample(12f, 20f, 40),
             sample(35f, 25f, 20).copy(pressure = .3f, tiltRadians = .4f, orientationRadians = -.2f),
             sample(60f, 30f, 30), sample(85f, 35f, 50), sample(100f, 40f, 45))
-        controller.begin("ink", surface, recording, 5f, "timer-history", raw.first())
+        controller.begin("ink", surface, recording, 5f, "timer-history", raw.first(), curved = false)
         controller.append(raw.subList(1, 4))
         controller.append(listOf(raw[4]))
         val published = requireNotNull(controller.finish(raw.last()))

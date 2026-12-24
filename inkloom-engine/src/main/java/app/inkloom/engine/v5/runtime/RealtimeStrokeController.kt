@@ -14,6 +14,7 @@ import app.inkloom.engine.v5.raster.PublishablePaintOpSession
 import app.inkloom.engine.v5.raster.PublishedPaintDelta
 import app.inkloom.engine.v5.stroke.DirectStrokeSession
 import app.inkloom.engine.v5.stroke.CausalStrokeSession
+import app.inkloom.engine.v5.stroke.CurvedStrokeSession
 import app.inkloom.engine.v5.stroke.StrokeSession
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
@@ -63,16 +64,19 @@ class RealtimeStrokeController {
     brushMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
         smoothingBySpeed: app.inkloom.brushpresetv5.SpeedStabilizationMode? = null,
         composite: StrokeComposite = StrokeComposite.NORMAL,
+        /** Joins the samples by a smooth curve; off for shapes, whose samples are the outline itself, and for pixel art. */
+        curved: Boolean = true,
     ): PaintResult {
         check(active == null) { "A V5 paint gesture is already active" }
         landed = null
         lastModelTimeNanos = sample.eventTimeNanos
         val transactionId = nextTransactionId++
-        val stroke: StrokeSession = if (smoothing > 0f || globalSmoothing > 0f || globalMotion.active || brushMotion.amount > 0f) {
+        val path: StrokeSession = if (smoothing > 0f || globalSmoothing > 0f || globalMotion.active || brushMotion.amount > 0f) {
             CausalStrokeSession(transactionId, maximumRadius, smoothing.coerceIn(0f, 1f), globalSmoothing.coerceIn(0f, 1f), globalMotion, brushMotion, smoothingBySpeed)
         } else {
             DirectStrokeSession(transactionId, maximumRadius)
         }
+        val stroke = if (curved) CurvedStrokeSession(path, maximumRadius) else path
         val paint = paintOp.begin(
             PaintOpContext(transactionId, surface.revision, brushRuntimeId, composite),
         ) as? PublishablePaintOpSession ?: error("Production PaintOp must publish its active delta")
@@ -103,7 +107,7 @@ class RealtimeStrokeController {
     fun enqueue(samples: List<RawDocumentSample>): Boolean {
         val gesture = active ?: return false
         if (samples.isEmpty()) return false
-        samples.forEach(gesture::rememberForDiagnostics)
+        samples.forEach { if (!it.resting) gesture.rememberForDiagnostics(it) }
         samples.chunked(MAX_PROCESSING_BATCH_SAMPLES).forEach { sourceChunk ->
             gesture.mailbox.enqueue(InputSampleBatch.owned(sourceChunk.map { input(it, InputPhase.MOVE) }))
         }
@@ -301,4 +305,6 @@ data class RawDocumentSample(
     val tiltRadians: Float,
     val orientationRadians: Float,
     val tool: InputTool,
+    /** The pen resting where it was, not a report of its own. */
+    val resting: Boolean = false,
 )

@@ -42,18 +42,47 @@ bool valid_mask(JNIEnv* env, jbyteArray array, int width, int height) {
 }
 }
 
+namespace {
+constexpr float kFull = 65535.0f;
+float laid(jshort stored) { return static_cast<std::uint16_t>(stored) / kFull; }
+jshort stored(float value) {
+    return static_cast<jshort>(static_cast<std::uint16_t>(static_cast<int>(std::clamp(value, 0.0f, 1.0f) * kFull + 0.5f)));
+}
+std::uint32_t premultiplied(std::uint32_t rgb, std::uint32_t alpha) {
+    return (alpha << 24) | (((rgb >> 16 & 255) * alpha + 127) / 255 << 16) |
+        (((rgb >> 8 & 255) * alpha + 127) / 255 << 8) | (((rgb & 255) * alpha + 127) / 255);
+}
+// StampPaintOp.raisedTo: the pixel brought up to alpha of the colour's own, its colour moved share of the way.
+std::uint32_t raised_to(std::uint32_t destination, std::uint32_t color, float alpha, float share) {
+    const int current = static_cast<int>(destination >> 24);
+    const int target = std::max(current, std::clamp(static_cast<int>((color >> 24) * alpha + 0.5f), 0, 255));
+    if (target == 0) return destination;
+    const float weight = current == 0 ? 1.0f : std::clamp(share, 0.0f, 1.0f);
+    auto channel = [&](int shift) -> std::uint32_t {
+        const auto source = color >> shift & 255;
+        if (weight >= 1.0f) return source;
+        const float old = std::min((destination >> shift & 255) * 255.0f / current, 255.0f);
+        return static_cast<std::uint32_t>(std::clamp(static_cast<int>(old + (source - old) * weight + 0.5f), 0, 255));
+    };
+    return premultiplied(channel(16) << 16 | channel(8) << 8 | channel(0), static_cast<std::uint32_t>(target));
+}
+}
+
+// One dab onto the stroke's 16-bit paint, filling it toward the ceiling. With pixels, each is drawn at once in
+// the dab's own colour, for strokes whose dabs differ; else nativeDrawStrokePaint draws the tile afterwards.
 extern "C" JNIEXPORT jboolean JNICALL
-Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeAccumulateStampCoverage(
-    JNIEnv* env, jobject, jbyteArray destination_array,
+Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeDepositStrokePaint(
+    JNIEnv* env, jobject, jshortArray paint_array, jintArray pixel_array, jint color,
     jint stride, jint tile_left, jint tile_top, jint left, jint top, jint right, jint bottom,
     jfloat center_x, jfloat center_y, jfloat radius_x, jfloat radius_y,
-    jfloat cosine, jfloat sine, jfloat deposited_alpha,
+    jfloat cosine, jfloat sine, jfloat deposited_alpha, jfloat ceiling,
     jbyteArray tip_array, jint tip_width, jint tip_height,
     jbyteArray grain_array, jint grain_width, jint grain_height,
     jfloat grain_density, jfloat grain_cosine, jfloat grain_sine,
     jfloat grain_wavelength, jfloat grain_wavelength_y, jfloat grain_movement, jfloat grain_phase_x, jfloat grain_phase_y) {
-    if (destination_array == nullptr || stride <= 0 ||
-        static_cast<std::int64_t>(stride) * stride > env->GetArrayLength(destination_array) ||
+    if (paint_array == nullptr || stride <= 0 ||
+        static_cast<std::int64_t>(stride) * stride > env->GetArrayLength(paint_array) ||
+        (pixel_array != nullptr && static_cast<std::int64_t>(stride) * stride > env->GetArrayLength(pixel_array)) ||
         left < tile_left || top < tile_top || right <= left || bottom <= top ||
         static_cast<std::int64_t>(right) - tile_left > stride ||
         static_cast<std::int64_t>(bottom) - tile_top > stride ||
@@ -61,7 +90,7 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeAccumulateStampCoverage(
         !valid_mask(env, tip_array, tip_width, tip_height) ||
         (grain_array != nullptr && (!valid_mask(env, grain_array, grain_width, grain_height) ||
             !(grain_wavelength > 0.0f && grain_wavelength_y > 0.0f)))) return JNI_FALSE;
-    for (float value : {center_x, center_y, radius_x, radius_y, cosine, sine, deposited_alpha,
+    for (float value : {center_x, center_y, radius_x, radius_y, cosine, sine, deposited_alpha, ceiling,
         grain_density, grain_cosine, grain_sine, grain_wavelength, grain_wavelength_y, grain_movement, grain_phase_x, grain_phase_y}) {
         if (!std::isfinite(value)) return JNI_FALSE;
     }
@@ -69,19 +98,18 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeAccumulateStampCoverage(
     // region there are no allocations, blocking operations or JNI calls except nested pin/release.
     // Avoid copying immutable tip/grain arrays again for every stamp that intersects a tile.
     jbyte* tip = static_cast<jbyte*>(env->GetPrimitiveArrayCritical(tip_array, nullptr));
-    if (tip == nullptr) return JNI_FALSE;
-    jbyte* grain = grain_array == nullptr ? nullptr : static_cast<jbyte*>(env->GetPrimitiveArrayCritical(grain_array, nullptr));
-    if (grain_array != nullptr && grain == nullptr) {
-        env->ReleasePrimitiveArrayCritical(tip_array, tip, JNI_ABORT);
-        return JNI_FALSE;
-    }
-    jbyte* destination = static_cast<jbyte*>(env->GetPrimitiveArrayCritical(destination_array, nullptr));
-    if (destination == nullptr) {
-        if (grain != nullptr) env->ReleasePrimitiveArrayCritical(grain_array, grain, JNI_ABORT);
-        env->ReleasePrimitiveArrayCritical(tip_array, tip, JNI_ABORT);
-        return JNI_FALSE;
-    }
-    for (int y = top; y < bottom; ++y) for (int x = left; x < right; ++x) {
+    jbyte* grain = tip == nullptr || grain_array == nullptr ? nullptr :
+        static_cast<jbyte*>(env->GetPrimitiveArrayCritical(grain_array, nullptr));
+    const bool masks = tip != nullptr && (grain_array == nullptr || grain != nullptr);
+    jshort* paint = masks ? static_cast<jshort*>(env->GetPrimitiveArrayCritical(paint_array, nullptr)) : nullptr;
+    jint* pixels = paint == nullptr || pixel_array == nullptr ? nullptr :
+        static_cast<jint*>(env->GetPrimitiveArrayCritical(pixel_array, nullptr));
+    const bool ready = paint != nullptr && (pixel_array == nullptr || pixels != nullptr);
+    if (ready) for (int y = top; y < bottom; ++y) for (int x = left; x < right; ++x) {
+        const int index = (y - tile_top) * stride + x - tile_left;
+        const float before = laid(paint[index]);
+        // Most of a brush's dab lies on paint the stroke has already laid in full.
+        if (pixels == nullptr && before >= ceiling) continue;
         const float px = x + 0.5f, py = y + 0.5f;
         const float dx = px - center_x, dy = py - center_y;
         const float local_x = cosine * dx + sine * dy;
@@ -100,21 +128,48 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeAccumulateStampCoverage(
                 u - std::floor(u), v - std::floor(v));
             coverage *= 1.0f - grain_density + sampled * grain_density;
         }
-        const int incoming = static_cast<int>(std::clamp(coverage, 0.0f, 1.0f) * 255.0f + 0.5f);
-        if (incoming == 0) continue;
-        const int index = (y - tile_top) * stride + x - tile_left;
-        const int existing = static_cast<std::uint8_t>(destination[index]);
-        destination[index] = static_cast<jbyte>(std::min(255, incoming + existing * (255 - incoming) / 255));
+        // transferredCoverage's own rounding for a uniform glaze.
+        coverage = std::clamp(1.0f - (1.0f - std::clamp(coverage, 0.0f, 1.0f)), 0.0f, 1.0f);
+        if (coverage <= 0.0f) continue;
+        const float after = before >= ceiling ? before : before + (ceiling - before) * coverage;
+        paint[index] = stored(after);
+        if (pixels != nullptr && after > 0.0f) pixels[index] = static_cast<jint>(raised_to(
+            static_cast<std::uint32_t>(pixels[index]), static_cast<std::uint32_t>(color), after, coverage * ceiling / after));
     }
-    env->ReleasePrimitiveArrayCritical(destination_array, destination, 0);
+    if (pixels != nullptr) env->ReleasePrimitiveArrayCritical(pixel_array, pixels, 0);
+    if (paint != nullptr) env->ReleasePrimitiveArrayCritical(paint_array, paint, 0);
     if (grain != nullptr) env->ReleasePrimitiveArrayCritical(grain_array, grain, JNI_ABORT);
-    env->ReleasePrimitiveArrayCritical(tip_array, tip, JNI_ABORT);
-    return JNI_TRUE;
+    if (tip != nullptr) env->ReleasePrimitiveArrayCritical(tip_array, tip, JNI_ABORT);
+    return ready ? JNI_TRUE : JNI_FALSE;
+}
+
+// Draws a stroke of one colour from its 16-bit paint, rounding to 8 bits this once.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeDrawStrokePaint(
+    JNIEnv* env, jobject, jshortArray paint_array, jintArray pixel_array, jint stride,
+    jint left, jint top, jint right, jint bottom, jint color, jboolean erase) {
+    const auto required = static_cast<std::int64_t>(stride) * stride;
+    if (paint_array == nullptr || pixel_array == nullptr || stride <= 0 || left < 0 || top < 0 ||
+        right <= left || bottom <= top || right > stride || bottom > stride ||
+        required > env->GetArrayLength(paint_array) || required > env->GetArrayLength(pixel_array)) return JNI_FALSE;
+    jshort* paint = static_cast<jshort*>(env->GetPrimitiveArrayCritical(paint_array, nullptr));
+    if (paint == nullptr) return JNI_FALSE;
+    jint* pixels = static_cast<jint*>(env->GetPrimitiveArrayCritical(pixel_array, nullptr));
+    if (pixels != nullptr) {
+        const auto rgb = static_cast<std::uint32_t>(color);
+        const float full = erase ? 255.0f : static_cast<float>(rgb >> 24);
+        for (int y = top; y < bottom; ++y) for (int index = y * stride + left; index < y * stride + right; ++index) {
+            const auto alpha = static_cast<std::uint32_t>(full * laid(paint[index]) + 0.5f);
+            pixels[index] = static_cast<jint>(erase ? alpha * 0x01010101u : premultiplied(rgb, alpha));
+        }
+        env->ReleasePrimitiveArrayCritical(pixel_array, pixels, 0);
+    }
+    env->ReleasePrimitiveArrayCritical(paint_array, paint, JNI_ABORT);
+    return pixels != nullptr ? JNI_TRUE : JNI_FALSE;
 }
 
 namespace {
-int combine_coverage(int primary, int secondary, int mode) {
-    const float base = primary / 255.0f, blend = secondary / 255.0f;
+float combine_coverage(float base, float blend, int mode) {
     constexpr float epsilon = 1.0f / 65535.0f;
     float value;
     switch (mode) {
@@ -135,14 +190,14 @@ int combine_coverage(int primary, int secondary, int mode) {
         case 11: value = base + blend >= 1.0f ? 1.0f : 0.0f; break;
         default: value = base * (1.0f - blend); break;
     }
-    return static_cast<int>(std::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f);
+    return std::clamp(value, 0.0f, 1.0f);
 }
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeCompositeDualCoverage(
-    JNIEnv* env, jobject, jintArray destination_array, jbyteArray primary_array,
-    jbyteArray secondary_array, jint stride, jint left, jint top, jint right, jint bottom,
+    JNIEnv* env, jobject, jintArray destination_array, jshortArray primary_array,
+    jshortArray secondary_array, jint stride, jint left, jint top, jint right, jint bottom,
     jint mode, jint color, jboolean erase) {
     const auto required = static_cast<std::int64_t>(stride) * stride;
     if (destination_array == nullptr || stride <= 0 || left < 0 || top < 0 ||
@@ -150,9 +205,9 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeCompositeDualCoverage(
         required > env->GetArrayLength(destination_array) ||
         (primary_array != nullptr && required > env->GetArrayLength(primary_array)) ||
         (secondary_array != nullptr && required > env->GetArrayLength(secondary_array))) return JNI_FALSE;
-    jbyte* primary = primary_array == nullptr ? nullptr : static_cast<jbyte*>(env->GetPrimitiveArrayCritical(primary_array, nullptr));
+    jshort* primary = primary_array == nullptr ? nullptr : static_cast<jshort*>(env->GetPrimitiveArrayCritical(primary_array, nullptr));
     if (primary_array != nullptr && primary == nullptr) return JNI_FALSE;
-    jbyte* secondary = secondary_array == nullptr ? nullptr : static_cast<jbyte*>(env->GetPrimitiveArrayCritical(secondary_array, nullptr));
+    jshort* secondary = secondary_array == nullptr ? nullptr : static_cast<jshort*>(env->GetPrimitiveArrayCritical(secondary_array, nullptr));
     if (secondary_array != nullptr && secondary == nullptr) {
         if (primary != nullptr) env->ReleasePrimitiveArrayCritical(primary_array, primary, JNI_ABORT);
         return JNI_FALSE;
@@ -166,91 +221,13 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeCompositeDualCoverage(
     const auto rgb = static_cast<std::uint32_t>(color);
     for (int y = top; y < bottom; ++y) for (int x = left; x < right; ++x) {
         const int index = y * stride + x;
-        const int combined = combine_coverage(primary == nullptr ? 0 : static_cast<std::uint8_t>(primary[index]),
-            secondary == nullptr ? 0 : static_cast<std::uint8_t>(secondary[index]), mode);
-        const float coverage = combined / 255.0f;
+        const float coverage = combine_coverage(primary == nullptr ? 0.0f : laid(primary[index]),
+            secondary == nullptr ? 0.0f : laid(secondary[index]), mode);
         const auto alpha = static_cast<std::uint32_t>((erase ? 255 : (rgb >> 24)) * coverage + 0.5f);
-        destination[index] = static_cast<jint>(erase ?
-            (alpha << 24) | (alpha << 16) | (alpha << 8) | alpha :
-            (alpha << 24) | (((rgb >> 16 & 255) * alpha / 255) << 16) |
-            (((rgb >> 8 & 255) * alpha / 255) << 8) | ((rgb & 255) * alpha / 255));
+        destination[index] = static_cast<jint>(erase ? alpha * 0x01010101u : premultiplied(rgb, alpha));
     }
     env->ReleasePrimitiveArrayCritical(destination_array, destination, 0);
     if (secondary != nullptr) env->ReleasePrimitiveArrayCritical(secondary_array, secondary, JNI_ABORT);
     if (primary != nullptr) env->ReleasePrimitiveArrayCritical(primary_array, primary, JNI_ABORT);
-    return JNI_TRUE;
-}
-
-extern "C" JNIEXPORT jboolean JNICALL
-Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeDepositUniformStamp(
-    JNIEnv* env, jobject, jintArray destination_array,
-    jint stride, jint tile_left, jint tile_top, jint left, jint top, jint right, jint bottom,
-    jfloat center_x, jfloat center_y, jfloat radius_x, jfloat radius_y,
-    jfloat cosine, jfloat sine, jfloat deposited_alpha,
-    jbyteArray tip_array, jint tip_width, jint tip_height,
-    jbyteArray grain_array, jint grain_width, jint grain_height,
-    jfloat grain_density, jfloat grain_cosine, jfloat grain_sine,
-    jfloat grain_wavelength, jfloat grain_wavelength_y, jfloat grain_movement, jfloat grain_phase_x, jfloat grain_phase_y, jint color) {
-    if (destination_array == nullptr || stride <= 0 ||
-        static_cast<std::int64_t>(stride) * stride > env->GetArrayLength(destination_array) ||
-        left < tile_left || top < tile_top || right <= left || bottom <= top ||
-        static_cast<std::int64_t>(right) - tile_left > stride ||
-        static_cast<std::int64_t>(bottom) - tile_top > stride ||
-        !(radius_x > 0.0f && radius_y > 0.0f) ||
-        !valid_mask(env, tip_array, tip_width, tip_height) ||
-        (grain_array != nullptr && (!valid_mask(env, grain_array, grain_width, grain_height) ||
-            !(grain_wavelength > 0.0f && grain_wavelength_y > 0.0f)))) return JNI_FALSE;
-    for (float value : {center_x, center_y, radius_x, radius_y, cosine, sine, deposited_alpha,
-        grain_density, grain_cosine, grain_sine, grain_wavelength, grain_wavelength_y, grain_movement, grain_phase_x, grain_phase_y}) {
-        if (!std::isfinite(value)) return JNI_FALSE;
-    }
-    jbyte* tip = static_cast<jbyte*>(env->GetPrimitiveArrayCritical(tip_array, nullptr));
-    if (tip == nullptr) return JNI_FALSE;
-    jbyte* grain = grain_array == nullptr ? nullptr : static_cast<jbyte*>(env->GetPrimitiveArrayCritical(grain_array, nullptr));
-    if (grain_array != nullptr && grain == nullptr) {
-        env->ReleasePrimitiveArrayCritical(tip_array, tip, JNI_ABORT);
-        return JNI_FALSE;
-    }
-    jint* destination = static_cast<jint*>(env->GetPrimitiveArrayCritical(destination_array, nullptr));
-    if (destination == nullptr) {
-        if (grain != nullptr) env->ReleasePrimitiveArrayCritical(grain_array, grain, JNI_ABORT);
-        env->ReleasePrimitiveArrayCritical(tip_array, tip, JNI_ABORT);
-        return JNI_FALSE;
-    }
-    for (int y = top; y < bottom; ++y) for (int x = left; x < right; ++x) {
-        const float px = x + 0.5f, py = y + 0.5f;
-        const float dx = px - center_x, dy = py - center_y;
-        const float local_x = cosine * dx + sine * dy;
-        const float local_y = -sine * dx + cosine * dy;
-        float coverage = stamp_sample(tip, tip_width, tip_height, local_x, local_y,
-            radius_x, radius_y, cosine, sine) * deposited_alpha;
-        if (coverage <= 0.0f) continue;
-        if (grain != nullptr) {
-            const float gx = px - center_x * (1.0f - grain_movement);
-            const float gy = py - center_y * (1.0f - grain_movement);
-            const float rx = grain_cosine * gx + grain_sine * gy;
-            const float ry = -grain_sine * gx + grain_cosine * gy;
-            const float u = rx / grain_wavelength + grain_phase_x;
-            const float v = ry / grain_wavelength_y + grain_phase_y;
-            const float sampled = sample(grain, grain_width, grain_height,
-                u - std::floor(u), v - std::floor(v));
-            coverage *= 1.0f - grain_density + sampled * grain_density;
-        }
-        coverage = std::clamp(1.0f - (1.0f - std::clamp(coverage, 0.0f, 1.0f)), 0.0f, 1.0f);
-        const auto rgb = static_cast<std::uint32_t>(color);
-        const int incoming = std::clamp(static_cast<int>((rgb >> 24) * coverage), 0, 255);
-        if (incoming == 0) continue;
-        const int index = (y - tile_top) * stride + x - tile_left;
-        const auto old = static_cast<std::uint32_t>(destination[index]);
-        const int inverse = 255 - incoming;
-        const auto alpha = std::min(255u, incoming + (old >> 24) * inverse / 255);
-        const auto red = std::min(255u, (rgb >> 16 & 255) * incoming / 255 + (old >> 16 & 255) * inverse / 255);
-        const auto green = std::min(255u, (rgb >> 8 & 255) * incoming / 255 + (old >> 8 & 255) * inverse / 255);
-        const auto blue = std::min(255u, (rgb & 255) * incoming / 255 + (old & 255) * inverse / 255);
-        destination[index] = static_cast<jint>((alpha << 24) | (red << 16) | (green << 8) | blue);
-    }
-    env->ReleasePrimitiveArrayCritical(destination_array, destination, 0);
-    if (grain != nullptr) env->ReleasePrimitiveArrayCritical(grain_array, grain, JNI_ABORT);
-    env->ReleasePrimitiveArrayCritical(tip_array, tip, JNI_ABORT);
     return JNI_TRUE;
 }

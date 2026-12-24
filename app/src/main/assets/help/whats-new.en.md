@@ -1,4 +1,10 @@
 # What's new
+## 1.7.0
+- Faint brushes paint what they should: with an airbrush, a soft edge or a low density, the paint that many light passes add up to is no longer too pale, and soft edges are no longer too narrow. A brush set very faint paints darker than before; lower its density if that is too much.
+- Quick curves are round: the pen's positions are joined by a smooth curve, without corners.
+- With a high stabilizer level, the line goes on to the pen's tip when the pen rests.
+- With opacity turned down, erasers with a tip image and brushes on a layer with locked opacity stay within that opacity for the whole stroke; going over the same place used to build up past it.
+
 ## 1.6.0
 - Smudge and blur are new: the colour follows the pen, pressure sets how strong, and a fast stroke gives the same result as a slow one. Tool property has five edges; Smudge can lay colour as it goes, with a pressure below which it only smudges; Blur has a blur width.
 - Liquify: a harder brush now works at full force from the middle nearly to its rim, and small brushes bend more smoothly. Hardness is in the Liquify panel. Working over the same place again no longer leaves holes, hard edges or fine white lines. A long push carries the picture all the way; twirl, pinch and expand start at once, go on while the pen rests and are equally fast on every device; thin lines stay whole when pinched.

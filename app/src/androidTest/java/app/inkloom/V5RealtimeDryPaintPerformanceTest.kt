@@ -159,6 +159,8 @@ class V5RealtimeDryPaintPerformanceTest {
             }
             frameTimesMs += (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000f
         }
+        // The last stretch waits for the report after it, or for the pen to rest.
+        Thread.sleep(100)
         view.awaitV5StrokeWorkerIdleForTest()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             display.eraseColor(Color.TRANSPARENT)

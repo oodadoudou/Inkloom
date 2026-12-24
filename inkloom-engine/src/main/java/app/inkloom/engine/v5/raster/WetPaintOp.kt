@@ -232,7 +232,7 @@ class WetPaintOp(
                         var remaining = track.distanceToNextDab.coerceAtLeast(0f)
                         while (travelled + remaining <= length) {
                             travelled += remaining
-                            val resolved = interpolate(previous, sample, travelled / length)
+                            val resolved = previous.towards(sample, travelled / length)
                             deposit(resolved, track, direction)?.let { batchDirty = batchDirty?.union(it) ?: it }
                             remaining = spacing(resolved)
                         }
@@ -750,25 +750,6 @@ private fun sameSample(left: StrokeSample, right: StrokeSample): Boolean =
         left.tiltRadians == right.tiltRadians && left.orientationRadians == right.orientationRadians &&
         left.sizeScale == right.sizeScale && left.opacityScale == right.opacityScale &&
         left.thicknessScale == right.thicknessScale && left.channels == right.channels
-
-private fun interpolate(start: StrokeSample, end: StrokeSample, amount: Float): StrokeSample {
-    val t = amount.coerceIn(0f, 1f)
-    return StrokeSample(
-        inputSequence = end.inputSequence,
-        point = app.inkloom.engine.v5.coordinates.DocumentPoint(
-            start.point.x + (end.point.x - start.point.x) * t,
-            start.point.y + (end.point.y - start.point.y) * t,
-        ),
-        eventTimeNanos = start.eventTimeNanos + ((end.eventTimeNanos - start.eventTimeNanos) * t).toLong(),
-        pressure = start.pressure + (end.pressure - start.pressure) * t,
-        tiltRadians = start.tiltRadians + (end.tiltRadians - start.tiltRadians) * t,
-        orientationRadians = start.orientationRadians + (end.orientationRadians - start.orientationRadians) * t,
-        sizeScale = start.sizeScale + (end.sizeScale - start.sizeScale) * t,
-        opacityScale = start.opacityScale + (end.opacityScale - start.opacityScale) * t,
-        thicknessScale = start.thicknessScale + (end.thicknessScale - start.thicknessScale) * t,
-        channels = start.channels.lerp(end.channels, t),
-    )
-}
 
 /** Paint blend picks up over a disc at this many points, spread evenly on a sunflower spiral. */
 private const val FOOTPRINT_SAMPLES = 24

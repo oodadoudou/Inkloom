@@ -85,7 +85,7 @@ private class LayerMaskBrushStroke(
         smoothing: Float, globalSmoothing: Float, globalMotion: MotionFilteringSettings,
         brushMotion: MotionFilteringSettings) {
         val result = controller.begin(coverage.surfaceId, coverage, op, radius, runtimeId, sample,
-            smoothing, globalSmoothing, globalMotion, brushMotion)
+            smoothing, globalSmoothing, globalMotion, brushMotion, curved = false)
         project(controller.previewSnapshot(coverage.surfaceId), result.dirtyBounds)
     }
 

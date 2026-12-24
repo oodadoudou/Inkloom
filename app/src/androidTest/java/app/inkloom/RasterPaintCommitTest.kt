@@ -222,6 +222,8 @@ class RasterPaintCommitTest {
             }
             frameTimesMs += (android.os.SystemClock.elapsedRealtimeNanos() - started) / 1_000_000f
         }
+        // The last stretch waits for the report after it, or for the pen to rest.
+        Thread.sleep(100)
         view.awaitV5StrokeWorkerIdleForTest()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             display.eraseColor(Color.TRANSPARENT)
@@ -272,6 +274,8 @@ class RasterPaintCommitTest {
         }
         send(view, MotionEvent.ACTION_DOWN, 230f, 200f, 0L)
         send(view, MotionEvent.ACTION_MOVE, 300f, 200f, 5L)
+        // The last stretch waits for the report after it, or for the pen to rest.
+        Thread.sleep(100)
         view.awaitV5StrokeWorkerIdleForTest()
         val duringContact = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
         InstrumentationRegistry.getInstrumentation().runOnMainSync { view.draw(Canvas(duringContact)) }

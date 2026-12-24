@@ -23,7 +23,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 class RealtimeStrokeDispatcher(
     private val onDamageReady: (PixelTileSurface, PaintResult) -> Unit,
     private val controller: RealtimeStrokeController = RealtimeStrokeController(),
+    /** Runs a block on the input thread some milliseconds later; without it a line does not follow a resting pen. */
+    after: ((Long, () -> Unit) -> Unit)? = null,
 ) : AutoCloseable {
+    private val restingPen = after?.let { RestingPen(it) { sample -> enqueueMoves(listOf(sample)) } }
     // One worker keeps commands in order. Views made for brush previews and import probes never
     // close their dispatcher, so an idle worker ends after a minute instead of living as long as
     // the process; the next stroke starts a new one.
@@ -47,6 +50,7 @@ class RealtimeStrokeDispatcher(
             val brushMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
             val smoothingBySpeed: app.inkloom.brushpresetv5.SpeedStabilizationMode? = null,
             val composite: app.inkloom.engine.v5.surface.StrokeComposite = app.inkloom.engine.v5.surface.StrokeComposite.NORMAL,
+            val curved: Boolean = true,
         ) : Command
 
         data class Replace(val start: Start, val samples: List<RawDocumentSample>) : Command
@@ -86,15 +90,27 @@ class RealtimeStrokeDispatcher(
         brushMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
         smoothingBySpeed: app.inkloom.brushpresetv5.SpeedStabilizationMode? = null,
         composite: app.inkloom.engine.v5.surface.StrokeComposite = app.inkloom.engine.v5.surface.StrokeComposite.NORMAL,
+        curved: Boolean = true,
+        /** Off for a brush that keeps painting at rest, which repeats the pen's place itself. */
+        followsRest: Boolean = true,
     ): Boolean {
         check(!closed) { "Stroke dispatcher is closed" }
         if (!contactOpen.compareAndSet(false, true)) return false
         contactLayerId = layerId
-        enqueue(Command.Start(layerId, surface, paintOp, maximumRadius, brushRuntimeId, sample, smoothing, globalSmoothing, globalMotion, brushMotion, smoothingBySpeed, composite))
+        enqueue(Command.Start(layerId, surface, paintOp, maximumRadius, brushRuntimeId, sample, smoothing, globalSmoothing, globalMotion, brushMotion, smoothingBySpeed, composite, curved))
+        followsRestingPen = followsRest
+        restingPen?.begin(app.inkloom.engine.v5.stroke.StrokeCoordinateStabilizer.settleMillis(globalSmoothing, smoothing, globalMotion))
         return true
     }
 
     fun append(samples: List<RawDocumentSample>): Boolean {
+        if (followsRestingPen) samples.lastOrNull()?.takeIf { contactOpen.get() }?.let { restingPen?.report(it) }
+        return enqueueMoves(samples)
+    }
+
+    private var followsRestingPen = false
+
+    private fun enqueueMoves(samples: List<RawDocumentSample>): Boolean {
         if (closed || samples.isEmpty() || !contactOpen.get()) return false
         val result = synchronized(queueLock) {
             val tail = commands.lastOrNull() as? Command.Move
@@ -118,6 +134,8 @@ class RealtimeStrokeDispatcher(
                       maximumRadius: Float, brushRuntimeId: String, samples: List<RawDocumentSample>,
                       composite: app.inkloom.engine.v5.surface.StrokeComposite = app.inkloom.engine.v5.surface.StrokeComposite.NORMAL): Boolean {
         if (closed || !contactOpen.get() || contactLayerId != layerId || samples.isEmpty()) return false
+        // The shape is drawn as it is; the pen only moves its end.
+        restingPen?.end()
         val command = Command.Replace(Command.Start(layerId, surface, paintOp, maximumRadius, brushRuntimeId, samples.first(), 0f, composite = composite), samples.toList())
         synchronized(queueLock) {
             // Endpoint dragging can outrun raster work. Only the newest not-yet-started draft
@@ -140,6 +158,7 @@ class RealtimeStrokeDispatcher(
     fun finish(sample: RawDocumentSample?, onPublished: (PublishedPaintDelta) -> Unit): Boolean {
         if (closed || !contactOpen.compareAndSet(true, false)) return false
         contactLayerId = null
+        restingPen?.end()
         enqueue(Command.Finish(sample, onPublished))
         return true
     }
@@ -147,6 +166,7 @@ class RealtimeStrokeDispatcher(
     fun cancel(): Boolean {
         if (closed || !contactOpen.compareAndSet(true, false)) return false
         contactLayerId = null
+        restingPen?.end()
         enqueue(Command.Cancel)
         awaitIdle()
         return true
@@ -226,6 +246,7 @@ class RealtimeStrokeDispatcher(
                                 command.brushMotion,
                                 command.smoothingBySpeed,
                                 command.composite,
+                                command.curved,
                             )
                             onDamageReady(command.surface, result)
                         }
@@ -259,7 +280,7 @@ class RealtimeStrokeDispatcher(
         val result = try {
             controller.cancel()
             val began = controller.begin(start.layerId, start.surface, start.paintOp, start.maximumRadius,
-                start.brushRuntimeId, start.sample, start.smoothing, composite = start.composite)
+                start.brushRuntimeId, start.sample, start.smoothing, composite = start.composite, curved = false)
             controller.append(command.samples.drop(1)) ?: began
         } finally {
             replacementPresentation = null

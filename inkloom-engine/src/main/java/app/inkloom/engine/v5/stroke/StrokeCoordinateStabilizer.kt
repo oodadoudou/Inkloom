@@ -108,9 +108,13 @@ class StrokeCoordinateStabilizer(global: Float, brush: Float,
         }
     }
 
-    private companion object {
-        const val FAST_PIXELS_PER_MS = 3f
-        const val SLOW_BOOST = .6f
-        const val MINIMUM_RESPONSE = .05f
+    companion object {
+        /** How long a pen must rest for the line to reach it. */
+        fun settleMillis(global: Float, brush: Float, globalMotion: MotionFilteringSettings): Long =
+            StabilizerLevel.windowMillis(globalMotion.level).toLong() + if (global > 0f || brush > 0f) FILTER_SETTLE_MILLIS else 0L
+        private const val FILTER_SETTLE_MILLIS = 400L
+        private const val FAST_PIXELS_PER_MS = 3f
+        private const val SLOW_BOOST = .6f
+        private const val MINIMUM_RESPONSE = .05f
     }
 }

@@ -2,6 +2,12 @@ package app.inkloom
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.inkloom.engine.v5.material.BrushTipMask
+import app.inkloom.engine.v5.coordinates.DocumentPoint
+import app.inkloom.engine.v5.raster.*
+import app.inkloom.engine.v5.stroke.PaintBatch
+import app.inkloom.engine.v5.stroke.StrokeSample
+import app.inkloom.engine.v5.surface.PixelRect
+import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.tools.NativeRasterOps
 import kotlin.math.cos
 import kotlin.math.floor
@@ -14,19 +20,18 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class NativeStampCoverageParityTest {
-    @Test fun nativeDualCoverageMatchesKotlinSamplingAndByteAccumulationExactly() {
+    @Test fun nativeStrokePaintMatchesKotlinSamplingAndAccumulationExactly() {
         val random = java.util.Random(481209L)
         val tip = BrushTipMask(79, 53, ByteArray(79 * 53).also(random::nextBytes))
         val grain = BrushTipMask(17, 23, ByteArray(17 * 23).also(random::nextBytes))
         val stride = 32
         // Each case has its own incoming backdrop; opaque accumulation must not hide later errors.
         repeat(240) { case ->
-            val expected = ByteArray(stride * stride).also {
-                if (case % 3 != 0) random.nextBytes(it)
-            }
+            val expected = ShortArray(stride * stride) { if (case % 3 != 0) random.nextInt().toShort() else 0 }
             val actual = expected.copyOf()
-            val expectedPaint = IntArray(stride * stride) { 0x40201008 }
-            val actualPaint = expectedPaint.copyOf()
+            val inColor = expected.copyOf()
+            val pixels = IntArray(stride * stride)
+            val ceiling = if (case % 5 == 0) .37f else 1f
             val color = if (case % 2 == 0) 0xff29a5de.toInt() else 0x804123ef.toInt()
             val tileLeft = if (case % 2 == 0) 128 else 0
             val tileTop = 64
@@ -70,54 +75,61 @@ class NativeStampCoverageParityTest {
                     val sampled = grain.coverageAt(u - floor(u), v - floor(v))
                     coverage *= 1f - density + sampled * density
                 }
-                val paintIndex = (y - tileTop) * stride + x - tileLeft
-                val paintCoverage = (1f - (1f - coverage.coerceIn(0f, 1f))).coerceIn(0f, 1f)
-                val sourceAlpha = ((color ushr 24) * paintCoverage).toInt().coerceIn(0, 255)
-                val inverse = 255 - sourceAlpha
-                val oldPixel = expectedPaint[paintIndex]
-                fun channel(shift: Int) = (((color ushr shift) and 255) * sourceAlpha / 255 +
-                    ((oldPixel ushr shift) and 255) * inverse / 255).coerceAtMost(255)
-                expectedPaint[paintIndex] = ((sourceAlpha + (oldPixel ushr 24) * inverse / 255).coerceAtMost(255) shl 24) or
-                    (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
-                val incoming = (coverage.coerceIn(0f, 1f) * 255f + .5f).toInt().coerceIn(0, 255)
-                if (incoming == 0) continue
+                val paint = (1f - (1f - coverage.coerceIn(0f, 1f))).coerceIn(0f, 1f)
                 val index = (y - tileTop) * stride + x - tileLeft
-                val old = expected[index].toInt() and 0xff
-                expected[index] = (incoming + old * (255 - incoming) / 255).coerceAtMost(255).toByte()
+                val old = StrokeCoverageTiles.value(expected[index])
+                if (paint > 0f && old < ceiling) expected[index] = StrokeCoverageTiles.stored(old + (ceiling - old) * paint)
             }
-            assertTrue("Native kernel must execute case $case", NativeRasterOps.accumulateStampCoverage(
-                actual, stride, tileLeft, tileTop, left, top, right, bottom,
-                cx, cy, rx, ry, cosine, sine, alpha,
+            fun deposit(total: ShortArray, onto: IntArray?) = NativeRasterOps.depositStrokePaint(
+                total, onto, color, stride, tileLeft, tileTop, left, top, right, bottom,
+                cx, cy, rx, ry, cosine, sine, alpha, ceiling,
                 nativeTip.coverage, nativeTip.width, nativeTip.height,
                 if (hasGrain) nativeGrain.coverage else null, nativeGrain.width, nativeGrain.height,
                 density, gc, gs, wavelength, wavelengthY, movement, phaseX, phaseY,
-            ))
-            assertArrayEquals("Byte-exact dual coverage case $case", expected, actual)
-            assertTrue(NativeRasterOps.depositUniformStamp(
-                actualPaint, stride, tileLeft, tileTop, left, top, right, bottom,
-                cx, cy, rx, ry, cosine, sine, alpha,
-                nativeTip.coverage, nativeTip.width, nativeTip.height,
-                if (hasGrain) nativeGrain.coverage else null, nativeGrain.width, nativeGrain.height,
-                density, gc, gs, wavelength, wavelengthY, movement, phaseX, phaseY, color,
-            ))
-            assertArrayEquals("Byte-exact uniform stamp case $case", expectedPaint, actualPaint)
+            )
+            assertTrue("Native kernel must execute case $case", deposit(actual, null))
+            assertArrayEquals("Exact stroke paint case $case", expected, actual)
+            assertTrue(deposit(inColor, pixels))
+            assertArrayEquals("Drawing the pixels leaves the paint the same, case $case", expected, inColor)
         }
     }
 
+    /** The same coloured, half-clear stroke with the kernels and, as a clip turns them off, without. */
+    @Test fun aStrokeLooksTheSameWithAndWithoutTheKernels() {
+        val tip = BrushTipMask(31, 31, ByteArray(31 * 31) { (255 - (it % 31) * 8).toByte() })
+        for (hueJitter in listOf(0f, 40f))
+            for (blend in DryBlend.entries) for (opacity in listOf(1f, .4f)) {
+                fun draw(clip: DabClip?): IntArray {
+                    val surface = PixelTileSurface(300, 64)
+                    val under = surface.beginWrite("layer")
+                    under.replacePremultipliedPixels(PixelRect(0, 0, 300, 64), IntArray(300 * 64) { 0x80402010.toInt() })
+                    surface.commit(under).close()
+                    val op = StampPaintOp(surface, StampBrushDefinition(diameterPixels = 30f, colorArgb = 0xff29a5de.toInt(), spacingRatio = .07f,
+                        tips = listOf(tip), opacity = opacity, flow = .06f, blend = blend, hueJitterDegrees = hueJitter), clip = clip)
+                    val session = op.begin(PaintOpContext(3L, surface.revision, "test")) as PublishablePaintOpSession
+                    session.apply(PaintBatch(3L, 0L, List(5) { StrokeSample(it.toLong(), DocumentPoint(20f + it * 60f, 20f + it * 5f), it * 4_000_000L, 1f, 0f, 0f) }, null, false))
+                    session.finish(PaintBatch.empty(3L, 1L, true))
+                    session.publish().record.close()
+                    return surface.snapshot().copyPremultipliedPixels(PixelRect(0, 0, 300, 64))
+                }
+                assertArrayEquals("$blend at $opacity, hue jitter $hueJitter", draw { _, _, _, _ -> 1f }, draw(null))
+            }
+    }
+
     @Test fun everyDualAlphaPairMatchesAllModesPaintAndEraserExactly() {
-        val primary = ByteArray(65536) { (it % 256).toByte() }
-        val secondary = ByteArray(65536) { (it / 256).toByte() }
+        val primary = ShortArray(65536) { (it % 256 * 257).toShort() }
+        val secondary = ShortArray(65536) { (it / 256 * 257).toShort() }
         val colors = listOf(0xff29a5de.toInt(), 0x804123ef.toInt(), 0x00123456)
-        for (mode in app.inkloom.engine.v5.raster.DualBrushCompositeMode.entries) {
-            val coverage = IntArray(65536) {
-                app.inkloom.engine.v5.raster.StampPaintOp.combineDualCoverage(it % 256, it / 256, mode)
+        for (mode in DualBrushCompositeMode.entries) {
+            val coverage = FloatArray(65536) {
+                StampPaintOp.combineDualCoverage(StrokeCoverageTiles.value(primary[it]), StrokeCoverageTiles.value(secondary[it]), mode)
             }
             for (color in colors) for (erase in listOf(false, true)) {
                 val expected = IntArray(65536) { index ->
-                    val alpha = (((if (erase) 255 else color ushr 24) * (coverage[index] / 255f)) + .5f).toInt()
+                    val alpha = (((if (erase) 255 else color ushr 24) * coverage[index]) + .5f).toInt()
                     if (erase) (alpha shl 24) or (alpha shl 16) or (alpha shl 8) or alpha
-                    else (alpha shl 24) or ((((color ushr 16) and 255) * alpha / 255) shl 16) or
-                        ((((color ushr 8) and 255) * alpha / 255) shl 8) or ((color and 255) * alpha / 255)
+                    else (alpha shl 24) or ((((color ushr 16) and 255) * alpha + 127) / 255 shl 16) or
+                        ((((color ushr 8) and 255) * alpha + 127) / 255 shl 8) or ((color and 255) * alpha + 127) / 255
                 }
                 val actual = IntArray(65536)
                 assertTrue(NativeRasterOps.compositeDualCoverage(actual, primary, secondary, 256,
@@ -136,12 +148,12 @@ class NativeStampCoverageParityTest {
     }
 
     @Test fun invalidNativeCoverageArgumentsDoNotPartiallyWrite() {
-        val original = byteArrayOf(0, 12, 64, -1)
+        val original = shortArrayOf(0, 12, 640, -1)
         for (invalid in 0..3) {
             val actual = original.copyOf()
-            assertFalse(NativeRasterOps.accumulateStampCoverage(
-                actual, 2, 0, 0, 0, 0, if (invalid == 0) 3 else 2, 2,
-                if (invalid == 1) Float.NaN else 1f, 1f, 1f, 1f, 1f, 0f, 1f,
+            assertFalse(NativeRasterOps.depositStrokePaint(
+                actual, null, -1, 2, 0, 0, 0, 0, if (invalid == 0) 3 else 2, 2,
+                if (invalid == 1) Float.NaN else 1f, 1f, 1f, 1f, 1f, 0f, 1f, 1f,
                 byteArrayOf(-1), if (invalid == 2) 2 else 1, 1,
                 byteArrayOf(-1), 1, 1, 1f, 1f, 0f, if (invalid == 3) 0f else 1f, 1f, 0f, 0f, 0f,
             ))

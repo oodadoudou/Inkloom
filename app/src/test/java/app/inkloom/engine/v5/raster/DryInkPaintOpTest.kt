@@ -42,6 +42,23 @@ class DryInkPaintOpTest {
         assertEquals("independent second stroke composites over first", 110, fast.pixelAt(120, 32) ushr 24)
     }
 
+    @Test fun `samples that arrive together draw the same as one by one`() {
+        fun draw(perBatch: Int): List<Int> {
+            val surface = PixelTileSurface(400, 300, 64)
+            val session = DryInkPaintOp(surface, DryInkDefinition(150f, 0xff304090.toInt(), opacityPressureMinimum = .2f, hardness = .6f))
+                .begin(PaintOpContext(3L, surface.revision, "together")) as DryInkPaintOp.Session
+            val samples = List(24) { i ->
+                app.inkloom.engine.v5.stroke.StrokeSample(i.toLong(), DocumentPoint(80f + i * 10f, 150f + (i % 5) * 9f),
+                    i * 8_000_000L, .2f + (i % 7) * .1f, 0f, 0f)
+            }.chunked(perBatch)
+            samples.forEachIndexed { i, group -> session.apply(app.inkloom.engine.v5.stroke.PaintBatch(3L, i.toLong(), group, null, false)) }
+            session.finish(app.inkloom.engine.v5.stroke.PaintBatch.empty(3L, samples.size.toLong(), true))
+            session.publish().record.close()
+            return (0 until 300).flatMap { y -> (0 until 400).map { x -> surface.pixelAt(x, y) } }
+        }
+        assertEquals(draw(1), draw(24))
+    }
+
     @Test fun `a tip wider than the page fills tiles once and still deepens them when pressure rises`() {
         fun stroke(pressures: List<Float>): PixelTileSurface {
             val surface = PixelTileSurface(300, 200, 64)

@@ -432,7 +432,8 @@ class InkCanvasView(context: Context) : View(context) {
         pendingStrokeCompletions.add(landed)
         v5MainHandler.post { drainStrokeCompletions() }
     }
-    private val v5StrokeController = RealtimeStrokeDispatcher(onDamageReady = ::onV5DamageReady)
+    private val v5StrokeController = RealtimeStrokeDispatcher(onDamageReady = ::onV5DamageReady,
+        after = { millis, block -> v5MainHandler.postDelayed(block, millis) })
     private fun onV5DamageReady(surface: PixelTileSurface, result: app.inkloom.engine.v5.raster.PaintResult) {
         val mask = maskBrushContacts[surface.surfaceId]
         if (mask == null) v5MainHandler.post { invalidateV5Damage(surface, result) }
@@ -2300,7 +2301,8 @@ class InkCanvasView(context: Context) : View(context) {
         val accepted = v5StrokeController.begin(coverage.surfaceId, coverage, configuration.paintOp,
             configuration.maximumRadius, configuration.runtimeId,
             v5DocumentSample(event, pointerIndex, x, y, null, coverage), configuration.smoothing,
-            globalStrokeStabilization, globalMotionFiltering, brushMotionFiltering())
+            globalStrokeStabilization, globalMotionFiltering, brushMotionFiltering(), curved = !pixelArt,
+            followsRest = !continuousPlotEnabled())
         if (!accepted) {
             maskBrushContacts.remove(coverage.surfaceId)
             layerMaskGesture = null
@@ -2382,7 +2384,8 @@ class InkCanvasView(context: Context) : View(context) {
         v5GestureStartNormalized = x to y
         val accepted = v5StrokeController.begin(coverage.surfaceId, coverage, paint.paintOp, paint.maximumRadius,
             "preset-v5:${paint.backend}:${program.identity.id}", v5DocumentSample(event, pointerIndex, x, y, null, coverage),
-            program.strokeShaping.smoothing.coerceIn(0f, 1f), globalStrokeStabilization, globalMotionFiltering, brushMotionFiltering())
+            program.strokeShaping.smoothing.coerceIn(0f, 1f), globalStrokeStabilization, globalMotionFiltering, brushMotionFiltering(), curved = !pixelArt,
+            followsRest = program.stamp?.continuousPlot != true)
         if (!accepted) {
             maskBrushContacts.remove(coverage.surfaceId)
             layerMaskGesture = null
@@ -9581,7 +9584,7 @@ class InkCanvasView(context: Context) : View(context) {
                 }
                 controller.begin(activeLayerId, surface, configuration.paintOp, configuration.maximumRadius,
                     configuration.runtimeId, samples.first(), configuration.smoothing, globalStrokeStabilization, globalMotionFiltering, brushMotionFiltering(),
-                    configuration.smoothingBySpeed, configuration.composite)
+                    configuration.smoothingBySpeed, configuration.composite, curved = !pixelArt)
                 if (samples.size > 2) controller.append(samples.subList(1, samples.lastIndex))
                 requireNotNull(controller.finish(samples.last())).record.close()
             }
@@ -9887,6 +9890,8 @@ class InkCanvasView(context: Context) : View(context) {
             brushMotion = brushMotionFiltering(),
             smoothingBySpeed = configuration.smoothingBySpeed,
             composite = configuration.composite,
+            curved = !pixelArt,
+            followsRest = !continuousPlotEnabled(),
         )
         if (!started) {
             v5RejectedContact = true

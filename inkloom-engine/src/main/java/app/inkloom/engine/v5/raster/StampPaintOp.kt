@@ -265,10 +265,17 @@ class StampPaintOp(
         }
         private val streamStates = sampleTransforms.map { streams.map { StreamState() } }
         private val dualCoverage = if (dualComposite != null) {
-            List(2) { linkedMapOf<PixelTileKey, ByteArray>() }
+            List(2) { linkedMapOf<PixelTileKey, ShortArray>() }
         } else emptyList()
-        /** The stroke's paint before its texture, where the texture is laid on the stroke as a whole. */
-        private val strokeCoverage = if (dualComposite == null && definition.texturesWholeStroke) StrokeCoverageTiles(document.tileSize) else null
+        /**
+         * How much the stroke has painted, so the many faint dabs of a soft brush add up instead of each
+         * being rounded to the pixel's 8 bits. It counts the opacity ceiling, except where a texture is
+         * laid on the stroke as a whole: there it is the paint before its texture.
+         */
+        private val strokeCoverage = if (dualComposite == null) StrokeCoverageTiles(document.tileSize) else null
+        /** Every dab paints the same colour, so a tile is drawn from [strokeCoverage] once its dabs have added up. */
+        private val oneColor = streamDefinitions.size == 1 && !definition.texturesWholeStroke && (definition.blend == DryBlend.DESTINATION_OUT ||
+            !definition.jittersColor && definition.tips.none { it.subShare != null || it.ownColor != null })
         private var dirtyBounds: PixelRect? = null
         /** The first dab's, and whether every dab since laid the same one: then a full pixel stays as it is. */
         private var strokeInk: Ink? = null
@@ -395,7 +402,7 @@ class StampPaintOp(
             while (travelled + remaining <= length) {
                 travelled += remaining
                 val t = (travelled / length).coerceIn(0f, 1f)
-                val sample = interpolate(start, end, t)
+                val sample = start.towards(end, t)
                 resolveDabs(sample, direction, output, stream, streamState)
                 remaining = nextSpacing(sample, stream.definition, streamState)
             }
@@ -560,17 +567,18 @@ class StampPaintOp(
                     tileDirty[key] = tileDirty[key]?.union(local) ?: local
                 }
             }
-            val totals = strokeCoverage?.let { coverage -> byTile.keys.associateWith(coverage::edit) }
+            val totals = byTile.keys.associateWith(requireNotNull(strokeCoverage)::edit)
+            val darken = definition.darkenTips || definition.transferMode.usesMaximumTransfer()
+            val erases = definition.blend == DryBlend.DESTINATION_OUT
             delta.editTiles(tileDirty, together = together(work)) { key, pixels, stride ->
                 val tileDabs = byTile.getValue(key)
                 val tileLeft = key.column * document.tileSize
                 val tileTop = key.row * document.tileSize
                 val localDirty = tileDirty.getValue(key)
-                val total = totals?.get(key)
+                val total = totals.getValue(key)
                 val texture = stream.textureOn(key)
                 for (dab in tileDabs) {
-                    val plain = dab.plain
-                    val opaque = dab.colorArgb ushr 24 == 255
+                    val opaque = dab.plain && dab.colorArgb ushr 24 == 255
                     val overlap = dab.bounds(document.logicalWidth, document.logicalHeight).intersect(
                         PixelRect(
                             tileLeft + localDirty.left,
@@ -579,77 +587,86 @@ class StampPaintOp(
                             tileTop + localDirty.bottom,
                         )
                     )
-                    if (selection == null && clip == null && definition.paperGrain == null && definition.nativeCoverage &&
-                        definition.transferMode == DabTransferMode.UNIFORM_GLAZE && dab.ceiling >= FULL_CEILING &&
-                        definition.blend != DryBlend.DESTINATION_OUT
-                    ) {
-                        val tip = dab.nativeTip
-                        val grain = stream.nativeGrain
-                        if (NativeRasterOps.depositUniformStamp(
-                            pixels, stride, tileLeft, tileTop,
-                            overlap.left, overlap.top, overlap.right, overlap.bottom,
-                            dab.centerX, dab.centerY, dab.radiusX, dab.radiusY,
-                            dab.cosine, dab.sine, dab.depositedAlpha,
-                            tip.coverage, tip.width, tip.height,
-                            grain?.coverage, grain?.width ?: 0, grain?.height ?: 0,
-                            dab.grainDensity, stream.grainCosine, stream.grainSine,
-                            stream.grainTile.width, stream.grainTile.height, definition.grainMovement,
-                            stream.grainPhaseX, stream.grainPhaseY, dab.colorArgb,
-                        )) continue
-                    }
+                    if ((oneColor || selection == null) && clip == null && definition.paperGrain == null && definition.nativeCoverage &&
+                        definition.transferMode == DabTransferMode.UNIFORM_GLAZE &&
+                        depositNatively(dab, stream, total, if (oneColor) null else pixels, tileLeft, tileTop, overlap)) continue
                     for (y in overlap.top until overlap.bottom) for (x in overlap.left until overlap.right) {
-                        // Most of a brush's dab lies on paint the stroke has already laid in full.
                         val index = (y - tileTop) * stride + x - tileLeft
-                        if (total == null || total[(y - tileTop) * document.tileSize + x - tileLeft] == StrokeCoverageTiles.FULL) {
-                            if (total != null && oneInk) continue
-                            if (if (definition.blend == DryBlend.DESTINATION_OUT) pixels[index] ushr 24 == 255
-                                else plain && opaque && pixels[index] == dab.colorArgb) continue
+                        val at = (y - tileTop) * document.tileSize + x - tileLeft
+                        val before = StrokeCoverageTiles.value(total[at])
+                        // Most of a brush's dab lies on paint the stroke has already laid in full.
+                        if (oneColor) {
+                            if (before >= dab.ceiling) continue
+                        } else if (total[at] == StrokeCoverageTiles.FULL) {
+                            if (definition.texturesWholeStroke && oneInk) continue
+                            if (if (erases) pixels[index] ushr 24 == 255 else opaque && pixels[index] == dab.colorArgb) continue
                         }
                         var coverage = transferredCoverage(coverageAt(dab, definition, stream, x, y), definition.transferMode)
                         clip?.let { coverage *= it.alphaAt(x, y, dab.centerX, dab.centerY) }
                         if (coverage <= 0f) continue
-                        val selected = selection?.let { mask ->
-                            val selectionX = ((x + .5f) * mask.logicalWidth / document.logicalWidth)
-                                .toInt().coerceIn(0, mask.logicalWidth - 1)
-                            val selectionY = ((y + .5f) * mask.logicalHeight / document.logicalHeight)
-                                .toInt().coerceIn(0, mask.logicalHeight - 1)
-                            mask.alphaAt(selectionX, selectionY) / 255f
-                        } ?: 1f
-                        if (selected <= 0f) continue
-                        if (total != null) {
-                            val at = (y - tileTop) * document.tileSize + x - tileLeft
-                            val before = StrokeCoverageTiles.value(total[at])
-                            val after = if (definition.darkenTips || definition.transferMode.usesMaximumTransfer()) maxOf(before, coverage)
-                                else before + (1f - before) * coverage.coerceIn(0f, 1f)
+                        if (definition.texturesWholeStroke) {
+                            val selected = selectedAt(x, y)
+                            if (selected <= 0f) continue
+                            val after = if (darken) maxOf(before, coverage) else before + (1f - before) * coverage.coerceIn(0f, 1f)
                             total[at] = StrokeCoverageTiles.stored(after)
                             val alpha = strokeTexture(definition, texture, x, y, dab, after) * dab.ceiling * selected
-                            pixels[index] = if (definition.blend == DryBlend.DESTINATION_OUT) {
+                            pixels[index] = if (erases) {
                                 val erased = coveragePixel(alpha)
                                 if ((erased ushr 24) > (pixels[index] ushr 24)) erased else pixels[index]
                             } else raisedTo(pixels[index], dab.colorAt(x + .5f, y + .5f), alpha, coverage / after)
                             continue
                         }
-                        coverage *= selected
                         val cap = strokeTextureCap(definition, texture, x, y, dab) * dab.ceiling
-                        val color = dab.colorAt(x + .5f, y + .5f)
-                        pixels[index] = when (definition.blend) {
-                            DryBlend.SOURCE_OVER -> if (definition.darkenTips || definition.transferMode.usesMaximumTransfer()) {
-                                maximumTransfer(pixels[index], color, coverage * cap)
-                            } else if (cap < FULL_CEILING) cappedSourceOver(pixels[index], color, coverage, cap)
-                            else sourceOver(pixels[index], color, coverage)
-                            DryBlend.DESTINATION_OUT -> eraseCoverageOver(pixels[index], coverage * dab.ceiling)
-                            DryBlend.SOURCE_ATOP -> sourceOver(pixels[index], color, coverage * dab.ceiling)
-                        }
+                        val after = laidOver(before, coverage, cap, darken)
+                        total[at] = StrokeCoverageTiles.stored(after)
+                        if (oneColor || after <= 0f) continue
+                        // Of two dabs that darken, the stronger one's colour stays.
+                        val share = if (!darken) coverage * cap / after else if (after > before) 1f else 0f
+                        pixels[index] = raisedTo(pixels[index], dab.colorAt(x + .5f, y + .5f), after * selectedAt(x, y), share)
+                    }
+                }
+                if (oneColor && (selection != null || !NativeRasterOps.drawStrokePaint(total, pixels, stride,
+                        localDirty.left, localDirty.top, localDirty.right, localDirty.bottom, definition.colorArgb, erases))) {
+                    for (y in localDirty.top until localDirty.bottom) for (x in localDirty.left until localDirty.right) {
+                        val alpha = StrokeCoverageTiles.value(total[y * document.tileSize + x])
+                        pixels[y * stride + x] = if (alpha <= 0f) 0
+                            else strokePixel(definition.colorArgb, alpha * selectedAt(tileLeft + x, tileTop + y), erases)
                     }
                 }
             }
             return allDirty
         }
 
+        /** One dab onto its tile's [total], and its [pixels] if given, by the native kernel; false when that is not available. */
+        private fun depositNatively(dab: ResolvedDab, stream: StreamRuntime, total: ShortArray, pixels: IntArray?,
+                                    tileLeft: Int, tileTop: Int, overlap: PixelRect): Boolean {
+            val tip = dab.nativeTip
+            val grain = stream.nativeGrain
+            return NativeRasterOps.depositStrokePaint(
+                total, pixels, dab.colorArgb, document.tileSize, tileLeft, tileTop,
+                overlap.left, overlap.top, overlap.right, overlap.bottom,
+                dab.centerX, dab.centerY, dab.radiusX, dab.radiusY,
+                dab.cosine, dab.sine, dab.depositedAlpha, dab.ceiling,
+                tip.coverage, tip.width, tip.height,
+                grain?.coverage, grain?.width ?: 0, grain?.height ?: 0,
+                dab.grainDensity, stream.grainCosine, stream.grainSine,
+                stream.grainTile.width, stream.grainTile.height, stream.definition.grainMovement,
+                stream.grainPhaseX, stream.grainPhaseY,
+            )
+        }
+
+        /** How much of the document pixel (x, y) is selected. */
+        private fun selectedAt(x: Int, y: Int): Float {
+            val mask = selection ?: return 1f
+            val selectionX = ((x + .5f) * mask.logicalWidth / document.logicalWidth).toInt().coerceIn(0, mask.logicalWidth - 1)
+            val selectionY = ((y + .5f) * mask.logicalHeight / document.logicalHeight).toInt().coerceIn(0, mask.logicalHeight - 1)
+            return mask.alphaAt(selectionX, selectionY) / 255f
+        }
+
         private fun rasterizeCoverage(
             dabs: List<ResolvedDab>,
             stream: StreamRuntime,
-            coverageTiles: MutableMap<PixelTileKey, ByteArray>,
+            coverageTiles: MutableMap<PixelTileKey, ShortArray>,
         ): Map<PixelTileKey, PixelRect> {
             if (dabs.isEmpty()) return emptyMap()
             val definition = stream.definition
@@ -684,7 +701,7 @@ class StampPaintOp(
                     }
                 }
             }
-            byTile.keys.forEach { key -> coverageTiles.getOrPut(key) { ByteArray(document.tileSize * document.tileSize) } }
+            byTile.keys.forEach { key -> coverageTiles.getOrPut(key) { ShortArray(document.tileSize * document.tileSize) } }
             TileWorkers.forEach(byTile.entries.toList(), together(work)) { (key, tileDabs) ->
                 val tileLeft = key.column * document.tileSize
                 val tileTop = key.row * document.tileSize
@@ -700,44 +717,19 @@ class StampPaintOp(
                             tileTop + localDirty.bottom,
                         ),
                     )
-                    if (definition.paperGrain == null && definition.nativeCoverage && clip == null) {
-                        val tip = dab.nativeTip
-                        val grain = stream.nativeGrain
-                        if (NativeRasterOps.accumulateStampCoverage(
-                            alpha, document.tileSize, tileLeft, tileTop,
-                            overlap.left, overlap.top, overlap.right, overlap.bottom,
-                            dab.centerX, dab.centerY, dab.radiusX, dab.radiusY,
-                            dab.cosine, dab.sine, dab.depositedAlpha * dab.ceiling,
-                            tip.coverage, tip.width, tip.height,
-                            grain?.coverage, grain?.width ?: 0, grain?.height ?: 0,
-                            dab.grainDensity, stream.grainCosine, stream.grainSine,
-                            stream.grainTile.width, stream.grainTile.height, definition.grainMovement,
-                            stream.grainPhaseX, stream.grainPhaseY,
-                        )) return@dabLoop
-                    }
+                    if (definition.paperGrain == null && definition.nativeCoverage && clip == null &&
+                        definition.transferMode == DabTransferMode.UNIFORM_GLAZE &&
+                        depositNatively(dab, stream, alpha, null, tileLeft, tileTop, overlap)) return@dabLoop
                     val darken = definition.darkenTips || definition.transferMode.usesMaximumTransfer()
                     for (y in overlap.top until overlap.bottom) for (x in overlap.left until overlap.right) {
                         val index = (y - tileTop) * document.tileSize + x - tileLeft
-                        val existing = alpha[index].toInt() and 0xff
-                        if (existing == 255) continue
+                        val existing = StrokeCoverageTiles.value(alpha[index])
+                        if (existing >= dab.ceiling) continue
                         val coverage = transferredCoverage(coverageAt(dab, definition, stream, x, y), definition.transferMode) *
                             (clip?.alphaAt(x, y, dab.centerX, dab.centerY) ?: 1f)
                         if (coverage <= 0f) continue
-                        // The same three ways the colour path lays a dab: Darken keeps the most,
-                        // a per-stroke texture fills toward its ceiling, otherwise build up.
-                        val cap = strokeTextureCap(definition, texture, x, y, dab) * dab.ceiling
-                        alpha[index] = when {
-                            darken -> maxOf(existing, (coverage * cap * 255f + .5f).toInt().coerceIn(0, 255))
-                            cap < FULL_CEILING -> {
-                                val limit = (cap * 255f).toInt().coerceIn(0, 255)
-                                if (existing >= limit) existing
-                                else (existing + (limit - existing) * coverage.coerceIn(0f, 1f)).toInt().coerceIn(existing, limit)
-                            }
-                            else -> {
-                                val incoming = (coverage * dab.ceiling * 255f + .5f).toInt().coerceIn(0, 255)
-                                (incoming + existing * (255 - incoming) / 255).coerceAtMost(255)
-                            }
-                        }.toByte()
+                        alpha[index] = StrokeCoverageTiles.stored(laidOver(existing, coverage,
+                            strokeTextureCap(definition, texture, x, y, dab) * dab.ceiling, darken))
                     }
                 }
             }
@@ -757,9 +749,10 @@ class StampPaintOp(
                 val primary = dualCoverage[0][key]
                 val secondary = dualCoverage[1][key]
                 val textures = streams.map { it.textureOn(key) }
-                fun textured(stream: Int, value: Int, x: Int, y: Int): Int = streams[stream].definition.let { own ->
-                    if (value == 0 || !own.texturesWholeStroke) value
-                    else (strokeTexture(own, textures[stream], x, y, null, value / 255f) * 255f + .5f).toInt()
+                fun textured(stream: Int, coverage: ShortArray?, at: Int, x: Int, y: Int): Float {
+                    val value = if (coverage == null) 0f else StrokeCoverageTiles.value(coverage[at])
+                    val own = streams[stream].definition
+                    return if (value == 0f || !own.texturesWholeStroke) value else strokeTexture(own, textures[stream], x, y, null, value)
                 }
                 if (!textured && selection == null && NativeRasterOps.compositeDualCoverage(
                     pixels, primary, secondary, stride,
@@ -772,23 +765,9 @@ class StampPaintOp(
                         val y = tileTop + localY
                         val index = localY * stride + localX
                         val alphaIndex = localY * document.tileSize + localX
-                        var coverage = combineDualCoverage(
-                            textured(0, (primary?.get(alphaIndex)?.toInt() ?: 0) and 0xff, x, y),
-                            textured(1, (secondary?.get(alphaIndex)?.toInt() ?: 0) and 0xff, x, y),
-                            composite.mode,
-                        ) / 255f
-                        selection?.let { mask ->
-                            val selectionX = ((x + .5f) * mask.logicalWidth / document.logicalWidth)
-                                .toInt().coerceIn(0, mask.logicalWidth - 1)
-                            val selectionY = ((y + .5f) * mask.logicalHeight / document.logicalHeight)
-                                .toInt().coerceIn(0, mask.logicalHeight - 1)
-                            coverage *= mask.alphaAt(selectionX, selectionY) / 255f
-                        }
-                        pixels[index] = when (definition.blend) {
-                            DryBlend.SOURCE_OVER -> sourcePixel(definition.colorArgb, coverage)
-                            DryBlend.DESTINATION_OUT -> coveragePixel(coverage)
-                            DryBlend.SOURCE_ATOP -> sourcePixel(definition.colorArgb, coverage)
-                        }
+                        val coverage = combineDualCoverage(textured(0, primary, alphaIndex, x, y),
+                            textured(1, secondary, alphaIndex, x, y), composite.mode)
+                        pixels[index] = strokePixel(definition.colorArgb, coverage * selectedAt(x, y), definition.blend == DryBlend.DESTINATION_OUT)
                     }
                 }
             }
@@ -929,16 +908,6 @@ class StampPaintOp(
             return sourcePixel((0xff shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0), target / 255f)
         }
 
-        /** Source-over that only fills the stroke toward [cap] of the source's alpha. */
-        private fun cappedSourceOver(destination: Int, sourceColor: Int, alpha: Float, cap: Float): Int {
-            val limit = (((sourceColor ushr 24) and 0xff) * cap).toInt().coerceIn(0, 255)
-            val current = (destination ushr 24) and 0xff
-            if (current >= limit) return destination
-            val target = (current + (limit - current) * alpha.coerceIn(0f, 1f)).toInt().coerceIn(current, limit)
-            if (target == current) return destination
-            return sourcePixel(sourceColor and 0x00ffffff or (255 shl 24), target / 255f)
-        }
-
         private fun requireActiveOrFinished() = check(state == State.ACTIVE || state == State.FINISHED)
     }
 
@@ -1070,14 +1039,15 @@ class StampPaintOp(
         private fun DabTransferMode.usesMaximumTransfer(): Boolean =
             this == DabTransferMode.LIGHT_GLAZE || this == DabTransferMode.HEAVY_GLAZE
 
-        private fun maximumTransfer(destination: Int, colorArgb: Int, coverage: Float): Int {
-            val incoming = sourcePixel(colorArgb, coverage)
-            return if ((incoming ushr 24) > (destination ushr 24)) incoming else destination
+        /** The paint at a pixel after a dab: filled toward [cap], or with [darken] the stronger of the two. */
+        private fun laidOver(before: Float, coverage: Float, cap: Float, darken: Boolean): Float = when {
+            darken -> maxOf(before, coverage * cap)
+            before >= cap -> before
+            else -> before + (cap - before) * coverage
         }
 
-        fun combineDualCoverage(primary: Int, secondary: Int, mode: DualBrushCompositeMode): Int {
-            val base = primary.coerceIn(0, 255) / 255f
-            val blend = secondary.coerceIn(0, 255) / 255f
+        /** The coverage, 0 to 1, of a dual brush's two tips where they have laid [base] and [blend]. */
+        fun combineDualCoverage(base: Float, blend: Float, mode: DualBrushCompositeMode): Float {
             val value = when (mode) {
                 DualBrushCompositeMode.NORMAL -> blend + base * (1f - blend)
                 DualBrushCompositeMode.MULTIPLY -> base * blend
@@ -1099,7 +1069,7 @@ class StampPaintOp(
                 DualBrushCompositeMode.HARD_MIX -> if (base + blend >= 1f) 1f else 0f
                 DualBrushCompositeMode.HEIGHT_LINEAR -> base * (1f - blend)
             }
-            return (value.coerceIn(0f, 1f) * 255f + .5f).toInt()
+            return value.coerceIn(0f, 1f)
         }
 
         private const val DUAL_EPSILON = 1f / 65_535f
@@ -1194,47 +1164,14 @@ class StampPaintOp(
             return ((value ushr 40) and 0xffffff).toFloat() / 0xffffff
         }
 
-        private fun interpolate(start: StrokeSample, end: StrokeSample, t: Float): StrokeSample = StrokeSample(
-            inputSequence = end.inputSequence,
-            point = app.inkloom.engine.v5.coordinates.DocumentPoint(
-                start.point.x + (end.point.x - start.point.x) * t,
-                start.point.y + (end.point.y - start.point.y) * t,
-            ),
-            eventTimeNanos = start.eventTimeNanos + ((end.eventTimeNanos - start.eventTimeNanos) * t).toLong(),
-            pressure = start.pressure + (end.pressure - start.pressure) * t,
-            tiltRadians = start.tiltRadians + (end.tiltRadians - start.tiltRadians) * t,
-            orientationRadians = start.orientationRadians + (end.orientationRadians - start.orientationRadians) * t,
-            sizeScale = start.sizeScale + (end.sizeScale - start.sizeScale) * t,
-            opacityScale = start.opacityScale + (end.opacityScale - start.opacityScale) * t,
-            thicknessScale = start.thicknessScale + (end.thicknessScale - start.thicknessScale) * t,
-            channels = start.channels.lerp(end.channels, t),
-        )
-
         private fun sameSample(left: StrokeSample, right: StrokeSample): Boolean =
             left.point == right.point && left.pressure == right.pressure &&
                 left.tiltRadians == right.tiltRadians && left.orientationRadians == right.orientationRadians &&
                 left.sizeScale == right.sizeScale && left.opacityScale == right.opacityScale &&
                 left.thicknessScale == right.thicknessScale && left.channels == right.channels
 
-        private fun sourceOver(destination: Int, sourceColor: Int, alpha: Float): Int {
-            val sourceAlpha = (((sourceColor ushr 24) and 0xff) * alpha).toInt().coerceIn(0, 255)
-            if (sourceAlpha == 0) return destination
-            val inverse = 255 - sourceAlpha
-            val destinationAlpha = (destination ushr 24) and 0xff
-            val sourceRed = ((sourceColor ushr 16) and 0xff) * sourceAlpha / 255
-            val sourceGreen = ((sourceColor ushr 8) and 0xff) * sourceAlpha / 255
-            val sourceBlue = (sourceColor and 0xff) * sourceAlpha / 255
-            return ((sourceAlpha + destinationAlpha * inverse / 255).coerceAtMost(255) shl 24) or
-                ((sourceRed + ((destination ushr 16) and 0xff) * inverse / 255).coerceAtMost(255) shl 16) or
-                ((sourceGreen + ((destination ushr 8) and 0xff) * inverse / 255).coerceAtMost(255) shl 8) or
-                (sourceBlue + (destination and 0xff) * inverse / 255).coerceAtMost(255)
-        }
-
-        private fun eraseCoverageOver(destination: Int, alpha: Float): Int {
-            val incoming = (255f * alpha).toInt().coerceIn(0, 255)
-            val existing = (destination ushr 24) and 0xff
-            return coveragePixel((incoming + existing * (255 - incoming) / 255) / 255f)
-        }
+        /** A pixel of a one-colour stroke that has laid [alpha] there. */
+        private fun strokePixel(color: Int, alpha: Float, erases: Boolean): Int = if (erases) coveragePixel(alpha) else sourcePixel(color, alpha)
 
         private fun coveragePixel(alpha: Float): Int {
             val value = (alpha.coerceIn(0f, 1f) * 255f + .5f).toInt()
@@ -1243,16 +1180,11 @@ class StampPaintOp(
 
         private fun sourcePixel(color: Int, alpha: Float): Int {
             val value = (((color ushr 24) and 0xff) * alpha.coerceIn(0f, 1f) + .5f).toInt().coerceIn(0, 255)
-            return (value shl 24) or
-                ((((color ushr 16) and 0xff) * value / 255) shl 16) or
-                ((((color ushr 8) and 0xff) * value / 255) shl 8) or
-                ((color and 0xff) * value / 255)
+            fun channel(shift: Int) = (((color ushr shift) and 0xff) * value + 127) / 255
+            return (value shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
         }
     }
 }
 
 /** Dabs covering fewer pixels than this are quicker on one thread. */
 private const val MINIMUM_SHARED_PIXELS = 48_000L
-
-/** At or above this, a stroke has no opacity ceiling below full. */
-private const val FULL_CEILING = .999f

@@ -168,71 +168,55 @@ object NativeRasterOps {
         reservoirAlpha, reservoirRed, reservoirGreen, reservoirBlue, opacityLimit,
     ) else -1
 
-    /** Exact bounded dual-stream alpha accumulation; false leaves the destination untouched. */
-    fun accumulateStampCoverage(
-        destination: ByteArray, stride: Int, tileLeft: Int, tileTop: Int,
+    /**
+     * One dab onto the stroke's 16-bit [paint] (StrokeCoverageTiles), filling it toward [ceiling]. With
+     * [pixels] each is drawn at once in [color], for strokes whose dabs differ in colour. False leaves both untouched.
+     */
+    fun depositStrokePaint(
+        paint: ShortArray, pixels: IntArray?, color: Int, stride: Int, tileLeft: Int, tileTop: Int,
         left: Int, top: Int, right: Int, bottom: Int,
         centerX: Float, centerY: Float, radiusX: Float, radiusY: Float,
-        cosine: Float, sine: Float, depositedAlpha: Float,
+        cosine: Float, sine: Float, depositedAlpha: Float, ceiling: Float,
         tip: ByteArray, tipWidth: Int, tipHeight: Int,
         grain: ByteArray?, grainWidth: Int, grainHeight: Int,
         grainDensity: Float, grainCosine: Float, grainSine: Float,
         grainWavelength: Float, grainWavelengthY: Float, grainMovement: Float, grainPhaseX: Float, grainPhaseY: Float,
-    ): Boolean = nativeLibraryLoaded && nativeAccumulateStampCoverage(
-        destination, stride, tileLeft, tileTop, left, top, right, bottom,
-        centerX, centerY, radiusX, radiusY, cosine, sine, depositedAlpha,
+    ): Boolean = nativeLibraryLoaded && nativeDepositStrokePaint(
+        paint, pixels, color, stride, tileLeft, tileTop, left, top, right, bottom,
+        centerX, centerY, radiusX, radiusY, cosine, sine, depositedAlpha, ceiling,
         tip, tipWidth, tipHeight, grain, grainWidth, grainHeight,
         grainDensity, grainCosine, grainSine, grainWavelength, grainWavelengthY, grainMovement, grainPhaseX, grainPhaseY,
     )
 
-    private external fun nativeAccumulateStampCoverage(
-        destination: ByteArray, stride: Int, tileLeft: Int, tileTop: Int,
+    private external fun nativeDepositStrokePaint(
+        paint: ShortArray, pixels: IntArray?, color: Int, stride: Int, tileLeft: Int, tileTop: Int,
         left: Int, top: Int, right: Int, bottom: Int,
         centerX: Float, centerY: Float, radiusX: Float, radiusY: Float,
-        cosine: Float, sine: Float, depositedAlpha: Float,
+        cosine: Float, sine: Float, depositedAlpha: Float, ceiling: Float,
         tip: ByteArray, tipWidth: Int, tipHeight: Int,
         grain: ByteArray?, grainWidth: Int, grainHeight: Int,
         grainDensity: Float, grainCosine: Float, grainSine: Float,
         grainWavelength: Float, grainWavelengthY: Float, grainMovement: Float, grainPhaseX: Float, grainPhaseY: Float,
     ): Boolean
 
-    /** Exact bounded uniform-glaze source-over deposition; false leaves the destination untouched. */
-    fun depositUniformStamp(
-        destination: IntArray, stride: Int, tileLeft: Int, tileTop: Int,
-        left: Int, top: Int, right: Int, bottom: Int,
-        centerX: Float, centerY: Float, radiusX: Float, radiusY: Float,
-        cosine: Float, sine: Float, depositedAlpha: Float,
-        tip: ByteArray, tipWidth: Int, tipHeight: Int,
-        grain: ByteArray?, grainWidth: Int, grainHeight: Int,
-        grainDensity: Float, grainCosine: Float, grainSine: Float,
-        grainWavelength: Float, grainWavelengthY: Float, grainMovement: Float, grainPhaseX: Float, grainPhaseY: Float, color: Int,
-    ): Boolean = nativeLibraryLoaded && nativeDepositUniformStamp(
-        destination, stride, tileLeft, tileTop, left, top, right, bottom,
-        centerX, centerY, radiusX, radiusY, cosine, sine, depositedAlpha,
-        tip, tipWidth, tipHeight, grain, grainWidth, grainHeight,
-        grainDensity, grainCosine, grainSine, grainWavelength, grainWavelengthY, grainMovement, grainPhaseX, grainPhaseY, color,
-    )
+    /** Draws the tile's pixels in a rectangle from a one-colour stroke's 16-bit [paint]; false leaves them untouched. */
+    fun drawStrokePaint(
+        paint: ShortArray, pixels: IntArray, stride: Int, left: Int, top: Int, right: Int, bottom: Int, color: Int, erase: Boolean,
+    ): Boolean = nativeLibraryLoaded && nativeDrawStrokePaint(paint, pixels, stride, left, top, right, bottom, color, erase)
 
-    private external fun nativeDepositUniformStamp(
-        destination: IntArray, stride: Int, tileLeft: Int, tileTop: Int,
-        left: Int, top: Int, right: Int, bottom: Int,
-        centerX: Float, centerY: Float, radiusX: Float, radiusY: Float,
-        cosine: Float, sine: Float, depositedAlpha: Float,
-        tip: ByteArray, tipWidth: Int, tipHeight: Int,
-        grain: ByteArray?, grainWidth: Int, grainHeight: Int,
-        grainDensity: Float, grainCosine: Float, grainSine: Float,
-        grainWavelength: Float, grainWavelengthY: Float, grainMovement: Float, grainPhaseX: Float, grainPhaseY: Float, color: Int,
+    private external fun nativeDrawStrokePaint(
+        paint: ShortArray, pixels: IntArray, stride: Int, left: Int, top: Int, right: Int, bottom: Int, color: Int, erase: Boolean,
     ): Boolean
 
     fun compositeDualCoverage(
-        destination: IntArray, primary: ByteArray?, secondary: ByteArray?, stride: Int,
+        destination: IntArray, primary: ShortArray?, secondary: ShortArray?, stride: Int,
         left: Int, top: Int, right: Int, bottom: Int, mode: Int, color: Int, erase: Boolean,
     ): Boolean = nativeLibraryLoaded && nativeCompositeDualCoverage(
         destination, primary, secondary, stride, left, top, right, bottom, mode, color, erase,
     )
 
     private external fun nativeCompositeDualCoverage(
-        destination: IntArray, primary: ByteArray?, secondary: ByteArray?, stride: Int,
+        destination: IntArray, primary: ShortArray?, secondary: ShortArray?, stride: Int,
         left: Int, top: Int, right: Int, bottom: Int, mode: Int, color: Int, erase: Boolean,
     ): Boolean
 
