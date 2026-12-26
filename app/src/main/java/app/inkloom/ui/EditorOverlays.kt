@@ -13,6 +13,8 @@ import androidx.compose.runtime.setValue
 internal class EditorOverlays {
     var colorManagementOpen by mutableStateOf(false)
     var canvasSizeOpen by mutableStateOf(false)
+    /** The canvas size is being changed on the canvas; the view to go back to when it is left as it was. */
+    var canvasFrameFrom by mutableStateOf<app.inkloom.document.ViewportState?>(null)
     var pageSetupOpen by mutableStateOf(false)
     var canvasOrientationOpen by mutableStateOf(false)
     var clearHistoryOpen by mutableStateOf(false)

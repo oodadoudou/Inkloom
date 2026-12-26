@@ -271,7 +271,10 @@ class DocumentAssetService(private val context: Context) {
     fun loadRasterTileSurface(
         reference: RasterTileSurfaceRef,
         skip: (app.inkloom.engine.v5.surface.PixelTileKey) -> Boolean = { false },
-    ): PixelTileSurface {
+    ): PixelTileSurface = pixelTileStore.load(manifestOf(reference), skip)
+
+    /** [reference]'s file, checked to be the surface the document means. */
+    private fun manifestOf(reference: RasterTileSurfaceRef): File {
         val manifest = File(reference.manifestAssetPath)
         val metadata = pixelTileStore.inspect(manifest)
         require(metadata.surfaceId == reference.surfaceId &&
@@ -281,7 +284,7 @@ class DocumentAssetService(private val context: Context) {
             metadata.revision == reference.revision &&
             metadata.pixelFormat.manifestId == reference.pixelFormat
         ) { "Raster tile manifest does not match its document reference" }
-        return pixelTileStore.load(manifest, skip)
+        return manifest
     }
 
     internal fun referencedRasterTileFiles(reference: RasterTileSurfaceRef): List<File> {
@@ -497,7 +500,7 @@ class DocumentAssetService(private val context: Context) {
 
     /** [renderPageBitmap] of what a preview shows ([previewArea]): an infinite page's drawing, any other page whole. */
     fun renderPreviewBitmap(page: InkPage, width: Int, margin: Int = 0): Bitmap =
-        renderPageBitmap(InfiniteCanvas.forOutput(page, previewArea(page, margin)), width)
+        renderPagePreview(InfiniteCanvas.forOutput(page, previewArea(page, margin)), width)
 
     /** Every page of [document] as flat images in one zip at [uri], named by page number. */
     fun exportPages(document: InkDocument, uri: Uri, options: PageRasterExportOptions) {
@@ -805,7 +808,9 @@ class DocumentAssetService(private val context: Context) {
     }
 
     /** Same group, mask, clipping and adjustment semantics, with bounded object rasterization. */
-    fun renderPageCompositeSurface(source: InkPage, width: Int, height: Int): app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot {
+    fun renderPageCompositeSurface(source: InkPage, width: Int, height: Int,
+                                   /** For a small picture on screen; see [renderPagePreview]. */
+                                   preview: Boolean = false): app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot {
         require(width in 1..8192 && height in 1..8192)
         val page = PageCropTransform.project(source)
         val cache = PixelGroupProjectionCache(width, height, format = page.pixelFormat())
@@ -815,7 +820,7 @@ class DocumentAssetService(private val context: Context) {
         val inputs = page.layers.filter { it.isPaintSurfaceLayer() && LayerHierarchy.effectiveVisible(page.layers, it) && !LayerHierarchy.effectiveDraft(page.layers, it) }.associate { layer ->
             val reference = layer.rasterTileSurface
             val raw = if (reference != null) {
-                val original = renderRasterLayerSurface(source, layer.id, width).snapshot()
+                val original = renderRasterLayerSurface(source, layer.id, width, preview).snapshot()
                 if (original.logicalHeight == height && original.tileSize == PixelTileSurface.DEFAULT_TILE_SIZE) original
                 else app.inkloom.engine.v5.tools.PixelSurfaceResampling.resample(original, width, height,
                     1f, height.toFloat() / original.logicalHeight, targetTileSize = PixelTileSurface.DEFAULT_TILE_SIZE).snapshot()
@@ -881,11 +886,13 @@ class DocumentAssetService(private val context: Context) {
         return surface.snapshot()
     }
 
-    fun renderPageBitmap(page: InkPage, width: Int): Bitmap {
-        require(width in 1..8192) { "Render width must be between 1 and 8192 pixels" }
-        val height = (width * PageCropTransform.visibleHeight(page) / PageCropTransform.visibleWidth(page).coerceAtLeast(1f)).toInt().coerceAtLeast(1)
-        return renderPageBitmap(page, width, height)
-    }
+    fun renderPageBitmap(page: InkPage, width: Int): Bitmap = renderPageBitmap(page, width, preview = false)
+
+    /**
+     * [renderPageBitmap] for a small picture on screen that follows the drawing: layers are taken
+     * from smaller copies of their tiles, so after a stroke only what it touched is read again.
+     */
+    fun renderPagePreview(page: InkPage, width: Int): Bitmap = renderPageBitmap(page, width, preview = true)
 
     /** [renderPageBitmap] with layers moved by keyframe maps in render pixels, by layer ID (playback and export only). */
     fun renderPageBitmap(page: InkPage, width: Int, transforms: Map<String, Affine2D>, includeBackground: Boolean = true,
@@ -898,9 +905,11 @@ class DocumentAssetService(private val context: Context) {
         }
     }
 
-    private fun renderPageBitmap(page: InkPage, width: Int, height: Int): Bitmap {
+    private fun renderPageBitmap(page: InkPage, width: Int, preview: Boolean): Bitmap {
+        require(width in 1..8192) { "Render width must be between 1 and 8192 pixels" }
+        val height = (width * PageCropTransform.visibleHeight(page) / PageCropTransform.visibleWidth(page).coerceAtLeast(1f)).toInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        drawPage(Canvas(bitmap), page, width, height)
+        drawPage(Canvas(bitmap), page, width, height, preview = preview)
         return bitmap
     }
 
@@ -926,43 +935,55 @@ class DocumentAssetService(private val context: Context) {
         } finally { bitmap.recycle() }
     }
 
-    /** Small isolated preview: hidden layers remain identifiable without changing document state. */
-    fun renderLayerThumbnail(page: InkPage, layerId: String, size: Int = 96): Bitmap {
-        require(size in 16..256)
+    /**
+     * Small isolated preview: hidden layers remain identifiable without changing document state. With
+     * [toContent] only the part with something on it, as large as fits [size].
+     */
+    fun renderLayerThumbnail(page: InkPage, layerId: String, size: Int = 96, toContent: Boolean = false): Bitmap {
         val layer = requireNotNull(page.layers.firstOrNull { it.id == layerId })
-        val visibleWidth = PageCropTransform.visibleWidth(page).coerceAtLeast(1f)
-        val visibleHeight = PageCropTransform.visibleHeight(page).coerceAtLeast(1f)
-        val scale = size / maxOf(visibleWidth, visibleHeight)
-        val width = (visibleWidth * scale).toInt().coerceAtLeast(1)
-        val height = (visibleHeight * scale).toInt().coerceAtLeast(1)
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val isolated = page.copy(layers = listOf(layer.copy(visible = true, parentId = null,
             opacity = 1f, blendMode = LayerBlendMode.NORMAL, clippedToBelow = false, textureOverlay = null)))
-        if (layer.isPaintSurfaceLayer() && layer.hasPropertyEffects()) {
-            // Layer property effects exist only in the pixel compositor.
-            PixelTileCanvasRenderer().use { renderer ->
-                renderer.draw(Canvas(bitmap), renderPageCompositeSurface(isolated.copy(layers = isolated.layers.map { it.copy(draft = false) }), width, height),
-                    RectF(0f, 0f, width.toFloat(), height.toFloat()))
-            }
-            return bitmap
+        // Layer property effects exist only in the pixel compositor.
+        val composited = layer.isPaintSurfaceLayer() && layer.hasPropertyEffects()
+        return thumbnail(isolated, size, toContent) { shown, bitmap ->
+            if (composited) PixelTileCanvasRenderer().use { renderer ->
+                renderer.draw(Canvas(bitmap), renderPageCompositeSurface(shown.copy(layers = shown.layers.map { it.copy(draft = false) }), bitmap.width, bitmap.height, preview = true),
+                    RectF(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat()))
+            } else drawPage(Canvas(bitmap), shown, bitmap.width, bitmap.height, includeBackground = false,
+                includedLayerIds = setOf(layerId), includeDraftLayers = true, preview = true)
         }
-        drawPage(Canvas(bitmap), isolated, width, height, includeBackground = false,
-            includedLayerIds = setOf(layerId), includeDraftLayers = true)
-        return bitmap
     }
 
     /** A timeline cel's picture: [renderLayerThumbnail] for a layer; a folder cel with all its layers, shown as they are. */
-    fun renderCelThumbnail(page: InkPage, celId: String, size: Int = 96): Bitmap {
+    fun renderCelThumbnail(page: InkPage, celId: String, size: Int = 96, toContent: Boolean = false): Bitmap {
         val cel = requireNotNull(page.layers.firstOrNull { it.id == celId })
-        if (cel.role != LayerRole.FOLDER) return renderLayerThumbnail(page, celId, size)
+        if (cel.role != LayerRole.FOLDER) return renderLayerThumbnail(page, celId, size, toContent)
         val inside = CelThumbnails.layersOf(page.layers, celId)
-        val visibleWidth = PageCropTransform.visibleWidth(page).coerceAtLeast(1f)
-        val visibleHeight = PageCropTransform.visibleHeight(page).coerceAtLeast(1f)
-        val scale = size.coerceIn(16, 256) / maxOf(visibleWidth, visibleHeight)
-        val bitmap = Bitmap.createBitmap((visibleWidth * scale).toInt().coerceAtLeast(1), (visibleHeight * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        drawPage(Canvas(bitmap), page.copy(layers = inside), bitmap.width, bitmap.height, includeBackground = false,
-            includedLayerIds = inside.mapTo(hashSetOf()) { it.id }, includeDraftLayers = true)
-        return bitmap
+        return thumbnail(page.copy(layers = inside), size, toContent) { shown, bitmap ->
+            drawPage(Canvas(bitmap), shown, bitmap.width, bitmap.height, includeBackground = false,
+                includedLayerIds = inside.mapTo(hashSetOf()) { it.id }, includeDraftLayers = true, preview = true)
+        }
+    }
+
+    /** [page] drawn by [draw] with its longer side [size], or with [toContent] the part of it that is not empty. */
+    private fun thumbnail(page: InkPage, size: Int, toContent: Boolean, draw: (InkPage, Bitmap) -> Unit): Bitmap {
+        require(size in 16..1024)
+        fun drawn(shown: InkPage, side: Int): Bitmap {
+            val width = PageCropTransform.visibleWidth(shown).coerceAtLeast(1f); val height = PageCropTransform.visibleHeight(shown).coerceAtLeast(1f)
+            val scale = side / maxOf(width, height)
+            // A whole number must not fall just short of itself.
+            fun length(side: Float) = (side * scale + .01f).toInt().coerceAtLeast(1)
+            return Bitmap.createBitmap(length(width), length(height), Bitmap.Config.ARGB_8888).also { draw(shown, it) }
+        }
+        if (!toContent) return drawn(page, size)
+        // A small picture of everything shows where the content is, whatever it is made of; a second one, of that part, where it ends.
+        var shown = page
+        repeat(2) {
+            val look = drawn(shown, CONTENT_SEARCH_SIZE)
+            val crop = try { ContentCrop.around(look, shown.crop) } finally { look.recycle() }
+            shown = page.copy(crop = crop ?: return drawn(page, size))
+        }
+        return drawn(shown, size)
     }
 
     fun renderElementLayerBitmap(page: InkPage, layerId: String, width: Int, contentIds: Set<String>? = null): Bitmap {
@@ -1020,8 +1041,12 @@ class DocumentAssetService(private val context: Context) {
         synchronized(preloadedLayers) { preloadedLayers.putAll(loaded) }
     }
 
-    fun renderRasterLayerSurface(page: InkPage, layerId: String, width: Int): PixelTileSurface {
+    fun renderRasterLayerSurface(page: InkPage, layerId: String, width: Int,
+                                 /** For a small picture on screen; see [renderPagePreview]. */
+                                 preview: Boolean = false): PixelTileSurface {
         val layer = page.layers.firstOrNull { it.id == layerId }
+        if (preview && layer != null) reducedLayerSurface(layer, page.crop, width,
+            (width * PageCropTransform.visibleHeight(page) / PageCropTransform.visibleWidth(page)).toInt().coerceAtLeast(1), page.pixelFormat())?.let { return it }
         if (layer?.rasterTileSurface != null) {
             synchronized(preloadedLayers) { preloadedLayers.remove(PreloadedLayerKey.of(page, layer, width)) }?.let { return it }
         }
@@ -1048,6 +1073,31 @@ class DocumentAssetService(private val context: Context) {
         } finally {
             projection.recycle()
         }
+    }
+
+    /**
+     * What [crop] shows of [layer] at [width] × [height], made from smaller copies of its tiles; null
+     * where those would not do: a layer stored turned, or a picture more than half its size.
+     */
+    private fun reducedLayerSurface(layer: InkLayer, crop: PageCrop, width: Int, height: Int,
+                                    format: app.inkloom.engine.v5.surface.PixelTileFormat? = null): PixelTileSurface? {
+        val reference = layer.rasterTileSurface?.takeIf { layer.rasterRotationQuarterTurns.mod(4) == 0 } ?: return null
+        val shown = PageCropTransform.normalized(crop)
+        val scaleX = width / (reference.logicalWidth * (shown.right - shown.left))
+        val scaleY = height / (reference.logicalHeight * (shown.bottom - shown.top))
+        val factor = app.inkloom.engine.v5.storage.ReducedTileCache.factorFor(scaleX, scaleY, reference.tileSize)
+        if (factor < 2) return null
+        // The pixels at the edge of the picture reach a little past it.
+        val reach = 2 * kotlin.math.ceil(1f / minOf(scaleX, scaleY)).toInt() + factor
+        val left = shown.left * reference.logicalWidth
+        val top = shown.top * reference.logicalHeight
+        val small = pixelTileStore.loadReduced(manifestOf(reference), factor, PixelRect(left.toInt() - reach, top.toInt() - reach,
+            (shown.right * reference.logicalWidth).toInt() + reach, (shown.bottom * reference.logicalHeight).toInt() + reach))
+        val pixels = if (format == null || small.pixelFormat == format) small else
+            app.inkloom.engine.v5.tools.PixelSurfaceResampling.convert(small.snapshot(), format)
+        if (scaleX * factor == 1f && scaleY * factor == 1f && left == 0f && top == 0f && pixels.logicalWidth == width && pixels.logicalHeight == height) return pixels
+        return app.inkloom.engine.v5.tools.PixelSurfaceResampling.resample(pixels.snapshot(), width, height,
+            scaleX * factor, scaleY * factor, -left * scaleX, -top * scaleY)
     }
 
     private fun renderRasterTileReference(
@@ -1519,6 +1569,8 @@ class DocumentAssetService(private val context: Context) {
         includeDraftLayers: Boolean = false,
         transforms: Map<String, Affine2D> = emptyMap(),
         maskTransforms: Map<String, Affine2D> = emptyMap(),
+        /** For a small picture on screen; see [renderPagePreview]. */
+        preview: Boolean = false,
     ) {
         val page = PageCropTransform.project(sourcePage)
         val backgroundVisible = page.layers.firstOrNull { it.role == LayerRole.BACKGROUND }?.visible != false
@@ -1553,6 +1605,7 @@ class DocumentAssetService(private val context: Context) {
                 applyLayerEffects = applyLayerEffects,
                 transforms = transforms,
                 maskTransforms = maskTransforms,
+                preview = preview,
             )) return
         lateinit var drawNode: (LayerCompositingNode, LayerCompositingNode?) -> Unit
         fun drawLeaf(layer: InkLayer, lowerNode: LayerCompositingNode?) {
@@ -1695,7 +1748,8 @@ class DocumentAssetService(private val context: Context) {
             fun drawRasterSurface(targetLayer: InkLayer) {
                 if (!includeRaster || !targetLayer.isPaintSurfaceLayer()) return
                 targetLayer.rasterTileSurface?.let { reference ->
-                    val bitmap = renderRasterTileReference(
+                    val small = if (preview) reducedLayerSurface(targetLayer, sourcePage.crop, width, height) else null
+                    val bitmap = if (small != null) PixelTileBitmapAdapter.render(small.snapshot()) else renderRasterTileReference(
                         reference,
                         targetLayer.rasterRotationQuarterTurns,
                         sourcePage.crop,
@@ -1841,6 +1895,7 @@ class DocumentAssetService(private val context: Context) {
         applyLayerEffects: Boolean,
         transforms: Map<String, Affine2D> = emptyMap(),
         maskTransforms: Map<String, Affine2D> = emptyMap(),
+        preview: Boolean = false,
     ): Boolean {
         if (!includeRaster || !applyLayerEffects) return false
         if (includedLayerIds != null || includedContentIds != null) return false
@@ -1859,7 +1914,7 @@ class DocumentAssetService(private val context: Context) {
         if (rasterLayers.any { it.mask?.enabled == true && it.mask.surface == null }) return false
 
         val surfaces = rasterLayers.map { layer ->
-            layer to renderRasterLayerSurface(sourcePage, layer.id, width)
+            layer to renderRasterLayerSurface(sourcePage, layer.id, width, preview)
         }
         val first = surfaces.firstOrNull()?.second ?: PixelTileSurface(width, height)
         if (surfaces.any { (_, surface) ->
@@ -1965,6 +2020,8 @@ class DocumentAssetService(private val context: Context) {
     }
 
     private companion object {
+        /** The longer side of the picture a layer's content is looked for in. */
+        private const val CONTENT_SEARCH_SIZE = 192
         /** Layers read ahead for the page about to open; see [preloadRasterLayers]. */
         val preloadedLayers = HashMap<PreloadedLayerKey, PixelTileSurface>()
 

@@ -104,7 +104,7 @@ internal fun transformSettings(input: ToolSettingsInput, transform: TransformSet
         },
         radioSetting("transform.overlap", language.text("Overlap", "重叠区域"), listOf(language.text("Cover", "覆盖"), language.text("Blend", "混合")),
             overlaps.indexOf(kept.overlap), pinnable = false) { keep(kept.copy(overlap = overlaps[it])) },
-    ))
+    ) + moveSnapSettings(input))
     // Pixel art always moves whole pixels.
     if (input.pixelSizes) return result
     val methods = SelectionInterpolation.entries

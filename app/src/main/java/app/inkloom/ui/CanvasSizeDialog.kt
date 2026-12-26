@@ -30,11 +30,11 @@ internal class CanvasMarks(val present: Boolean, val onPageSetup: () -> Unit, va
 /**
  * Canvas properties: size and resolution (cropped, extended or resampled), paper, basic
  * expression colour and default frequency, print marks, template and timelapse. [onApply] gets the
- * size change, null when the size, resolution and paper stay.
+ * size change, null when the size, resolution and paper stay. [onDrag] closes it to drag the size on the canvas.
  */
 @Composable
 internal fun CanvasSizeDialog(page: InkPage, language: UiLanguage, busy: Boolean,
-    onDismiss: () -> Unit, work: CanvasWork, templates: List<Material>, marks: CanvasMarks?,
+    onDismiss: () -> Unit, onDrag: () -> Unit, work: CanvasWork, templates: List<Material>, marks: CanvasMarks?,
     onApply: (CanvasSizeRequest?, CanvasWork) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     var workState by remember { mutableStateOf(work) }
@@ -78,6 +78,7 @@ internal fun CanvasSizeDialog(page: InkPage, language: UiLanguage, busy: Boolean
                     })
                 }
             }
+            StudioButton(tr("Drag on the canvas…", "在画布上拖动…"), onDrag, Modifier.padding(vertical = 4.dp))
             StudioOutlinedTextField(dpi, { dpi = it.take(8) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("DPI") },
                 suffix = { Text("dpi") }, inlineLabelWidth = 96.dp)
             StudioSegmented(listOf(tr("Crop / extend canvas", "裁剪／扩展画布"), tr("Resample image", "重采样图像")),

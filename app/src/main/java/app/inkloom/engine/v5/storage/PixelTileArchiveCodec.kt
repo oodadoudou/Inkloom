@@ -81,6 +81,8 @@ internal object PixelTileArchiveCodec {
         val reusedTileCount: Int,
         /** The published tiles written out, with the blob that now holds each. */
         val written: List<WrittenTile> = emptyList(),
+        /** What [manifest] says, so it need not be read back to be used. */
+        val parsed: Parsed,
     )
 
     data class WrittenTile(val hash: String, val codec: String, val rawCrc32: String, val tile: TilePixels)
@@ -178,23 +180,23 @@ internal object PixelTileArchiveCodec {
                     rawCrc32 = rawCrc,
                 )
             }
-        val payload = json.encodeToString(
-            Manifest(
-                surfaceId = snapshot.surfaceId,
-                logicalWidth = snapshot.logicalWidth,
-                logicalHeight = snapshot.logicalHeight,
-                tileSize = snapshot.tileSize,
-                pixelFormat = snapshot.pixelFormat.manifestId,
-                revision = snapshot.revision,
-                tiles = tileEntries,
-            ),
+        val manifest = Manifest(
+            surfaceId = snapshot.surfaceId,
+            logicalWidth = snapshot.logicalWidth,
+            logicalHeight = snapshot.logicalHeight,
+            tileSize = snapshot.tileSize,
+            pixelFormat = snapshot.pixelFormat.manifestId,
+            revision = snapshot.revision,
+            tiles = tileEntries,
         )
+        val payload = json.encodeToString(manifest)
         return Encoded(
             manifest = json.encodeToString(Envelope(FORMAT, SCHEMA_VERSION, crc32(payload.encodeToByteArray()), payload)),
             blobs = blobs,
             encodedTileCount = encodedTileCount,
             reusedTileCount = reusedTileCount,
             written = written,
+            parsed = Parsed(manifest),
         )
     }
 

@@ -2027,6 +2027,11 @@ private fun EditorScreen(
         else PageFitBox.size(viewportWidthPx, viewportHeightPx, pageDisplayAspect(page))
     /** The page at the zoom that fits it into the canvas area visible now. */
     fun fittedViewport(page: InkPage) = ViewportState(PageFitBox.fitZoom(pageFitSize(page), viewportWidthPx, viewportHeightPx, pageDisplayAspect(page)), 0f, 0f, 0f)
+    /** The page in the window, for the zoom readings and the navigator; its box, not the canvas view, which has the page's new size only after layout. */
+    fun navigatorTarget(): NavigatorTarget? = canvasView?.takeIf { it.width > 0 && it.height > 0 && viewportWidthPx > 0f && viewportHeightPx > 0f }?.let {
+        val box = pageFitSize(selectedPage)
+        NavigatorTarget(selectedPage, ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically), box.width, box.height, viewportWidthPx, viewportHeightPx)
+    }
     fun currentViewportGeometry(): ViewportGeometry? {
         // An infinite canvas pans without bounds.
         if (selectedPage.infinite) return null
@@ -2129,6 +2134,18 @@ private fun EditorScreen(
         // On an infinite canvas the drawn work, not the page around it, fills the window.
         applyViewport(fittedContentViewport(selectedPage, if (selectedPage.infinite) infiniteContent(selectedPage) else null))
         exitCanvasNavigation()
+    }
+    /** Change the canvas size by dragging a frame on it, the page a little smaller so that there is room round it. */
+    fun openCanvasFrame() {
+        if (overlays.canvasFrameFrom != null || modes.canvasSizeBusy) return
+        if (selectedPage.infinite) {
+            Toast.makeText(context, settings.language.text("An infinite canvas grows by itself; turn Infinite canvas off to give it a size",
+                "无限画布会自己变大；要定大小，请先关掉「无限画布」"), Toast.LENGTH_LONG).show()
+            return
+        }
+        canvasView?.finishSelectionTransform(apply = true)
+        overlays.canvasFrameFrom = ViewportState(zoom, panX, panY, viewRotation)
+        applyViewport(fittedViewport(selectedPage).let { it.copy(scale = it.scale * .75f) })
     }
     // Infinite canvas: the page grows by whole tiles around the work and the window (InfiniteCanvas).
     var growingPage by remember(document.id) { mutableStateOf(false) }
@@ -3032,6 +3049,7 @@ private fun EditorScreen(
                         HorizontalDivider()
                         StudioMenuItem(text = { Text(tr("Color management", "色彩管理")) }, onClick = { overlays.workspaceMenu=false;overlays.colorManagementOpen=true })
                         StudioMenuItem(text = { Text(tr("Canvas properties…", "画布属性…")) }, onClick = { overlays.workspaceMenu = false; overlays.canvasSizeOpen = true })
+                        StudioMenuItem(text = { Text(tr("Resize canvas by dragging", "拖动改画布大小")) }, onClick = { overlays.workspaceMenu = false; openCanvasFrame() })
                         StudioMenuItem(text = { Text(tr("Rotate or flip canvas…", "旋转／翻转画布…")) }, onClick = { overlays.workspaceMenu = false; overlays.canvasOrientationOpen = true })
                         StudioMenuItem(text = { Text(tr("Fit canvas to selection", "画布适配选区")) }, onClick = {
                             overlays.workspaceMenu = false; fitCanvasToSelection(canvasView, context, settings.language, appearanceScope, { currentAppearancePage }, maskAssets,
@@ -3441,7 +3459,7 @@ private fun EditorScreen(
             val sizedPage = remember(overlays.canvasSizeOpen, storedPage.id) {
                 if (overlays.canvasSizeOpen && storedPage.infinite) InfiniteCanvas.forOutput(storedPage, infiniteContent(storedPage)) else storedPage }
             if (overlays.canvasSizeOpen) CanvasSizeDialog(sizedPage, settings.language, modes.canvasSizeBusy,
-                onDismiss = { overlays.canvasSizeOpen = false },
+                onDismiss = { overlays.canvasSizeOpen = false }, onDrag = { overlays.canvasSizeOpen = false; openCanvasFrame() },
                 work = CanvasWork(document.expression, document.toneFrequency, document.timelapse),
                 templates = canvasTemplates,
                 marks = CanvasMarks(document.comic != null, onPageSetup = { overlays.canvasSizeOpen = false; overlays.pageSetupOpen = true },
@@ -3786,10 +3804,7 @@ private fun EditorScreen(
         // work, then the canvas is rebuilt for the next document, which releases the old one's display
         // caches and undo history; its tab then says the history was cleared.
         val tabRecord = remember(document.id) { CanvasTabRecord() }
-        val liveZoomPercent = canvasView?.takeIf { canvasViewDocument == document.id && it.width > 0 && viewportWidthPx > 0f && viewportHeightPx > 0f }?.let {
-            NavigatorTarget(selectedPage, ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically),
-                it.width.toFloat(), it.height.toFloat(), viewportWidthPx, viewportHeightPx).pixelPercent
-        }
+        val liveZoomPercent = if (canvasViewDocument == document.id) navigatorTarget()?.pixelPercent else null
         SideEffect {
             if (canvasViewDocument == document.id) tabRecord.undoSteps = historyList.steps.size
             liveZoomPercent?.let { tabRecord.zoomPercent = it }
@@ -4502,10 +4517,10 @@ private fun EditorScreen(
                         }
                         if (backTarget != null || forwardTarget != null || viewMirrored || viewFlippedVertically) VerticalDivider(Modifier.height(20.dp), color = OutlineSoft)
                         Box {
-                            val ratio = zoom * (canvasView?.width ?: 0) / PageCropTransform.visibleWidth(selectedPage).coerceAtLeast(1f)
+                            val shownPercent = navigatorTarget()?.pixelPercent ?: 0f
                             val zoomDescription = tr("Quick zoom", "快捷缩放")
                             TextButton(onClick = { overlays.quickZoomMenu = true }, modifier = Modifier.semantics { contentDescription = zoomDescription }, contentPadding = PaddingValues(horizontal = 10.dp)) {
-                                Text("${(ratio * 100f).roundToInt()}%", fontSize = 11.sp, color = Ink)
+                                Text("${shownPercent.roundToInt()}%", fontSize = 11.sp, color = Ink)
                             }
                             DropdownMenu(expanded = overlays.quickZoomMenu, onDismissRequest = { overlays.quickZoomMenu = false }) {
                                 listOf(75, 90, 100, 110, 125).forEach { percent ->
@@ -4890,7 +4905,8 @@ private fun EditorScreen(
                         onDistribute = { horizontal, mode -> canvasView?.distributeSelectionLayers(horizontal, mode) },
                         onFlip = { canvasView?.flipSelection(it) },
                         onReset = { canvasView?.resetSelectionTransform() },
-                        onSnapping = { snap, magnetic, distance -> canvasView?.configureSelectionSnapping(snap, magnetic, distance) },
+                        onSnap = { snap -> onSettingsChange(settings.copy(canvasPreferences = app.inkloom.settings.CanvasPreferences.decode(settings.canvasPreferences).copy(moveSnap = snap).encode())) },
+                        onMagnetics = { canvasView?.setSelectionMagnetics(it) },
                         onKeepOriginal = { canvasView?.setSelectionTransformKeepOriginal(it) },
                         onFrameOnly = { canvasView?.setSelectionTransformFrameOnly(it) },
                         onFinish = { canvasView?.finishSelectionTransform(apply = it) },
@@ -5007,6 +5023,7 @@ private fun EditorScreen(
                             app.inkloom.document.CanvasOrientationChange.FLIP_HORIZONTAL else app.inkloom.document.CanvasOrientationChange.FLIP_VERTICAL) },
                         canvasOrientation = { overlays.canvasOrientationOpen = true },
                         canvasSize = { overlays.canvasSizeOpen = true },
+                        canvasFrame = ::openCanvasFrame,
                         filter = { kind -> rasterFilterInitialKind = kind; rasterFilterDialogOpen = true },
                         exportPdf = { bridge?.shell?.exportPdf?.invoke() },
                         exportPage = { overlays.pageExportOpen = true },
@@ -5113,6 +5130,17 @@ private fun EditorScreen(
                 AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))
                 ViewSnapLayer(settings, onSettingsChange, canvasView, Modifier.matchParentSize().zIndex(2f))
                 SelectionDialogLayer(settings, onSettingsChange, canvasView, brushColor, Modifier.matchParentSize().zIndex(2f))
+                overlays.canvasFrameFrom?.let { before ->
+                    CanvasFrameOverlay(selectedPage, pageFitSize(selectedPage), ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically), canvasView,
+                        modes.canvasSizeBusy, onViewport = ::applyViewport, onDismiss = { overlays.canvasFrameFrom = null; applyViewport(before) },
+                        onApply = { frame -> canvasView?.let { view ->
+                            applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, { maskAssets.prepareCanvasSize(it, frame.request(it.dpi)) },
+                                { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {
+                                overlays.canvasFrameFrom = null
+                                applyViewport(fittedViewport(selectedPage.copy(width = frame.width.toFloat(), height = frame.height.toFloat(), crop = app.inkloom.document.PageCrop())))
+                            }
+                        } }, modifier = Modifier.matchParentSize().zIndex(5f))
+                }
                 sizeShape?.let { diameter -> BrushSizeShape(diameter, Modifier.matchParentSize().zIndex(3f)) }
                 LaunchedEffect(sizeShapeTick) { if (sizeShape != null) { kotlinx.coroutines.delay(700); sizeShape = null } }
                 if (settings.viewSnapSettings.scrollBar) CanvasScrollBars(zoom, panX, panY, { dx, dy ->
@@ -5303,9 +5331,7 @@ private fun EditorScreen(
                     }
                     EditorPanel.SUBTOOLS -> SubtoolsPane()
                     EditorPanel.PROPERTIES -> ToolPropertiesPane(switchesSubtools = EditorPanel.SUBTOOLS !in panelState.layout.open)
-                    EditorPanel.NAVIGATOR -> NavigatorPanel(canvasView?.takeIf { it.width > 0 && it.height > 0 && viewportWidthPx > 0f && viewportHeightPx > 0f }?.let {
-                        NavigatorTarget(selectedPage, ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically), it.width.toFloat(), it.height.toFloat(), viewportWidthPx, viewportHeightPx)
-                    }, assets, settings.language, ::applyViewport, ::fitPage, ::actualSize,
+                    EditorPanel.NAVIGATOR -> NavigatorPanel(navigatorTarget(), assets, settings.language, ::applyViewport, ::fitPage, ::actualSize,
                         wrapPreview = selectedPage.pixelArt && settings.pixelWrap, onToggleFlip = { viewFlippedVertically = !viewFlippedVertically }) { viewMirrored = !viewMirrored }
                     EditorPanel.SUBVIEW -> SubViewPanel(settings.language, ::changeBrushColor)
                     EditorPanel.GREY_VIEW -> GreyViewPanel(selectedPage, assets, settings, onSettingsChange)
@@ -5315,9 +5341,7 @@ private fun EditorScreen(
                         onInvertSelection = { commandHost.registry.run(CommandCatalog.INVERT_SELECTION) },
                         hasSelection = selectionActive, selectionBorder = settings.viewSnapSettings.selectionBorder,
                         onSelectionBorder = { commandHost.registry.run(CommandCatalog.SELECTION_BORDER) },
-                        target = canvasView?.takeIf { it.width > 0 && it.height > 0 && viewportWidthPx > 0f && viewportHeightPx > 0f }?.let {
-                            NavigatorTarget(selectedPage, ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically), it.width.toFloat(), it.height.toFloat(), viewportWidthPx, viewportHeightPx)
-                        },
+                        target = navigatorTarget(),
                         onViewport = ::applyViewport, onActualSize = ::actualSize, onToggleMirror = { viewMirrored = !viewMirrored },
                         onBack = onBack.takeIf { compactHeader }, onMenu = { overlays.workspaceMenu = true }.takeIf { compactHeader },
                         trailing = offeredContinueFillColor?.takeIf { compactHeader }?.let { color -> { ContinueFillChip(color) } }))

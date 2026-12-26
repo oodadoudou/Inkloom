@@ -616,7 +616,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
     internal var onSelectionTransformChanged: (SelectionTransformUiState?) -> Unit = {}
     internal val selectionTransformUiState: SelectionTransformUiState?
-        get() = selectionCanvasTransform?.let { SelectionTransformUiState(it.pose, it.mode, it.snapping, it.magnetics, it.snapDistance, mixedSelectionDrafts.isNotEmpty(), rasterSelectionTransformSessions.size.coerceAtLeast(1), alignmentReference, it.pivotX, it.pivotY, it.pivotEditing, resolvedAlignmentReference(), it.scaleOriginal, transformKeepsOriginal, it.frameOnly) }
+        get() = selectionCanvasTransform?.let { SelectionTransformUiState(it.pose, it.mode, it.magnetics, mixedSelectionDrafts.isNotEmpty(), rasterSelectionTransformSessions.size.coerceAtLeast(1), alignmentReference, it.pivotX, it.pivotY, it.pivotEditing, resolvedAlignmentReference(), it.scaleOriginal, transformKeepsOriginal, it.frameOnly) }
 
     private var selectionTransformCenterX = 0f
     private var selectionTransformCenterY = 0f
@@ -812,6 +812,8 @@ class InkCanvasView(context: Context) : View(context) {
     private var contactModifierAction = ModifierAction.NONE
     private var layerMoveDrag: LayerMoveDrag? = null
     private var layerMoveOffset = 0 to 0
+    private var layerMoveSnap: LayerMoveSnap? = null
+    private var layerMoveSnapped = app.inkloom.document.SnapResult()
     /** The move in progress takes the whole layer and leaves the (empty) selection alone. */
     private var rasterTransformWholeLayer = false
     private var layerSelectDown: Pair<Float, Float>? = null
@@ -952,7 +954,7 @@ class InkCanvasView(context: Context) : View(context) {
             editHistory.mergeWithinNanos = (preferences.undoIntervalSeconds * 1_000_000_000L).toLong()
             handleSizeDp = preferences.handleSizeDp
             perspectiveRedecide = preferences.perspectiveRedecide
-            selectionCanvasTransform?.handleDp = preferences.handleSizeDp
+            selectionCanvasTransform?.let { it.handleDp = preferences.handleSizeDp; it.snap = preferences.moveSnap }
             vectorLinePicker.handleDp = preferences.handleSizeDp
             notifyHoverCursorStyleChanged()
         }
@@ -1877,7 +1879,11 @@ class InkCanvasView(context: Context) : View(context) {
         }
     }
 
+    /** Takes a key for what lies over the canvas (the canvas size frame) before anything else gets it. */
+    internal var overlayKeys: ((Int) -> Boolean)? = null
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (overlayKeys?.invoke(keyCode) == true) return true
         if (selectionCanvasTransform != null) {
             val step=if(event.isShiftPressed || heldModifiers().shift) 10f else 1f
             when(keyCode) {
@@ -1989,7 +1995,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
     }
 
-    private fun heldModifiers(): CanvasModifiers =
+    internal fun heldModifiers(): CanvasModifiers =
         CanvasModifiers(shift = shiftModifierHeld, ctrl = ctrlModifierHeld, alt = altModifierHeld) +
             (virtualModifierKey?.modifiers ?: CanvasModifiers.NONE)
 
@@ -8335,6 +8341,8 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     private fun drawSelectionHandles(canvas: Canvas) {
+        if (layerMoveDrag != null) drawSnapGuides(canvas, layerMoveSnapped, rasterSelectionTransformWidth, rasterSelectionTransformHeight, width, height,
+            resources.displayMetrics.density / viewportScale.coerceAtLeast(.1f))
         selectionCanvasTransform?.draw(canvas, width, height, viewportScale)
         // The area a Ctrl+Shift drag is selecting layers in.
         layerSelectDown?.let { (downX, downY) -> layerSelectCurrent?.let { (x, y) ->
@@ -8451,9 +8459,14 @@ class InkCanvasView(context: Context) : View(context) {
         if (drag.rejected) return
         val wasMoving = drag.moving
         val layerWidth = rasterSelectionTransformWidth.takeIf { it > 0 } ?: rasterTileSurfaceFor(activeLayerId)?.logicalWidth ?: width
-        val offset = drag.offset(x, y, layerWidth / width.coerceAtLeast(1).toFloat(), fixDirection)
+        val pixelsPerUnit = layerWidth / width.coerceAtLeast(1).toFloat()
+        val dragged = drag.offset(x, y, pixelsPerUnit, fixDirection)
         if (!drag.moving) return
         if (!wasMoving && !beginLayerMove()) { drag.rejected = true; return }
+        val (offset, snapped) = layerMoveSnap?.snap(dragged, ActiveCanvasPreferences.value.moveSnap.distance / viewportScale.coerceAtLeast(.01f) * pixelsPerUnit, fixDirection)
+            ?: (dragged to app.inkloom.document.SnapResult())
+        if (snapped.guideX != layerMoveSnapped.guideX || snapped.guideY != layerMoveSnapped.guideY) invalidate()
+        layerMoveSnapped = snapped
         if (offset == layerMoveOffset) return
         layerMoveOffset = offset
         runCatching { updateRasterSelectionTransform(layerMoveTransform(offset)) }.onFailure {
@@ -8472,7 +8485,48 @@ class InkCanvasView(context: Context) : View(context) {
         if (!beginRasterSelectionTransform(wholeLayer = !hasSelection())) return false
         // Keep original image: what moves is a copy, and the pixels it left stay.
         if (layerMoveCopies) rasterSelectionTransformSessions.values.forEach { it.keepOriginal = true }
+        layerMoveSnapped = app.inkloom.document.SnapResult()
+        layerMoveSnap = moveSnapLines().takeUnless(SnapLines::isEmpty)?.let { lines -> movedContentBox()?.let { LayerMoveSnap(it, lines) } }
         return true
+    }
+
+    /** The lines the move just begun snaps to, in the moved layers' pixels. */
+    private fun moveSnapLines(): SnapLines = SnapLines.of(rasterSelectionTransformWidth, rasterSelectionTransformHeight,
+        ActiveCanvasPreferences.value.moveSnap, canvasHasEdges = !infinitePage, ::otherLayerBoxes)
+
+    /** What each layer that stays put holds, in the moved layers' pixels. */
+    private fun otherLayerBoxes(): List<app.inkloom.document.SnapBox> = layerOrder
+        .filter { it != activeLayerId && it !in rasterSelectionTransformSessions && (layerOpacities[it] ?: 1f) > 0f }
+        .mapNotNull { id -> layerContentBox(id, if (mixedElementOverrides.containsKey(id)) mixedElementOverrides[id] else layerElementBitmaps[id]) }
+
+    /** What the move just begun takes along: the layers' whole content, or the selected part. */
+    private fun movedContentBox(): app.inkloom.document.SnapBox? {
+        val selection = rasterSelectionTransformOriginalMask.takeUnless { rasterTransformWholeLayer }
+        val boxes = rasterSelectionTransformSessions.keys.mapNotNull { id ->
+            if (selection == null) layerContentBox(id, layerElementBitmaps[id])
+            else rasterTileSurfaceFor(id)?.snapshot()?.let { app.inkloom.engine.v5.tools.selectedContentBounds(it, selection) }
+                ?.let { app.inkloom.document.SnapBox(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) }
+        }
+        val w = rasterSelectionTransformWidth; val h = rasterSelectionTransformHeight
+        // Objects in a selection have no pixels here: the selection's own box stands for them.
+        return boxes.reduceOrNull { a, b -> app.inkloom.document.SnapBox(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom)) }
+            ?: selection?.let { selectionBounds() }?.let { app.inkloom.document.SnapBox(it.left * w, it.top * h, it.right * w, it.bottom * h) }
+    }
+
+    /** The box round all a layer shows, its [elements] included, in the moved layers' pixels; null when it is empty. */
+    private fun layerContentBox(layerId: String, elements: LayerElementBitmaps?): app.inkloom.document.SnapBox? {
+        val bounds = RectF()
+        fun include(left: Int, top: Int, right: Int, bottom: Int, w: Int, h: Int) =
+            bounds.union(left.toFloat() / w, top.toFloat() / h, right.toFloat() / w, bottom.toFloat() / h)
+        (listOfNotNull(rasterLayerTileSurfaces[layerId]?.snapshot()) + elements?.surfaces().orEmpty()).forEach { surface ->
+            app.inkloom.engine.v5.tools.selectionContentBounds(surface)?.let { include(it.left, it.top, it.right, it.bottom, surface.logicalWidth, surface.logicalHeight) }
+        }
+        listOfNotNull(elements?.base, elements?.additions).filterNot(Bitmap::isRecycled).forEach { bitmap ->
+            NativeRasterOps.alphaBounds(bitmap)?.let { include(it.left, it.top, it.right, it.bottom, bitmap.width, bitmap.height) }
+        }
+        if (bounds.isEmpty) return null
+        val w = rasterSelectionTransformWidth; val h = rasterSelectionTransformHeight
+        return app.inkloom.document.SnapBox(bounds.left * w, bounds.top * h, bounds.right * w, bounds.bottom * h)
     }
 
     /**
@@ -8547,6 +8601,7 @@ class InkCanvasView(context: Context) : View(context) {
                 cancelRasterSelectionTransform()
         }
         layerMoveOffset = 0 to 0
+        layerMoveSnap = null
         endContact()
         invalidate()
     }
@@ -11580,29 +11635,9 @@ class InkCanvasView(context: Context) : View(context) {
         }, rejected = { onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE) "请勿交叉或重合变换角点" else "Keep the four transform corners convex and apart") },
             pivotChanged = { onSelectionTransformChanged(selectionTransformUiState); invalidate() })
         selectionCanvasTransform?.handleDp = handleSizeDp
-        selectionCanvasTransform?.contentTargets = layerOrder.filter { it != activeLayerId }.flatMap { layerId ->
-            var bounds: RectF? = null
-            fun include(rect: RectF) { bounds?.union(rect) ?: run { bounds=rect } }
-            rasterLayerTileSurfaces[layerId]?.snapshot()?.let { snapshot ->
-                app.inkloom.engine.v5.tools.selectionContentBounds(snapshot)?.let { b ->
-                    include(RectF(b.left.toFloat()/snapshot.logicalWidth,b.top.toFloat()/snapshot.logicalHeight,
-                        b.right.toFloat()/snapshot.logicalWidth,b.bottom.toFloat()/snapshot.logicalHeight))
-                }
-            }
-            val elements=if(mixedElementOverrides.containsKey(layerId)) mixedElementOverrides[layerId] else layerElementBitmaps[layerId]
-            listOfNotNull(elements?.base,elements?.additions).filterNot(Bitmap::isRecycled).forEach { bitmap ->
-                NativeRasterOps.alphaBounds(bitmap)?.let { b -> include(RectF(b.left.toFloat()/bitmap.width,b.top.toFloat()/bitmap.height,
-                    b.right.toFloat()/bitmap.width,b.bottom.toFloat()/bitmap.height)) }
-            }
-            elements?.surfaces().orEmpty().forEach { surface ->
-                app.inkloom.engine.v5.tools.selectionContentBounds(surface)?.let { b ->
-                    include(RectF(b.left.toFloat()/surface.logicalWidth, b.top.toFloat()/surface.logicalHeight,
-                        b.right.toFloat()/surface.logicalWidth, b.bottom.toFloat()/surface.logicalHeight))
-                }
-            }
-            bounds?.let { b -> listOf(b.left*transformWidth to b.top*transformHeight,
-                b.centerX()*transformWidth to b.centerY()*transformHeight,
-                b.right*transformWidth to b.bottom*transformHeight) }.orEmpty()
+        selectionCanvasTransform?.let {
+            it.snap = ActiveCanvasPreferences.value.moveSnap; it.canvasHasEdges = !infinitePage
+            it.layerBoxes = lazy(LazyThreadSafetyMode.NONE, ::otherLayerBoxes)
         }
         tool = EditorTool.SELECT
         onSelectionTransformChanged(selectionTransformUiState)
@@ -11825,8 +11860,8 @@ class InkCanvasView(context: Context) : View(context) {
         invalidate()
     }
 
-    internal fun configureSelectionSnapping(snapping: Boolean, magnetics: Boolean, distance: Float) {
-        selectionCanvasTransform?.let { it.snapping=snapping; it.magnetics=magnetics; it.snapDistance=distance.coerceIn(1f,50f) }
+    internal fun setSelectionMagnetics(on: Boolean) {
+        selectionCanvasTransform?.magnetics = on
         onSelectionTransformChanged(selectionTransformUiState); invalidate()
     }
     internal fun nudgeSelection(dx: Float, dy: Float) { selectionCanvasTransform?.nudge(dx,dy) }

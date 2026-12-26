@@ -21,12 +21,17 @@ object ObjectSnap {
     fun snap(moving: SnapBox, others: List<SnapBox>, canvas: SnapBox?, threshold: Float): SnapResult {
         val xs = others.flatMap { listOf(it.left, it.centerX, it.right) } + listOfNotNull(canvas?.left, canvas?.centerX, canvas?.right)
         val ys = others.flatMap { listOf(it.top, it.centerY, it.bottom) } + listOfNotNull(canvas?.top, canvas?.centerY, canvas?.bottom)
+        return snapToLines(moving, xs, ys, threshold)
+    }
+
+    /** [snap] to upright lines at [xs] and level ones at [ys]. */
+    fun snapToLines(moving: SnapBox, xs: List<Float>, ys: List<Float>, threshold: Float): SnapResult {
         val x = nearest(listOf(moving.left, moving.centerX, moving.right), xs, threshold)
         val y = nearest(listOf(moving.top, moving.centerY, moving.bottom), ys, threshold)
         return SnapResult(x?.first ?: 0f, y?.first ?: 0f, x?.second, y?.second)
     }
 
     /** The shift (target − value) of the closest pair within [threshold], with the target. */
-    private fun nearest(values: List<Float>, targets: List<Float>, threshold: Float): Pair<Float, Float>? =
+    fun nearest(values: List<Float>, targets: List<Float>, threshold: Float): Pair<Float, Float>? =
         values.flatMap { v -> targets.map { t -> (t - v) to t } }.minByOrNull { abs(it.first) }?.takeIf { abs(it.first) <= threshold }
 }

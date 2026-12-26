@@ -194,6 +194,10 @@ data class CanvasPreferences(
     val objectTool: ObjectToolSettings = ObjectToolSettings(),
     /** The transform panel's divisions, overlap and line width. */
     val transform: TransformPreferences = TransformPreferences(),
+    /** The Layer palette's small pictures. */
+    val layerThumbnails: LayerThumbnailPreferences = LayerThumbnailPreferences(),
+    /** What a moved layer and a transformed picture snap to. */
+    val moveSnap: MoveSnapPreferences = MoveSnapPreferences(),
     /** Create ruler, Create special ruler and Create symmetrical ruler settings. */
     val rulerTool: RulerToolExtras = RulerToolExtras(),
     val frameTool: FrameToolExtras = FrameToolExtras(),
@@ -253,6 +257,7 @@ data class CanvasPreferences(
 
         private fun CanvasPreferences.sanitized() = copy(
             transform = transform.sanitized(),
+            moveSnap = moveSnap.sanitized(),
             edgeTouchKeys = edgeTouchKeys.map(app.inkloom.document.LegacyKeys::command),
             commandBar = commandBar.map(app.inkloom.document.LegacyKeys::command),
             scaleList = scaleList.filter { it.isFinite() && it in 1f..6400f }.distinct().sorted().ifEmpty { DEFAULT_SCALES },

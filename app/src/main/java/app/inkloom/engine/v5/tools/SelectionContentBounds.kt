@@ -5,9 +5,14 @@ import app.inkloom.engine.v5.surface.*
 /** Tight visible bounds, independent of sparse tile allocation and working precision. */
 fun selectionContentBounds(snapshot: PixelTileSurfaceSnapshot): PixelRect? {
     var left=snapshot.logicalWidth; var top=snapshot.logicalHeight; var right=0; var bottom=0
-    for(key in snapshot.tileKeys) {
+    // The outermost tiles come first: once they have set the box, the tiles inside it need no reading.
+    val keys=snapshot.tileKeys
+    if(keys.isEmpty()) return null
+    val columns=keys.minOf { it.column }..keys.maxOf { it.column }; val rows=keys.minOf { it.row }..keys.maxOf { it.row }
+    for(key in keys.sortedBy { minOf(it.column-columns.first,columns.last-it.column,it.row-rows.first,rows.last-it.row) }) {
         val x0=key.column*snapshot.tileSize; val y0=key.row*snapshot.tileSize
         val area=PixelRect(x0,y0,minOf(x0+snapshot.tileSize,snapshot.logicalWidth),minOf(y0+snapshot.tileSize,snapshot.logicalHeight))
+        if(area.left>=left && area.top>=top && area.right<=right && area.bottom<=bottom) continue
         val rgba=if(snapshot.pixelFormat.isHighPrecision) null else snapshot.copyPremultipliedPixels(area)
         val f16=if(snapshot.pixelFormat.isHighPrecision) snapshot.copyPremultipliedF16(area) else null
         for(y in 0 until area.height) for(x in 0 until area.width) {

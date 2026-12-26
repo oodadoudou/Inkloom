@@ -25,12 +25,16 @@ data class CanvasSizeRequest(val width: Float, val height: Float, val dpi: Float
         require(dpi.isFinite() && dpi in 1f..2400f && width.isFinite() && height.isFinite())
         val w = CanvasSizing.toPixels(width, unit, dpi).roundToInt()
         val h = CanvasSizing.toPixels(height, unit, dpi).roundToInt()
-        require(w in 32..8192 && h in 32..8192 && w.toLong() * h <= 67_108_864L) { "Canvas supports 32–8192 pixels per side" }
+        require(w in CanvasSizing.MIN_SIDE..CanvasSizing.MAX_SIDE && h in CanvasSizing.MIN_SIDE..CanvasSizing.MAX_SIDE && w.toLong() * h <= CanvasSizing.MAX_PIXELS) { "Canvas supports 32–8192 pixels per side" }
         return w to h
     }
 }
 
 object CanvasSizing {
+    const val MIN_SIDE = 32
+    const val MAX_SIDE = 8192
+    const val MAX_PIXELS = 67_108_864L
+
     fun toPixels(value: Float, unit: CanvasUnit, dpi: Float): Float = when (unit) {
         CanvasUnit.PIXELS -> value
         CanvasUnit.MILLIMETERS -> value * dpi / 25.4f

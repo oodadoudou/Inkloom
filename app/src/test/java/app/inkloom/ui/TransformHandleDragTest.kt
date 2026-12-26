@@ -179,13 +179,14 @@ class TransformHandleDragTest {
 
     @Test fun anOpenTransformReplacesTheToolsSettingsWithItsPanelAlwaysShown() {
         val rows = panel()
-        assertEquals(listOf("transform.mode", "transform.finish", "transform.frameOnly", "transform.keepLineWidth", "transform.mesh", "transform.overlap",
+        assertEquals(listOf("transform.mode", "transform.finish", "transform.frameOnly", "transform.keepLineWidth", "transform.mesh", "transform.overlap", "moveSnap.canvas", "moveSnap.layers",
             "transform.flip", "transform.rotate90", "transform.resampling",
             "transform.resampling.drag", "transform.resampling.preview", "transform.resampling.result"), rows.map { it.id })
                 assertEquals("确定 · 中止", rows[1].label)
         assertEquals(listOf("只转框，不转内容", "维持图形的线宽", "分割数", "重叠区域"), rows.subList(2, 6).map { it.label })
-        assertEquals("水平翻转 · 垂直翻转", rows[6].label)
-        assertEquals("逆时针 90° · 顺时针 90°", rows[7].label)
+        assertEquals(listOf("吸附画布中线和边缘", "吸附其他图层"), rows.subList(6, 8).map { it.label })
+        assertEquals("水平翻转 · 垂直翻转", rows[8].label)
+        assertEquals("逆时针 90° · 顺时针 90°", rows[9].label)
         assertEquals(listOf("自由变换", "缩放", "扭曲", "旋转", "透视", "晶格变形", "网格变形"), TransformPanelModes.map { transformPanelModeLabel(it, UiLanguage.SIMPLIFIED_CHINESE) })
         assertEquals(listOf("拖动时", "预览", "确定时"), rows.takeLast(3).map { it.label })
     }
@@ -225,7 +226,7 @@ class TransformHandleDragTest {
     }
 
     @Test fun pixelArtHasNoResamplingToChoose() =
-        assertEquals(listOf("transform.mode", "transform.finish", "transform.frameOnly", "transform.keepLineWidth", "transform.mesh", "transform.overlap",
+        assertEquals(listOf("transform.mode", "transform.finish", "transform.frameOnly", "transform.keepLineWidth", "transform.mesh", "transform.overlap", "moveSnap.canvas", "moveSnap.layers",
             "transform.flip", "transform.rotate90"), panel(pixelSizes = true).map { it.id })
 
     @Test fun resamplingChoicesReadAsTheirQuality() {

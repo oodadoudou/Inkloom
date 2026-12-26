@@ -1,5 +1,6 @@
 package app.inkloom.engine.v5.storage
 
+import app.inkloom.engine.v5.surface.PixelRect
 import app.inkloom.engine.v5.surface.PixelTileKey
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
@@ -19,8 +20,8 @@ import java.security.MessageDigest
  * inspecting it first); without this every one of them built the whole text again.
  */
 private object ParsedManifests {
-    /** About 2 MB of entries: several page-sized layers, or one very large one. */
-    private const val MAX_TILES = 8192
+    /** About 4 MB of entries at most: many page-sized layers, or a few very large ones. */
+    private const val MAX_TILES = 16_384
 
     private class Entry(val length: Long, val modified: Long, val parsed: PixelTileArchiveCodec.Parsed)
 
@@ -32,15 +33,19 @@ private object ParsedManifests {
         val length = file.length()
         val modified = file.lastModified()
         entries[file.path]?.takeIf { it.length == length && it.modified == modified }?.let { return it.parsed }
-        val parsed = read()
-        entries.put(file.path, Entry(length, modified, parsed))?.let { tiles -= it.parsed.tileCount }
+        return read().also { keep(file, it) }
+    }
+
+    /** [parsed] is what [file], just written, says. */
+    @Synchronized
+    fun keep(file: File, parsed: PixelTileArchiveCodec.Parsed) {
+        entries.put(file.path, Entry(file.length(), file.lastModified(), parsed))?.let { tiles -= it.parsed.tileCount }
         tiles += parsed.tileCount
         val eldest = entries.entries.iterator()
         while (tiles > MAX_TILES && entries.size > 1) {
             tiles -= eldest.next().value.parsed.tileCount
             eldest.remove()
         }
-        return parsed
     }
 }
 
@@ -88,7 +93,7 @@ internal class PixelTileArchiveStore(
             }
         }
 
-        val finalMetadata = PixelTileArchiveCodec.inspect(encoded.manifest)
+        val finalMetadata = PixelTileArchiveCodec.inspect(encoded.parsed)
         finalMetadata.blobHashes.forEach { hash ->
             require(File(blobDirectory, "$hash.tile").isFile) {
                 "Incremental manifest references missing tile blob $hash"
@@ -101,6 +106,7 @@ internal class PixelTileArchiveStore(
         if (!manifestFile.exists() || !manifestFile.readBytes().contentEquals(manifestBytes)) {
             atomicWrite(manifestFile, manifestBytes)
         }
+        ParsedManifests.keep(manifestFile, encoded.parsed)
         // The blobs are written: the tiles just saved may now leave memory and come back from them.
         if (pageable) encoded.written.forEach { written ->
             written.tile.attachBacking(blobBacking(written.hash, written.rawCrc32))
@@ -120,6 +126,19 @@ internal class PixelTileArchiveStore(
             val blob = File(blobDirectory, "$hash.tile")
             if (blob.isFile) blob.readBytes() else null
         }, decodedTiles, if (pageable) ::onDiskBacking else null)
+    }
+
+    /**
+     * The tiles of a saved surface that touch [area] (its own pixels), made [factor] times smaller,
+     * for small pictures of it: only tiles not made smaller before are read.
+     */
+    fun loadReduced(manifestFile: File, factor: Int, area: PixelRect, reduced: ReducedTileCache = ReducedTileCache.shared): PixelTileSurface {
+        val safeManifest = requireInside(manifestDirectory, manifestFile)
+        val parsed = synchronized(monitor) {
+            require(safeManifest.isFile) { "Tile manifest does not exist" }
+            parsed(safeManifest)
+        }
+        return reduced.surface(parsed, factor, area) { skip -> load(safeManifest, skip).snapshot() }
     }
 
     private fun blobBacking(hash: String, rawCrc32: String): TileBacking = File(blobDirectory, "$hash.tile").let { blob ->

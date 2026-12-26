@@ -52,7 +52,8 @@ internal fun SelectionTransformToolbar(
     onDistribute: (Boolean, SelectionDistributionMode) -> Unit,
     onFlip: (Boolean) -> Unit,
     onReset: () -> Unit,
-    onSnapping: (Boolean, Boolean, Float) -> Unit,
+    onSnap: (app.inkloom.settings.MoveSnapPreferences) -> Unit,
+    onMagnetics: (Boolean) -> Unit,
     onKeepOriginal: (Boolean) -> Unit,
     onFrameOnly: (Boolean) -> Unit,
     onFinish: (Boolean) -> Unit,
@@ -87,7 +88,7 @@ internal fun SelectionTransformToolbar(
             TransformIcon(InkloomIcons.Flip, t("Flip vertical", "垂直翻转"), false, Modifier.graphicsLayer { rotationZ = 90f }) { onFlip(false) }
             TransformIcon(InkloomIcons.Reset, t("Reset transform", "重置变换"), false, onClick = onReset)
             TransformMoreMenu(state, ::t, interpolation, onInterpolation, onResetPivot, onPivotEditing, onMeshDensity, onClearPuppetPins,
-                onReference, onAlign, onDistribute, onSnapping, onKeepOriginal, { skewOpen = true }, alignToTextPixels, alignToVectorPaths, onAlignBounds)
+                onReference, onAlign, onDistribute, onSnap, onMagnetics, onKeepOriginal, { skewOpen = true }, alignToTextPixels, alignToVectorPaths, onAlignBounds)
             IconButton(onClick = { onFinish(false) }) { Icon(InkloomIcons.Close, t("Cancel transform", "取消变换")) }
             IconButton(onClick = { onFinish(true) }) { Icon(InkloomIcons.Check, t("Apply transform", "应用变换")) }
         }
@@ -144,7 +145,7 @@ private fun TransformModeMenu(mode: SelectionTransformMode, t: (String, String) 
 
 /** A short name and a boxed value that follows the handles; typing hands the text to [onDone]. */
 @Composable
-private fun TransformField(name: String, shown: String, description: String, onDone: (String) -> Unit) {
+internal fun TransformField(name: String, shown: String, description: String, onDone: (String) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(name, fontSize = 11.sp, color = MutedInk, modifier = Modifier.padding(start = 6.dp, end = 3.dp))
         BoxedNumberField(shown, description, Modifier.width(52.dp), onDone = onDone)
@@ -152,7 +153,7 @@ private fun TransformField(name: String, shown: String, description: String, onD
 }
 
 @Composable
-private fun TransformIcon(icon: ImageVector, label: String, on: Boolean, iconModifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun TransformIcon(icon: ImageVector, label: String, on: Boolean, iconModifier: Modifier = Modifier, onClick: () -> Unit) {
     HoverTooltip(label) {
         IconButton(onClick = onClick, modifier = Modifier.size(36.dp).semantics { selected = on },
             colors = IconButtonDefaults.iconButtonColors(containerColor = if (on) SageContainer else Color.Transparent)) {
@@ -171,12 +172,14 @@ private fun TransformMoreMenu(
     onInterpolation: (app.inkloom.engine.v5.tools.SelectionInterpolation) -> Unit,
     onResetPivot: () -> Unit, onPivotEditing: (Boolean) -> Unit, onMeshDensity: (Int, Int) -> Unit, onClearPuppetPins: () -> Unit,
     onReference: (SelectionAlignmentReference) -> Unit, onAlign: (SelectionAlignment) -> Unit,
-    onDistribute: (Boolean, SelectionDistributionMode) -> Unit, onSnapping: (Boolean, Boolean, Float) -> Unit,
+    onDistribute: (Boolean, SelectionDistributionMode) -> Unit, 
+    onSnap: (app.inkloom.settings.MoveSnapPreferences) -> Unit, onMagnetics: (Boolean) -> Unit,
     onKeepOriginal: (Boolean) -> Unit, onSkew: () -> Unit,
     alignToTextPixels: Boolean, alignToVectorPaths: Boolean, onAlignBounds: (Boolean, Boolean) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(TransformMenuPage.MAIN) }
+    val snap = LocalCanvasPreferences.current.moveSnap
     @Composable fun Check(label: String, checked: Boolean, onClick: () -> Unit) = StudioMenuItem(text = { Text(label) },
         trailingIcon = { if (checked) Icon(InkloomIcons.Check, null, Modifier.size(16.dp)) }, onClick = onClick)
     @Composable fun Forward(label: String, to: TransformMenuPage) = StudioMenuItem(text = { Text(label) },
@@ -195,12 +198,13 @@ private fun TransformMoreMenu(
                     Check(t("Move reference point", "移动基准点"), state.pivotEditing) { onPivotEditing(!state.pivotEditing) }
                     StudioMenuItem(text = { Text(t("Reference point to center", "基准点回到中心")) }, onClick = { onResetPivot(); open = false })
                     HorizontalDivider()
-                    Check(t("Snapping", "吸附"), state.snapping) { onSnapping(!state.snapping, state.magnetics, state.snapDistance) }
-                    Check(t("Magnetics", "磁力方向"), state.magnetics) { onSnapping(state.snapping, !state.magnetics, state.snapDistance) }
-                    if (state.snapping) Box(Modifier.width(260.dp).padding(horizontal = 12.dp)) {
-                        PropertyBar(t("Distance", "距离"), state.snapDistance, 1f..50f, { onSnapping(state.snapping, state.magnetics, it) }, {},
-                            { "${it.roundToInt()} px" })
+                    Check(t("Snap to canvas center and edges", "吸附画布中线和边缘"), snap.canvas) { onSnap(snap.copy(canvas = !snap.canvas)) }
+                    Check(t("Snap to other layers", "吸附其他图层"), snap.layers) { onSnap(snap.copy(layers = !snap.layers)) }
+                    if (snap.on) Box(Modifier.width(260.dp).padding(horizontal = 12.dp)) {
+                        PropertyBar(t("Snap distance", "吸附距离"), snap.distance, app.inkloom.settings.MoveSnapPreferences.DISTANCES,
+                            { onSnap(snap.copy(distance = it)) }, {}, { "${it.roundToInt()} px" })
                     }
+                    Check(t("Magnetics", "磁力方向"), state.magnetics) { onMagnetics(!state.magnetics) }
                     HorizontalDivider()
                     Forward(t("Align", "对齐"), TransformMenuPage.ALIGN)
                     Forward(t("Interpolation", "插值"), TransformMenuPage.INTERPOLATION)

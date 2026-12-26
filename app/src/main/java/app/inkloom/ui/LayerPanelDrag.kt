@@ -20,7 +20,16 @@ import kotlinx.coroutines.delay
 /** The list owns the contact, so recycling the picked-up row cannot cancel an edge scroll. */
 internal class LayerPanelDrag {
     val rows = mutableMapOf<String, Rect>()
+    /** Where the rows' small pictures are, of those that can be shown large. */
+    val pictures = mutableMapOf<String, Rect>()
     var viewport = Rect.Zero
+    /** How far a held contact may stray before it drags. */
+    var slop = 0f
+    /** The layer whose picture is held to see it large; moving on turns the hold into a drag. */
+    var peek by mutableStateOf<String?>(null)
+        private set
+    private var held = Offset.Zero
+    private var pickOnMove: String? = null
     var origin by mutableStateOf<String?>(null)
         private set
     var drop by mutableStateOf<LayerDrop?>(null)
@@ -46,15 +55,24 @@ internal class LayerPanelDrag {
         val (active, secondary) = selection()
         primary = if (source in secondary) active else source
         selected = if (source in secondary) secondary + active else setOf(source)
-        if (source !in secondary && source != active) pick(source)
-        origin = source
         point = viewport.topLeft + local
+        held = point
+        peek = source.takeIf { pictures[it]?.contains(point) == true }
+        // Looking at a layer's picture does not change the editing layer.
+        val picked = source.takeIf { it !in secondary && it != active }
+        if (peek == null) picked?.let(pick) else pickOnMove = picked
+        origin = source
     }
 
-    fun move(local: Offset) { if (origin != null) { point = viewport.topLeft + local; locate() } }
+    fun move(local: Offset) {
+        if (origin == null) return
+        point = viewport.topLeft + local
+        if (peek != null && (point - held).getDistance() > slop) { peek = null; pickOnMove?.let(pick); pickOnMove = null }
+        locate()
+    }
 
     fun locate() {
-        if (origin == null || !viewport.contains(point)) { drop = null; return }
+        if (origin == null || peek != null || !viewport.contains(point)) { drop = null; return }
         val current = page()
         val hit = rows.entries.firstOrNull { it.value.contains(point) }
         val target = current.layers.firstOrNull { it.id == hit?.key }
@@ -91,9 +109,7 @@ internal class LayerPanelDrag {
         cancel()
     }
 
-    fun cancel() { origin = null; drop = null; expanded = emptySet(); lastHover = null }
-
-
+    fun cancel() { origin = null; drop = null; expanded = emptySet(); lastHover = null; peek = null; pickOnMove = null }
 }
 
 @Composable
@@ -137,6 +153,7 @@ internal fun Modifier.layerPanelDrag(drag: LayerPanelDrag): Modifier = motionEve
     if (motion.actionMasked == MotionEvent.ACTION_CANCEL ||
         (android.os.Build.VERSION.SDK_INT >= 33 && motion.flags and MotionEvent.FLAG_CANCELED != 0)) drag.cancel()
 }.pointerInput(drag) {
+    drag.slop = viewConfiguration.touchSlop
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture

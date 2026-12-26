@@ -45,7 +45,7 @@ internal fun GreyViewPanel(page: InkPage, assets: DocumentAssetService, settings
         PagePreviews.draw {
             runCatching {
                 val shown = assets.previewArea(page, GREY_VIEW_MARGIN)
-                greyBitmap(assets.renderPageBitmap(InfiniteCanvas.forOutput(page, shown), GREY_VIEW_WIDTH), mode)
+                greyBitmap(assets.renderPagePreview(InfiniteCanvas.forOutput(page, shown), GREY_VIEW_WIDTH), mode)
             }.getOrNull()
         }?.let { picture = it }
     }

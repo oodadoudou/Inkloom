@@ -1,4 +1,10 @@
 # What's new
+## 1.9.0
+- Moving a layer or transforming a picture snaps its edges and center to the canvas's center lines and edges, and shows the line. It can also snap to other layers. Both switches are in the tool settings of Move layer and Transform; the distance is under Transform settings on the transform bar. Dragging a side or corner to scale snaps too.
+- Resize canvas by dragging, in the Image menu, puts a frame with thirds on the canvas: drag its sides and corners, drag inside it to move it, or type the width and height. Shift keeps the proportions, Alt resizes from the center, the wheel and two fingers zoom the view, Enter applies and Esc cancels; without a keyboard, use the buttons on the bar.
+- Hold a layer's thumbnail to see it large beside the list, and let go to close it; holding and then dragging still reorders. The Layer panel menu's Layer list display has two new switches: Zoom thumbnails to content, and Thumbnails on white.
+- On large canvases, updating the thumbnails, the navigator and the greyscale window after each stroke is much quicker, and thumbnails have smoother edges.
+
 ## 1.8.1
 - Fixed: on a layer with opacity, a blend mode, clipping or a mask, or in a folder, a line showed in full only once the pen was lifted; it now follows the pen all along. Smudge and liquify previews do too.
 - On large and infinite canvases these layers now work out only what the pen touched in each frame, instead of checking the whole canvas.

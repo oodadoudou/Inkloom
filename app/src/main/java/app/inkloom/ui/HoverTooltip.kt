@@ -46,7 +46,7 @@ private const val HOVER_VISIBLE_MILLIS = 2_000L
 
 // Neither focusable nor touchable: a name on screen must never take the pen tap that follows it.
 // Material3's TooltipBox popup is focusable, so its window swallowed the next touch anywhere.
-private val TooltipWindow = PopupProperties(
+internal val TooltipWindow = PopupProperties(
     flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
     inheritSecurePolicy = true,
     dismissOnBackPress = false,
@@ -107,12 +107,12 @@ private suspend fun PointerInputScope.showWhileHeld(onVisible: (Boolean) -> Unit
     }
 }
 
+/** Puts a window next to what it is about, toward the middle of the screen (see [hoverTooltipPosition]). */
 @Composable
-private fun TooltipPopup(description: String) {
+internal fun rememberBesidePlacement(space: androidx.compose.ui.unit.Dp, beside: Boolean): PopupPositionProvider {
     val hostView = LocalView.current
-    val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
-    val beside = LocalTooltipBeside.current
-    val placement = remember(hostView, gap, beside) {
+    val gap = with(LocalDensity.current) { space.roundToPx() }
+    return remember(hostView, gap, beside) {
         object : PopupPositionProvider {
             override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
                 val frame = popupFrame(hostView, windowSize)
@@ -120,6 +120,11 @@ private fun TooltipPopup(description: String) {
             }
         }
     }
+}
+
+@Composable
+private fun TooltipPopup(description: String) {
+    val placement = rememberBesidePlacement(6.dp, LocalTooltipBeside.current)
     Popup(popupPositionProvider = placement, properties = TooltipWindow) {
         Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface) {
             Text(description, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), fontSize = 11.sp, maxLines = 1)

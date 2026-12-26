@@ -95,7 +95,7 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
         val width = if (target.page.pixelArt) app.inkloom.document.PageCropTransform.visibleWidth(target.page).toInt().coerceIn(1, 1024) else 360
         PagePreviews.draw { runCatching {
             val shown = assets.previewArea(target.page, NAVIGATOR_MARGIN)
-            assets.renderPageBitmap(app.inkloom.document.InfiniteCanvas.forOutput(target.page, shown), width) to shown
+            assets.renderPagePreview(app.inkloom.document.InfiniteCanvas.forOutput(target.page, shown), width) to shown
         }.getOrNull() }?.let { (bitmap, shown) -> thumbnail = bitmap; area = shown }
     }
     /** The navigator's fit: page-box units to preview pixels, and the preview position of the box's origin. */

@@ -111,8 +111,21 @@ private fun moveLayerSettings(input: ToolSettingsInput): List<ToolSetting> {
             change(preferences.copy(moveLayerUnderPen = on)) }
         result += switchSetting("moveLayer.keepOriginal", language.text("Keep original image", "保留原图"), preferences.moveLayerKeepOriginal) { on ->
             change(preferences.copy(moveLayerKeepOriginal = on)) }
+        result += moveSnapSettings(input)
     }
     return result
+}
+
+/** What a moved layer and a transformed picture snap to, the same switches in both palettes. */
+internal fun moveSnapSettings(input: ToolSettingsInput): List<ToolSetting> {
+    val preferences = app.inkloom.settings.CanvasPreferences.decode(input.settings.canvasPreferences)
+    val language = input.language
+    fun keep(next: app.inkloom.settings.MoveSnapPreferences) = input.change { copy(canvasPreferences = preferences.copy(moveSnap = next).encode()) }
+    val snap = preferences.moveSnap
+    return listOf(
+        switchSetting("moveSnap.canvas", language.text("Snap to canvas center and edges", "吸附画布中线和边缘"), snap.canvas) { keep(snap.copy(canvas = it)) },
+        switchSetting("moveSnap.layers", language.text("Snap to other layers", "吸附其他图层"), snap.layers) { keep(snap.copy(layers = it)) },
+    )
 }
 
 /** Enable snapping (Correction), or Fill's and Auto select's Snap to symmetry ruler, for the tools that have one. */

@@ -40,7 +40,7 @@ class SelectionMeshRasterTest {
     @Test fun snappingUsesScreenDistanceAndNavigationCancelsOnlyTheCurrentDrag() {
         fun gesture(zoom:Float, enabled:Boolean): SelectionTransformPose {
             val controller=app.inkloom.ui.SelectionCanvasTransform(SelectionTransformPose(250f,250f,100f,100f),1000,1000,1f,{})
-            controller.snapping=enabled
+            controller.snap=if(enabled) app.inkloom.settings.MoveSnapPreferences() else app.inkloom.settings.MoveSnapPreferences.OFF
             fun send(action:Int,x:Float) { android.view.MotionEvent.obtain(0,1,action,x,250f,0).also {
                 controller.touch(it,x,250f,1000,1000,zoom);it.recycle() } }
             send(android.view.MotionEvent.ACTION_DOWN,250f);send(android.view.MotionEvent.ACTION_MOVE,493f);send(android.view.MotionEvent.ACTION_UP,493f)

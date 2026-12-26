@@ -43,6 +43,7 @@ class EditorMenusTest {
             assertTrue(MenuEntry.Workspace(BuiltInWorkspace.TWO_COLUMN) in window)
             assertTrue(MenuEntry.Host(MenuHostAction.SAVE_LAYOUT) in window)
             assertTrue(MenuEntry.Command(CommandCatalog.CANVAS_SIZE) in menus.menu("图像").entries)
+            assertTrue(MenuEntry.Command(CommandCatalog.CANVAS_FRAME) in menus.menu("图像").entries)
             assertTrue(MenuEntry.Command(CommandCatalog.IMAGE_FILTER) in menus.menu("滤镜").entries)
             assertTrue(MenuEntry.Command(CommandCatalog.FEATHER_SELECTION) in menus.menu("选择").entries)
         }

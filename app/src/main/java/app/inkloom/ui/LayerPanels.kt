@@ -321,12 +321,13 @@ private fun LayerContentPreview(page: InkPage, layer: InkLayer, modifier: Modifi
     // and redraw the entire layer on the IO pool for every intermediate value.
     val thumbnailLayer = layer.copy(opacity = 1f, visible = true, parentId = null,
         blendMode = LayerBlendMode.NORMAL, clippedToBelow = false)
+    val toContent = LocalCanvasPreferences.current.layerThumbnails.toContent
     val thumbnail by produceState<android.graphics.Bitmap?>(null, page.id, page.crop, page.width, page.height,
         page.backgroundRotationQuarterTurns, thumbnailLayer,
-        page.elements.filter { it.layerId == layer.id }) {
-        value = PagePreviews.draw { runCatching { assets.renderLayerThumbnail(page, layer.id) }.getOrNull() }
+        page.elements.filter { it.layerId == layer.id }, toContent) {
+        value = PagePreviews.draw { runCatching { assets.renderLayerThumbnail(page, layer.id, toContent = toContent) }.getOrNull() }
     }
-    Box(modifier.layerCheckerboard(), contentAlignment = Alignment.Center) {
+    Box(modifier.layerPictureGround(), contentAlignment = Alignment.Center) {
         thumbnail?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit) }
     }
 }
@@ -539,7 +540,7 @@ private fun PaintingLayerPanel(
                     var rulerMenu by remember { mutableStateOf(false) }
                     var frameMenu by remember { mutableStateOf(false) }
                     var paletteColorMenu by remember { mutableStateOf(false) }
-                    DisposableEffect(layer.id) { onDispose { drag.rows.remove(layer.id) } }
+                    DisposableEffect(layer.id) { onDispose { drag.rows.remove(layer.id); drag.pictures.remove(layer.id) } }
                     val folderTargets = LayerHierarchy.availableFolders(page.layers, layer.id)
                     val selected = layer.id == activeLayerId || layer.id in selectedLayerIds
                     val depth = LayerHierarchy.depth(page.layers, layer)
@@ -598,7 +599,9 @@ private fun PaintingLayerPanel(
                                 else -> if (layer.generator != null || layer.figure != null) "${tr("Edit layer settings", "编辑图层设置")} ${layer.name}"
                                     else "${tr("Layer content", "图层内容")} ${layer.name}"
                             }
-                            Surface(Modifier.size(thumbnailSize).semantics { contentDescription = thumbnailDescription }.clickable {
+                            if (drag.peek == layer.id) LayerPeek(page, layer)
+                            Surface(Modifier.size(thumbnailSize).then(if (hasLayerPicture(layer)) Modifier.onGloballyPositioned { drag.pictures[layer.id] = it.boundsInRoot() } else Modifier)
+                                .semantics { contentDescription = thumbnailDescription }.clickable {
                                 when (layer.role) {
                                     LayerRole.FOLDER -> onToggleFolderCollapsed(layer.id)
                                     LayerRole.ADJUSTMENT -> if (!LayerHierarchy.effectiveLocked(page.layers, layer)) { onSecondarySelection(emptySet()); onSelect(layer.id); onEditAdjustment(layer.id) }

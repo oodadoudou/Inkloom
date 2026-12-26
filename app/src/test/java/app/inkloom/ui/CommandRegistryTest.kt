@@ -23,7 +23,7 @@ class CommandRegistryTest {
         pixelArt = { false }, canFlipCanvas = { false }, swapColors = { log += "swap" }, colorPanel = { log += "colors" },
         newFolder = { log += "folder" }, clearLayer = { log += "clear" }, layerComps = { log += "comps" },
         invertSelection = { log += "invert" }, fillSelection = { log += "fill" }, transform = { log += "transform" },
-        flipCanvas = { log += "flip:$it" }, canvasOrientation = { log += "orientation" }, canvasSize = { log += "size" },
+        flipCanvas = { log += "flip:$it" }, canvasOrientation = { log += "orientation" }, canvasSize = { log += "size" }, canvasFrame = { log += "frame" },
         filter = { log += "filter:$it" }, exportPdf = { log += "pdf" }, exportPage = { log += "page" }, exportPages = null,
         exportBundle = { log += "bundle" }, autoActions = { log += "dialog" }, playAutoAction = { id -> host?.play(id) }, target = target,
     )
@@ -54,7 +54,7 @@ class CommandRegistryTest {
         val registry = editorCommandRegistry(EditorCommandHandlers(
             shortcut = {}, chooseTool = {}, tool = { EditorTool.PEN }, panelActive = { false }, pixelArt = { false }, canFlipCanvas = { false },
             swapColors = {}, colorPanel = {}, newFolder = {}, clearLayer = {}, layerComps = {}, invertSelection = {}, fillSelection = {},
-            transform = {}, flipCanvas = {}, canvasOrientation = {}, canvasSize = {}, filter = {}, exportPdf = {}, exportPage = {},
+            transform = {}, flipCanvas = {}, canvasOrientation = {}, canvasSize = {}, canvasFrame = {}, filter = {}, exportPdf = {}, exportPage = {},
             exportPages = null, exportBundle = {}, autoActions = {}, playAutoAction = {},
             flipViewVertical = { flipped = !flipped }, viewFlippedVertically = { flipped },
         ), emptyList()) {}
@@ -218,7 +218,7 @@ class CommandRegistryTest {
         host.update(emptyList()) { onRun -> editorCommandRegistry(handlers(mutableListOf()).let { h ->
             EditorCommandHandlers(host::dispatch, h.chooseTool, h.tool, h.panelActive, h.pixelArt, h.canFlipCanvas, h.swapColors, h.colorPanel,
                 h.newFolder, h.clearLayer, h.layerComps, h.invertSelection, h.fillSelection, h.transform, h.flipCanvas, h.canvasOrientation,
-                h.canvasSize, h.filter, h.exportPdf, h.exportPage, h.exportPages, h.exportBundle, h.autoActions, h.playAutoAction)
+                h.canvasSize, h.canvasFrame, h.filter, h.exportPdf, h.exportPage, h.exportPages, h.exportBundle, h.autoActions, h.playAutoAction)
         }, emptyList(), onRun) }
         host.startRecording()
         host.registry.run(ShortcutAction.REDO.name)

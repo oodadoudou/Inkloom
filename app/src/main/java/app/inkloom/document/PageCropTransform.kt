@@ -1,7 +1,8 @@
 package app.inkloom.document
 
 object PageCropTransform {
-    private const val MIN_SIZE = .05f
+    /** The least part of a page's side a crop can show. */
+    const val MIN_SIZE = .05f
 
     fun normalized(value: PageCrop): PageCrop {
         val left = value.left.coerceIn(0f, 1f - MIN_SIZE)

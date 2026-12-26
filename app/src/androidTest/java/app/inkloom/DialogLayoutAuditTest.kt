@@ -301,7 +301,7 @@ class DialogLayoutAuditTest {
                 interpolation = app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR, onInterpolation = {},
                 onScale = { _, _, _ -> }, onResetPivot = {}, onPivotEditing = {}, onSkewBy = { _, _ -> },
                 onMeshDensity = { _, _ -> }, onClearPuppetPins = {}, onReference = {}, onAlign = {},
-                onDistribute = { _, _ -> }, onFlip = {}, onReset = {}, onSnapping = { _, _, _ -> }, onKeepOriginal = {}, onFinish = {})
+                onDistribute = { _, _ -> }, onFlip = {}, onReset = {}, onSnap = {}, onMagnetics = {}, onKeepOriginal = {}, onFrameOnly = {}, onFinish = {})
         } } }
         compose.onNode(androidx.compose.ui.test.hasContentDescription("变换设置")).performScrollTo().performClick()
         open("数值歪斜…")

@@ -38,6 +38,7 @@ object CommandCatalog {
     const val CANVAS_ORIENTATION = "canvas.orientation"
     const val FLIP_VIEW_VERTICAL = "view.flipVertical"
     const val CANVAS_SIZE = "canvas.size"
+    const val CANVAS_FRAME = "canvas.frame"
     const val INFINITE_CANVAS = "canvas.infinite"
     const val IMAGE_FILTER = "filters.open"
     const val EXPORT_PDF = "file.exportPdf"
@@ -231,6 +232,7 @@ object CommandCatalog {
         CommandSpec(CANVAS_ORIENTATION, ShortcutCategory.CANVAS, "Rotate or flip canvas", "旋转／翻转画布"),
         CommandSpec(FLIP_VIEW_VERTICAL, ShortcutCategory.CANVAS, "Flip view vertically", "垂直翻转视图"),
         CommandSpec(CANVAS_SIZE, ShortcutCategory.CANVAS, "Canvas properties", "画布属性"),
+        CommandSpec(CANVAS_FRAME, ShortcutCategory.CANVAS, "Resize canvas by dragging", "拖动改画布大小"),
         CommandSpec(INFINITE_CANVAS, ShortcutCategory.CANVAS, "Infinite canvas", "无限画布"),
         CommandSpec(NEW_FOLDER, ShortcutCategory.LAYERS, "New folder", "新建文件夹"),
         CommandSpec(CLEAR_LAYER, ShortcutCategory.LAYERS, "Clear layer", "清除图层"),

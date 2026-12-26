@@ -236,6 +236,11 @@ private fun LayerMenuButton(layer: InkLayer?, editable: Boolean, content: Boolea
 private fun LayerDisplayItems(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, close: () -> Unit) {
     MenuCheck(tr("Two layer lists", "双图层列表"), settings.layerPanelDualList, true) { onSettingsChange(settings.copy(layerPanelDualList = !settings.layerPanelDualList)) }
     MenuCheck(tr("Show thumbnails", "显示缩略图"), settings.layerShowThumbnails, true) { onSettingsChange(settings.copy(layerShowThumbnails = !settings.layerShowThumbnails)) }
+    val preferences = app.inkloom.settings.CanvasPreferences.decode(settings.canvasPreferences)
+    val pictures = preferences.layerThumbnails
+    fun draw(next: app.inkloom.settings.LayerThumbnailPreferences) = onSettingsChange(settings.copy(canvasPreferences = preferences.copy(layerThumbnails = next).encode()))
+    MenuCheck(tr("Zoom thumbnails to content", "缩略图按内容放大"), pictures.toContent, settings.layerShowThumbnails) { draw(pictures.copy(toContent = !pictures.toContent)) }
+    MenuCheck(tr("Thumbnails on white", "缩略图用白底"), pictures.white, settings.layerShowThumbnails) { draw(pictures.copy(white = !pictures.white)) }
     MenuCheck(tr("Show opacity and blend mode", "显示透明度和混合模式"), settings.layerShowDetails, true) { onSettingsChange(settings.copy(layerShowDetails = !settings.layerShowDetails)) }
     MenuCheck(tr("Show properties bar", "显示属性栏"), settings.layerShowProperties, true) { onSettingsChange(settings.copy(layerShowProperties = !settings.layerShowProperties)) }
     MenuCheck(tr("Show command bar", "显示命令栏"), settings.layerShowCommands, true) { onSettingsChange(settings.copy(layerShowCommands = !settings.layerShowCommands)) }

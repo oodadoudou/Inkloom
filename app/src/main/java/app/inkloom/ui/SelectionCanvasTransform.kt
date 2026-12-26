@@ -5,12 +5,15 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.view.MotionEvent
+import app.inkloom.document.SnapBox
+import app.inkloom.document.SnapResult
 import app.inkloom.engine.v5.tools.*
+import app.inkloom.settings.MoveSnapPreferences
 import kotlin.math.*
 
 internal enum class SelectionAlignmentReference { CANVAS, ACTIVE_LAYER, SELECTION, GUIDES, AUTO }
 
-internal data class SelectionTransformUiState(val pose: SelectionTransformPose, val mode: SelectionTransformMode, val snapping: Boolean = false, val magnetics: Boolean = false, val snapDistance: Float = 12f, val mixed: Boolean = false, val layerCount: Int = 1, val alignmentReference: SelectionAlignmentReference = SelectionAlignmentReference.CANVAS, val pivotX: Float = pose.centerX, val pivotY: Float = pose.centerY, val pivotEditing: Boolean = false, val resolvedAlignmentReference: SelectionAlignmentReference = alignmentReference,
+internal data class SelectionTransformUiState(val pose: SelectionTransformPose, val mode: SelectionTransformMode, val magnetics: Boolean = false, val mixed: Boolean = false, val layerCount: Int = 1, val alignmentReference: SelectionAlignmentReference = SelectionAlignmentReference.CANVAS, val pivotX: Float = pose.centerX, val pivotY: Float = pose.centerY, val pivotEditing: Boolean = false, val resolvedAlignmentReference: SelectionAlignmentReference = alignmentReference,
     val original: SelectionTransformPose = pose, val keepOriginal: Boolean = false, val frameOnly: Boolean = false)
 
 /** Geometry owns the draft; its callback always samples the original raster and selection. */
@@ -38,10 +41,15 @@ internal class SelectionCanvasTransform(
     var fullSize = original.width to original.height
         private set
     private var startFullSize = fullSize
-    var snapping = false
+    /** What moving and scaling snap to. */
+    var snap = MoveSnapPreferences.OFF
+        set(value) { if (field != value) { field = value; snapLines = null } }
     var magnetics = false
-    var snapDistance = 12f
-    var contentTargets: List<Pair<Float,Float>> = emptyList()
+    /** Whether the canvas has edges to snap to; an infinite one has none. */
+    var canvasHasEdges = true
+    /** What the other layers hold, read when it is first snapped to. */
+    var layerBoxes: Lazy<List<SnapBox>> = lazyOf(emptyList())
+    private var snapLines: SnapLines? = null
     var pivotX = original.centerX
         private set
     var pivotY = original.centerY
@@ -49,8 +57,7 @@ internal class SelectionCanvasTransform(
     private var startPivotX = pivotX
     private var startPivotY = pivotY
     private var pivotDragging = false
-    private var guideX: Float? = null
-    private var guideY: Float? = null
+    private var snapped = SnapResult()
     private var meshNode = -1
     private val puppetPins = linkedSetOf<Int>()
     private var start = original
@@ -154,18 +161,17 @@ internal class SelectionCanvasTransform(
             else -> 0f
         }
         nudge(dx, dy)
-        guideX = when (alignment) {
+        snapped = SnapResult(guideX = when (alignment) {
             SelectionAlignment.LEFT -> referenceLeft
             SelectionAlignment.HORIZONTAL_CENTER -> (referenceLeft + referenceRight) / 2f
             SelectionAlignment.RIGHT -> referenceRight
             else -> null
-        }
-        guideY = when (alignment) {
+        }, guideY = when (alignment) {
             SelectionAlignment.TOP -> referenceTop
             SelectionAlignment.VERTICAL_CENTER -> (referenceTop + referenceBottom) / 2f
             SelectionAlignment.BOTTOM -> referenceBottom
             else -> null
-        }
+        })
     }
     fun nudge(dx: Float, dy: Float) {
         pivotX += dx; pivotY += dy
@@ -195,7 +201,7 @@ internal class SelectionCanvasTransform(
         val py = y * rasterHeight / h.coerceAtLeast(1)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                start = pose; startX = px; startY = py; dragging = true
+                start = pose; startX = px; startY = py; dragging = true; snapLines = null
                 startPivotX = pivotX; startPivotY = pivotY; startFullSize = fullSize
                 val radius = min(24f * density / zoom.coerceAtLeast(.1f),
                     min(pose.width * w / rasterWidth, pose.height * h / rasterHeight) * .3f).coerceAtLeast(6f * density / zoom.coerceAtLeast(.1f))
@@ -217,7 +223,7 @@ internal class SelectionCanvasTransform(
             }
             MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> if (dragging) {
                 val dx=px-startX; val dy=py-startY
-                guideX=null; guideY=null
+                snapped = SnapResult()
                 if (pivotDragging) {
                     pivotX = startPivotX + dx; pivotY = startPivotY + dy
                     pivotChanged()
@@ -261,19 +267,12 @@ internal class SelectionCanvasTransform(
                             atan2(startY - startPivotY, startX - startPivotX)
                         anchoredPose(start, start.copy(angle = (start.angle + Math.toDegrees(delta.toDouble()).toFloat()).mod(360f)), startPivotX, startPivotY)
                     } else start.drag(node,startX,startY,tx,ty,mode)
-                    if(snapping && node==SelectionTransformNode.MOVE) {
-                        val q=next.mesh ?: next.sourceCorners()
-                        fun snap(values: List<Float>, targets: List<Float>, threshold: Float): Pair<Float,Float>? =
-                            values.flatMap { v -> targets.map { t -> (t-v) to t } }.minByOrNull { abs(it.first) }?.takeIf { abs(it.first)<=threshold }
-                        // View > Snap: the canvas while Snap to canvas is on for objects, the other content while Snap between objects is.
-                        val view=ActiveViewSnap.value
-                        val canvasX=if(view.objectsSnapToBorders) listOf(0f,rasterWidth/2f,rasterWidth.toFloat())+ActiveViewSnap.borderXs.map { it*rasterWidth } else emptyList()
-                        val canvasY=if(view.objectsSnapToBorders) listOf(0f,rasterHeight/2f,rasterHeight.toFloat())+ActiveViewSnap.borderYs.map { it*rasterHeight } else emptyList()
-                        val objects=if(view.snapBetweenObjects) contentTargets else emptyList()
-                        val sx=snap(listOf(q.minOf { it.first },q.maxOf { it.first },next.centerX),canvasX+objects.map { it.first },snapDistance/zoom*rasterWidth/w)
-                        val sy=snap(listOf(q.minOf { it.second },q.maxOf { it.second },next.centerY),canvasY+objects.map { it.second },snapDistance/zoom*rasterHeight/h)
-                        guideX=sx?.second; guideY=sy?.second
-                        next=next.withPose(next.copy(centerX=next.centerX+(sx?.first ?: 0f),centerY=next.centerY+(sy?.first ?: 0f)))
+                    if (snap.on && (node == SelectionTransformNode.MOVE || mode in SCALING_MODES)) {
+                        // The lines are asked for once per drag: View > Snap may change between two.
+                        val lines = snapLines ?: SnapLines.of(rasterWidth, rasterHeight, snap, canvasHasEdges) { layerBoxes.value }.also { snapLines = it }
+                        val near = snap.distance / zoom * rasterWidth / w
+                        val (pose, found) = if (node == SelectionTransformNode.MOVE) snapMovedPose(next, lines, near) else snapScaledPose(next, node, mode, lines, near)
+                        next = pose; snapped = found
                     }
                     // A normal handle drag keeps its opposite edge/corner fixed. The reference
                     // point controls rotation; resizing from it is a separate modifier gesture.
@@ -294,7 +293,7 @@ internal class SelectionCanvasTransform(
                         pivotChanged()
                     }
                 }
-                if (event.actionMasked == MotionEvent.ACTION_UP) { dragging = false; outsideTurn = false; outsideIdle = false }
+                if (event.actionMasked == MotionEvent.ACTION_UP) { dragging = false; outsideTurn = false; outsideIdle = false; snapped = SnapResult() }
             }
             MotionEvent.ACTION_CANCEL -> { cancelGesture(); outsideTurn = false; outsideIdle = false }
         }
@@ -373,9 +372,7 @@ internal class SelectionCanvasTransform(
         }
         val points = handles(w, h, zoom)
         val scale = density / zoom.coerceAtLeast(.1f)
-        paint.color=Color.rgb(238,170,30); paint.strokeWidth=scale
-        if (ActiveViewSnap.value.showSnapGuides) guideX?.let { canvas.drawLine(it*w/rasterWidth,0f,it*w/rasterWidth,h.toFloat(),paint) }
-        if (ActiveViewSnap.value.showSnapGuides) guideY?.let { canvas.drawLine(0f,it*h/rasterHeight,w.toFloat(),it*h/rasterHeight,paint) }
+        drawSnapGuides(canvas, snapped, rasterWidth, rasterHeight, w, h, scale)
         val path = Path()
         points.take(8).forEachIndexed { i, (_, p) -> if (i == 0) path.moveTo(p.first, p.second) else path.lineTo(p.first, p.second) }
         path.close()
@@ -399,6 +396,7 @@ internal class SelectionCanvasTransform(
     }
 }
 
+private val SCALING_MODES = setOf(SelectionTransformMode.FREEFORM, SelectionTransformMode.UNIFORM, SelectionTransformMode.SCALE)
 private val MESH_CORNER = Color.rgb(238, 200, 40)
 private val MESH_POINT = Color.rgb(60, 160, 70)
 private val MESH_HELD = Color.rgb(215, 50, 45)
